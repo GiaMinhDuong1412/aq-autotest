@@ -1,5 +1,7 @@
 # AQ Autotest Console (localhost)
 
+> Người mới tham gia code: đọc [`docs/GIOI-THIEU-DU-AN.md`](docs/GIOI-THIEU-DU-AN.md) (link source, cách tải, cấu trúc, lịch sử phiên bản).
+
 ## App AQ Auto Test (máy cá nhân, không cần cài Python/Git)
 - **Tải & cài**: https://github.com/GiaMinhDuong1412/aq-autotest-releases/releases/latest (repo public, không cần tài khoản)
   → **`AQ-AutoTest-Setup-<phiên bản>.exe`** → bấm đúp (không cần quyền admin). App có tên, icon, cửa sổ riêng (`AQ Auto Test.exe`,
