@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Thử bộ chọn phần tử của kit/aqrun.py trên cây giao diện GIẢ (không cần Edusoft, pywinauto):
-khớp tên, nút đang mờ, màn hình đang mở vs ribbon, hộp thoại trước cửa sổ chính, nhiều vùng cùng tên, điểm bấm bị che.
+khớp tên, nút đang mờ, màn hình đang mở vs ribbon / mở menu, hộp thoại trước cửa sổ chính, nhiều vùng cùng tên, điểm bấm bị che.
     python tools/thu_chon_phan_tu.py        (tools/kiem_tra.py chạy kèm)"""
 import os, sys, types
 from pathlib import Path
@@ -196,5 +196,31 @@ es._win_at = lambda x, y: (6, 999, "", True)
 es.click(btn3)
 kiem(btn3.clicked == 1, "10 bỏ qua lớp phủ trong suốt")
 
-print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (10 tình huống)")
+# 11. "Xóa" đúng tên đang mờ (chưa chọn dòng) vs "Xóa sinh viên" đang bật → vẫn là "Xóa" (khớp tên trước bật/mờ)
+x_dis = W("Xóa", rect=(300, 400, 340, 430), en=False)
+x_long = W("Xóa sinh viên", rect=(500, 400, 600, 430))
+main = window(1, [x_long, x_dis])
+es = es_with([main], main)
+kiem(es.find_any("Xóa") is x_dis, "11 khớp đúng tên trước nút bật khớp đầu tên")
+
+# 12. Mở menu: tab ribbon "Sinh viên" vs tab "Sinh viên" bên trong màn hình đang mở → tab ribbon; thao tác form vẫn ưu tiên màn hình
+t_rib = W("Sinh viên", "TabItem", (10, 10, 90, 40))
+t_scr = W("Sinh viên", "TabItem", (300, 350, 380, 380))
+main = window(1, [t_rib, W("", "Pane", (200, 300, 1900, 1100), kids=[t_scr], cls="MDICLIENT")])
+es = es_with([main], main)
+kiem(es.find_any("Sinh viên", types=("TabItem",), mdi_pref=-1) is t_rib, "12 mở menu ưu tiên ngoài màn hình đang mở")
+kiem(es.find_any("Sinh viên", types=("TabItem",)) is t_scr, "12b thao tác form ưu tiên trong màn hình đang mở")
+
+# 13. Hộp thoại có nút cần tìm → không quét cửa sổ chính (lưới lớn, chậm)
+quet = []
+_scan = aqrun.uia_scan
+aqrun.uia_scan = lambda root: quet.append(root) or _scan(root)
+ok_ = W("Đồng ý", rect=(800, 800, 850, 830))
+dlg = window(2, [ok_])
+main = window(1, [W("Đồng ý", rect=(10, 10, 50, 40))])
+es = es_with([dlg, main], main)
+kiem(es.find_any("Đồng ý") is ok_ and quet == [dlg], "13 dừng ở cửa sổ đầu tiên có ứng viên")
+aqrun.uia_scan = _scan
+
+print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (13 tình huống)")
 sys.exit(1 if loi else 0)

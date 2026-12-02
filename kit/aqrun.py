@@ -12,7 +12,7 @@ Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong 
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.02-01"
+KIT_VERSION = "2026.12.02-02"
 from pathlib import Path
 
 
@@ -1484,7 +1484,7 @@ class Edusoft:
         self.last_menu = path
         for i, s in enumerate(segs):
             last = i == len(segs) - 1
-            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12,
+            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
             if ct == "TabItem":
@@ -1744,11 +1744,14 @@ class Edusoft:
                 return nd.rect
         return None
 
-    def candidates(self, text, types=None, roots=None, exclude=None):
+    def candidates(self, text, types=None, roots=None, exclude=None, mdi_pref=1, first_root=False):
         """MỌI phần tử khớp `text` (nhiều tên cách nhau |) trên các cửa sổ, xếp tốt nhất trước. Mỗi mục (khoá, Node, thứ tự cửa sổ).
-        Khoá so theo thứ tự: cửa sổ (hộp thoại / form con trước cửa sổ chính) → nút đang bật → mức khớp tên (đúng > bỏ dấu > đầu tên)
-        → loại phần tử theo `types` → nằm trong màn hình chức năng đang mở (không phải ribbon / cây menu) → ít ký tự thừa.
-        Trả None nếu không quét nhanh được (dùng cách cũ)."""
+        Khoá so theo thứ tự: cửa sổ (hộp thoại / form con trước cửa sổ chính) → mức khớp tên (đúng > bỏ dấu > đầu tên) → nút đang bật
+        → loại phần tử theo `types` → vị trí so với màn hình chức năng đang mở → ít ký tự thừa.
+        Khớp tên đứng TRƯỚC bật/mờ: "Xóa" đúng tên mà đang mờ (chưa chọn dòng) không được nhường cho "Xóa sinh viên" đang bật.
+        mdi_pref: 1 = ưu tiên phần tử trong màn hình đang mở (thao tác trên form), -1 = ưu tiên ngoài (mở menu: ribbon / cây chức năng
+        – màn hình đang mở có thể có tab / chữ trùng tên mục menu), 0 = không xét. first_root: dừng ở cửa sổ đầu tiên có ứng viên
+        (cửa sổ đứng đầu khoá nên kết quả như nhau, đỡ quét cửa sổ chính có lưới lớn). Trả None nếu không quét nhanh được (dùng cách cũ)."""
         wants = [norm_label(x) for x in alts_of(text)]
         types = tuple(types or self.MENU_TYPES)
         rank = {t: i for i, t in enumerate(types)}
@@ -1773,7 +1776,10 @@ class Edusoft:
                 if ex and nd.wrap().element_info in ex:
                     continue
                 in_mdi = 1 if mdi is None or nd.inside(mdi) else 0
-                out.append(((ri, 0 if nd.en else 1, -q, rank[nd.ct], -in_mdi, extra), nd, ri))
+                pos = 0 if not mdi_pref or mdi is None else (1 - in_mdi if mdi_pref > 0 else in_mdi)
+                out.append(((ri, -q, 0 if nd.en else 1, rank[nd.ct], pos, extra), nd, ri))
+            if first_root and out:
+                break
         out.sort(key=lambda x: x[0])
         return out
 
@@ -1801,7 +1807,7 @@ class Edusoft:
                 self._say("⚠ " + self.last_pick)
         return nd.wrap()
 
-    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None, need_enabled=False):
+    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None, need_enabled=False, mdi_pref=1):
         """Phần tử khớp `text` tốt nhất (xem `candidates`). need_enabled: nút đang mờ thì chờ (tối đa 5 giây) cho bật;
         vẫn mờ thì vẫn trả về và ghi cảnh báo."""
         wants = [norm_label(x) for x in alts_of(text)]
@@ -1810,7 +1816,7 @@ class Edusoft:
         t0 = time.time()
         end = t0 + timeout
         while True:
-            cs = self.candidates(text, types, roots, exclude)
+            cs = self.candidates(text, types, roots, exclude, mdi_pref=mdi_pref, first_root=True)
             if cs:
                 if need_enabled and not cs[0][1].en and time.time() < min(end, t0 + 5):
                     time.sleep(0.5)
