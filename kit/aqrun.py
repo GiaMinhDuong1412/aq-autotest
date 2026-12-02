@@ -12,7 +12,7 @@ Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong 
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.11.27-02"
+KIT_VERSION = "2026.12.02-01"
 from pathlib import Path
 
 
@@ -110,6 +110,31 @@ def norm(s):
 def norm_label(s):
     """Chuẩn hoá nhãn giao diện: bỏ &, dấu * bắt buộc, dấu : cuối, khoảng trắng thừa."""
     return norm(str(s or "").replace("&", "").replace("*", "")).rstrip(":").strip()
+
+
+def fold(s):
+    """Bỏ dấu tiếng Việt để so khớp mềm ("Xoa" ~ "Xóa"); chỉ dùng khi không có tên khớp đúng."""
+    x = unicodedata.normalize("NFD", norm_label(s).replace("đ", "d"))
+    return "".join(c for c in x if unicodedata.category(c) != "Mn")
+
+
+def match_q(names, wants):
+    """Mức khớp tốt nhất giữa tên phần tử và tên cần tìm (đã norm_label):
+    (3 = đúng nguyên văn · 2 = đúng khi bỏ dấu · 1 = tên bắt đầu bằng chữ cần tìm (≥ 3 ký tự) · 0 = không khớp, số ký tự thừa)."""
+    best = (0, 999)
+    for n in names:
+        for w in wants:
+            if n == w:
+                q = (3, 0)
+            elif fold(n) == fold(w):
+                q = (2, 0)
+            elif len(w) >= 3 and n.startswith(w):
+                q = (1, len(n) - len(w))
+            else:
+                continue
+            if q[0] > best[0] or (q[0] == best[0] and q[1] < best[1]):
+                best = q
+    return best
 
 
 def split_col(arg):
@@ -655,10 +680,11 @@ class Node:
     """Phần tử UIA đọc sẵn bằng MỘT lần gọi (CacheRequest): loại, tên, id, lớp, toạ độ, ẩn/hiện, giá trị.
     Duyệt cây kiểu cũ (descendants(control_type=…) nhiều lần + hỏi từng thuộc tính) tốn hàng nghìn lần gọi chéo tiến trình
     – mỗi lần tìm vài giây; bản này một lần quét cả cây. `wrap()` mới tạo wrapper pywinauto khi cần bấm/gõ."""
-    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "_e", "_w")
+    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "en", "_e", "_w")
 
-    def __init__(self, e, ct, name, aid, cls, rect, off, val):
+    def __init__(self, e, ct, name, aid, cls, rect, off, val, en=True):
         self._e, self.ct, self.name, self.aid, self.cls, self.rect, self.off, self.val, self._w = e, ct, name, aid, cls, rect, off, val, None
+        self.en = en                # IsEnabled – nút đang mờ thì không ưu tiên
 
     @property
     def visible(self):
@@ -688,8 +714,8 @@ def uia_scan(root):
             from pywinauto.uia_defines import IUIA
             u = IUIA()
             cr = u.iuia.CreateCacheRequest()
-            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045):   # Name, ControlType, AutomationId, ClassName,
-                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value
+            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045, 30010):   # Name, ControlType, AutomationId, ClassName,
+                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value, IsEnabled
             _SCAN.update(u=u, cr=cr, ids=dict(u.known_control_type_ids))
         u, cr, ids = _SCAN["u"], _SCAN["cr"], _SCAN["ids"]
         arr = root.element_info.element.FindAllBuildCache(4, u.true_condition, cr)     # 4 = TreeScope_Descendants
@@ -707,8 +733,12 @@ def uia_scan(root):
             except Exception:
                 val = ""
             try:
+                en = bool(e.CachedIsEnabled)
+            except Exception:
+                en = True
+            try:
                 out.append(Node(e, ids.get(e.CachedControlType, ""), nfc(e.CachedName or ""), e.CachedAutomationId or "",
-                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val)))
+                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val), en))
             except Exception:
                 continue
         return out
@@ -752,6 +782,7 @@ class Edusoft:
         self.cons_before = set()
         self.say_cb = None          # Run gắn hàm ghi nhật ký của lượt chạy
         self.updated = ""           # bản Edusoft vừa tự cập nhật lên (nếu có)
+        self.last_pick = ""         # cảnh báo của lần tìm gần nhất (nhiều chỗ ngang nhau / nút đang mờ)
 
     def _say(self, msg):
         try:
@@ -881,9 +912,90 @@ class Edusoft:
             pass
         time.sleep(ACTION_DELAY)
 
+    @staticmethod
+    def _win_at(x, y):
+        """Cửa sổ cấp cao nằm TRÊN CÙNG tại điểm (x, y): (handle, pid, tiêu đề, trong suốt với chuột?). Lỗi → None."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u = ctypes.windll.user32
+            u.WindowFromPoint.restype = wintypes.HWND
+            u.WindowFromPoint.argtypes = [wintypes.POINT]
+            u.GetAncestor.restype = wintypes.HWND
+            u.GetAncestor.argtypes = [wintypes.HWND, ctypes.c_uint]
+            h = u.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+            if not h:
+                return None
+            root = u.GetAncestor(h, 2) or h
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(wintypes.HWND(root), ctypes.byref(pid))
+            buf = ctypes.create_unicode_buffer(200)
+            u.GetWindowTextW(wintypes.HWND(root), buf, 200)
+            u.GetWindowLongW.restype = ctypes.c_long
+            exs = u.GetWindowLongW(wintypes.HWND(root), -20)          # GWL_EXSTYLE
+            return int(root), pid.value, buf.value, bool(exs & 0x20)  # WS_EX_TRANSPARENT: chuột đi xuyên qua
+        except Exception:
+            return None
+
+    def blocker(self, el):
+        """Điểm bấm (tâm phần tử) có thuộc đúng cửa sổ chứa phần tử không. Đúng / không kiểm được → None;
+        bị che → (handle, pid, tiêu đề) của cửa sổ đang nằm trên."""
+        try:
+            r = el.rectangle()
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        except Exception:
+            return None
+        own = self.root_handle(el)
+        hit = self._win_at(x, y)
+        if not own or hit is None:
+            return None
+        h, pid, title, transparent = hit
+        if h == own or transparent:
+            return None
+        return h, pid, title
+
+    def clear_point(self, el, wait=3.0):
+        """Bảo đảm điểm bấm không bị che (popup tiến trình của bộ test ở góc phải dưới, cửa sổ app khác, hộp thoại Edusoft
+        khác đang nằm trên). → True nếu đã ẩn popup của bộ test (gọi CAP.hidden(False) sau khi bấm). Vẫn bị che → LookupError
+        (trước đây bấm luôn theo toạ độ nên trúng phần tử khác)."""
+        hid = False
+        end = time.time() + wait
+        while True:
+            b = self.blocker(el)
+            if b is None:
+                return hid
+            h, pid, title = b
+            if pid == os.getpid() and not hid:          # popup tiến trình / cửa sổ xem của chính bộ test
+                CAP.hidden(True)
+                hid = True
+                continue
+            if pid != self.pid():                       # cửa sổ app khác (console, trình duyệt…) đè lên Edusoft
+                try:
+                    oh = self.root_handle(el)
+                    if oh:
+                        self.uia(oh).set_focus()
+                        time.sleep(0.3)
+                except Exception:
+                    pass
+            if time.time() > end:                       # hộp thoại / form Edusoft khác đang nằm trên (hoặc vẫn bị che)
+                if hid:
+                    CAP.hidden(False)
+                try:
+                    nm = el.window_text()
+                except Exception:
+                    nm = "?"
+                raise LookupError("Không bấm được \"%s\": điểm bấm đang bị cửa sổ \"%s\" che%s" % (
+                    nm, title or "(không tên)", "" if pid == self.pid() else " (không phải Edusoft)"))
+            time.sleep(0.5)
+
     def click(self, el, double=False):
         self.mark(el)
-        (el.double_click_input if double else el.click_input)()
+        hid = self.clear_point(el)
+        try:
+            (el.double_click_input if double else el.click_input)()
+        finally:
+            if hid:
+                CAP.hidden(False)
         time.sleep(ACTION_DELAY)
 
     def type_into(self, el, value):
@@ -1624,39 +1736,96 @@ class Edusoft:
 
     MENU_TYPES = ("MenuItem", "TabItem", "Button", "SplitButton", "TreeItem", "ListItem", "Hyperlink", "Text", "Custom", "DataItem")
 
-    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None):
+    @staticmethod
+    def mdi_rect(nodes):
+        """Vùng màn hình chức năng (Tab tabForm → Pane lớp MDICLIENT) của cửa sổ chính; không có → None."""
+        for nd in nodes:
+            if "MDICLIENT" in (nd.cls or "").upper() and nd.visible:
+                return nd.rect
+        return None
+
+    def candidates(self, text, types=None, roots=None, exclude=None):
+        """MỌI phần tử khớp `text` (nhiều tên cách nhau |) trên các cửa sổ, xếp tốt nhất trước. Mỗi mục (khoá, Node, thứ tự cửa sổ).
+        Khoá so theo thứ tự: cửa sổ (hộp thoại / form con trước cửa sổ chính) → nút đang bật → mức khớp tên (đúng > bỏ dấu > đầu tên)
+        → loại phần tử theo `types` → nằm trong màn hình chức năng đang mở (không phải ribbon / cây menu) → ít ký tự thừa.
+        Trả None nếu không quét nhanh được (dùng cách cũ)."""
+        wants = [norm_label(x) for x in alts_of(text)]
+        types = tuple(types or self.MENU_TYPES)
+        rank = {t: i for i, t in enumerate(types)}
+        ex = [getattr(x, "element_info", None) for x in (exclude or [])]
+        main_h = getattr(self.main, "handle", None)
+        out = []
+        for ri, root in enumerate(roots or self.roots()):
+            nodes = uia_scan(root)
+            if nodes is None:
+                return None
+            mdi = self.mdi_rect(nodes) if getattr(root, "handle", None) == main_h else None
+            for nd in nodes:
+                if nd.ct not in rank or not nd.visible:
+                    continue
+                names = [norm_label(nd.name)]
+                if nd.ct in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
+                    names.append(norm_label(nd.val))       # cây chức năng / ô lưới: chữ nằm ở Value
+                names = [n for n in names if n]
+                q, extra = match_q(names, wants)
+                if not q:
+                    continue
+                if ex and nd.wrap().element_info in ex:
+                    continue
+                in_mdi = 1 if mdi is None or nd.inside(mdi) else 0
+                out.append(((ri, 0 if nd.en else 1, -q, rank[nd.ct], -in_mdi, extra), nd, ri))
+        out.sort(key=lambda x: x[0])
+        return out
+
+    def find_all(self, text, types=None, roots=None):
+        """Mọi phần tử khớp (wrapper), tốt nhất trước – dùng để thử lần lượt (vd nhiều vùng cùng tên)."""
+        cs = self.candidates(text, types, roots)
+        if cs is None:
+            try:
+                return [self.find_any(text, types=types, timeout=0, roots=roots)]
+            except LookupError:
+                return []
+        return [nd.wrap() for _, nd, _ in cs]
+
+    def _pick(self, text, cs, loud=False):
+        """Ứng viên tốt nhất; ghi cảnh báo khi ứng viên kế tiếp ngang điểm mà ở chỗ khác (dễ bấm nhầm)."""
+        key, nd, _ = cs[0]
+        self.last_pick = ""
+        if len(cs) > 1 and cs[1][0][:5] == key[:5] and cs[1][1].rect != nd.rect:
+            same = [c for c in cs if c[0][:5] == key[:5]]
+            desc = "; ".join("%s \"%s\"%s @%s" % (c[1].ct, c[1].name or c[1].val, (" #" + c[1].aid) if c[1].aid else "",
+                                                  "(%d,%d)" % c[1].rect[:2]) for c in same[:4])
+            self.last_pick = "\"%s\" có %d chỗ ngang nhau (%s) – đã chọn chỗ đầu; ghi #AutomationId hoặc \"@ Vùng\" để chắc chắn" % (
+                alts_of(text)[0] if alts_of(text) else text, len(same), desc)
+            if loud:
+                self._say("⚠ " + self.last_pick)
+        return nd.wrap()
+
+    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None, need_enabled=False):
+        """Phần tử khớp `text` tốt nhất (xem `candidates`). need_enabled: nút đang mờ thì chờ (tối đa 5 giây) cho bật;
+        vẫn mờ thì vẫn trả về và ghi cảnh báo."""
         wants = [norm_label(x) for x in alts_of(text)]
         types = types or self.MENU_TYPES
-        end = time.time() + timeout
+        self.last_pick = ""
+        t0 = time.time()
+        end = t0 + timeout
         while True:
-            for root in (roots or self.roots()):
-                nodes = uia_scan(root)
-                if nodes is not None:                   # nhanh: một lần quét, so tên/giá trị trên dữ liệu đọc sẵn
-                    best = None
-                    ex = [getattr(x, "element_info", None) for x in (exclude or [])]
-                    for t in types:
-                        for nd in nodes:
-                            if nd.ct != t or not nd.visible:
-                                continue
-                            names = [norm_label(nd.name)]
-                            if t in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
-                                names.append(norm_label(nd.val))
-                            names = [n for n in names if n]
-                            if not names:
-                                continue
-                            hit = any(n == w for n in names for w in wants)
-                            near = any(n.startswith(w) and len(w) >= 3 for n in names for w in wants)
-                            if not (hit or near):
-                                continue
-                            w_ = nd.wrap()
-                            if ex and w_.element_info in ex:
-                                continue
-                            if hit:
-                                return w_
-                            best = best or w_
-                    if best is not None:
-                        return best
+            cs = self.candidates(text, types, roots, exclude)
+            if cs:
+                if need_enabled and not cs[0][1].en and time.time() < min(end, t0 + 5):
+                    time.sleep(0.5)
                     continue
+                el = self._pick(text, cs, loud=need_enabled)
+                if need_enabled and not cs[0][1].en:
+                    self.last_pick = ("\"%s\" đang mờ (không bật) – vẫn bấm thử. " % text) + self.last_pick
+                    self._say("⚠ " + self.last_pick)
+                return el
+            if cs is not None:
+                if time.time() > end:
+                    raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
+                time.sleep(0.5)
+                continue
+            for root in (roots or self.roots()):     # cách cũ (không quét nhanh được)
                 best = None
                 for t in types:
                     try:
@@ -1850,40 +2019,60 @@ class Edusoft:
             how += " · danh sách vẫn mở"
         return self.field_value(inner), how
 
+    AREA_TYPES = ("Table", "Group", "Pane", "Custom", "Tree", "List", "Text")
+
     def area_el(self, area, timeout=6):
-        return self.find_any(area, types=("Table", "Group", "Pane", "Custom", "Tree", "List", "Text"), timeout=timeout)
+        return self.find_any(area, types=self.AREA_TYPES, timeout=timeout)
+
+    def _button_up_from(self, base, wants):
+        """Từ vùng `base` lên dần các khung cha tới cửa sổ chứa nó, tầng gần nhất có nút khớp thắng; cùng tầng thì
+        nút đang bật + khớp đúng tên trước. Không có → None."""
+        top = self.root_handle(base)
+        for _ in range(30):
+            try:
+                hits = []
+                for t in ("Button", "MenuItem", "SplitButton"):
+                    for el in base.descendants(control_type=t):
+                        try:
+                            q, extra = match_q([norm_label(el.window_text())], wants)
+                            if q >= 2 and el.is_visible():
+                                hits.append(((0 if el.is_enabled() else 1, -q, extra), el))
+                        except Exception:
+                            continue
+                if hits:
+                    hits.sort(key=lambda x: x[0])
+                    return hits[0][1]
+                try:
+                    if top and base.element_info.handle == top:
+                        return None
+                except Exception:
+                    pass
+                base = base.parent()
+                if base is None:
+                    return None
+            except Exception:
+                return None
+        return None
 
     def find_in_area(self, text, area, timeout=10):
         """Nút `text` thuộc vùng `area` (tên lưới/khung, vd "Danh sách sinh viên"): tìm trong vùng rồi lên dần các
-        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con)."""
+        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con).
+        Nhiều chỗ cùng tên vùng (vd mục cây menu "Danh sách lớp" và form popup "Danh sách lớp") → thử lần lượt, chỗ tốt nhất
+        trước (hộp thoại / form con, khớp đúng tên, lưới / khung trước chữ) – trước đây chỉ lấy chỗ đầu tiên nên báo không thấy nút."""
         wants = [norm_label(x) for x in alts_of(text)]
         end = time.time() + timeout
+        self.last_pick = ""
         while True:
-            try:
-                base = self.area_el(area, timeout=2)
-            except LookupError:
-                base = None
             # Lên dần tới tận cửa sổ chứa vùng (form popup "Danh sách lớp": lưới nằm sâu 8 tầng, thanh nút Export/Chọn/Đóng
             # là con trực tiếp của cửa sổ – lượt 03/11 01:14 chỉ lên 4 tầng nên không thấy nút "Chọn"). Tầng gần nhất thắng.
-            top = self.root_handle(base) if base is not None else None
-            for _ in range(30):
-                if base is None:
-                    break
-                try:
-                    for t in ("Button", "MenuItem", "SplitButton"):
-                        for el in base.descendants(control_type=t):
-                            if norm_label(el.window_text()) in wants and el.is_visible():
-                                return el
-                    try:
-                        if top and base.element_info.handle == top:
-                            break
-                    except Exception:
-                        pass
-                    base = base.parent()
-                except Exception:
-                    break
+            bases = self.find_all(area, types=self.AREA_TYPES)
+            for base in bases[:6]:
+                el = self._button_up_from(base, wants)
+                if el is not None:
+                    return el
             if time.time() > end:
-                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"" % (text, area))
+                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"%s" % (
+                    text, area, "" if bases else " (không thấy vùng \"%s\")" % area))
             time.sleep(0.5)
 
     def grid_cell(self, col, area="", timeout=6):
@@ -2333,7 +2522,9 @@ class Run:
                              "Mở menu %s: %.1f giây (bộ test đo; Edusoft chưa hiện thời gian sau Ctrl+Shift+T)" % (name, secs))
             elif verb == "time_click":                  # bấm nút rồi đo tới khi dữ liệu hiện xong (vd Chọn ở Danh sách sinh viên)
                 arg2, area = split_col(arg)
-                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15)
+                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15, need_enabled=True)
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 if not self.ctrl_t:                     # Ctrl+Shift+T bật hiện thời gian – chỉ nhấn một lần mỗi lượt
                     self.press_ctrl_t()
                 before = es.handles()
@@ -2372,8 +2563,11 @@ class Run:
             elif verb in ("click", "dclick"):
                 es.snap = es.handles()
                 arg, area = split_col(arg)
-                el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15)
+                el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15, need_enabled=True)
+                warn = es.last_pick
                 es.click(el, double=(verb == "dclick"))
+                if warn:
+                    notes.append("⚠ " + warn)
                 time.sleep(1)
             elif verb in ("select", "choose") and arg.lstrip().startswith("#") or verb == "choose":
                 lab, _, val = arg.partition("=")
@@ -2451,7 +2645,10 @@ class Run:
             elif verb == "save":
                 es.snap = es.handles()
                 st0 = es.status_msg()
-                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10))
+                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10,
+                                     need_enabled=True))
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 time.sleep(2.5)
                 ds = es.new_windows(es.snap)
                 for d in ds:

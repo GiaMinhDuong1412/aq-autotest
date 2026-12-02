@@ -59,6 +59,9 @@ try:                                                    # liên kết KB: trang 
         loi.append("Liên kết KB lỗi (python tools/kb_kiem_lien_ket.py kb):\n" + _k.stdout[-1500:])
 except Exception as e:
     loi.append("Không chạy được kiểm tra liên kết KB: %r" % e)
+_c = subprocess.run([sys.executable, str(ROOT / "tools" / "thu_chon_phan_tu.py")], capture_output=True, text=True, encoding="utf-8")
+if _c.returncode:                                       # bộ chọn phần tử của kit trên cây giao diện giả
+    loi.append("Bộ chọn phần tử (python tools/thu_chon_phan_tu.py):\n" + (_c.stdout + _c.stderr)[-1500:])
 if not (ROOT / "web" / "edusoft-catalog.json").exists():
     loi.append("Thiếu web/edusoft-catalog.json (tools/lap_danh_muc.py --json)")
 print("\n".join(loi) or "Kiểm tra: OK")
