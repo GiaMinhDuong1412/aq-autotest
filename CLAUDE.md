@@ -204,6 +204,14 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   không đòi thanh trạng thái – sau đó `save: Lưu`); nhập trên lưới `cell: Cột = giá trị @ Lưới`, nút "…" của ô `cellbtn: Cột @ Lưới`; nút trùng tên ghi vùng `click: Thêm @ Danh sách sinh viên`;
   test xong chức năng nào tắt màn hình đó bằng nút X trên tab: `close: Tên màn hình`;
   thêm `?` sau tên lệnh (vd `select?:`) để bỏ qua khi không thấy phần tử. Nhiều tên thay thế cách nhau `|`.
+- **Chọn phần tử** (kit `2026.12.02-…`): `find_any` gom mọi ứng viên rồi xếp (hộp thoại trước cửa sổ chính → khớp đúng > bỏ dấu > đầu tên
+  → nút đang bật → loại → vị trí: thao tác form ưu tiên trong màn hình đang mở `MDICLIENT`, `open_menu` (`mdi_pref=-1`) ưu tiên ribbon /
+  cây chức năng; dừng ở cửa sổ đầu tiên có ứng viên); ngang điểm thì ghi "⚠ … chỗ ngang nhau" vào ghi chú bước;
+  `@ Vùng` thử lần lượt mọi vùng cùng tên; `Edusoft.click` kiểm cửa sổ trên cùng tại điểm bấm (`WindowFromPoint`) – popup bộ test thì
+  ẩn tạm, hộp thoại khác che thì báo lỗi, không bấm nhầm. **Bảng nhãn → AutomationId** (`uiMap` trong file kịch bản gửi đi, console
+  `kitUiMap` tra `edusoft-catalog.json` theo menu của kịch bản: ô = `views.luoi.o` + nhãn cột, `forms.o`; nút = `forms.nut`): lệnh ghi
+  nhãn tìm theo id trước (`Edusoft.map_ids`, hiểu viết tắt `ABBR` – QĐ, SV…; menu đang mở trước; khớp đầu nhãn ra nhiều id thì bỏ),
+  ghi "Ô nhãn → #Id" vào ghi chú bước. Kiểm bằng `python tools/thu_chon_phan_tu.py` (cây giao diện giả, `kiem_tra.py` chạy kèm).
 - Mỗi bước tự mở menu của nó (`menu:`) – có `menu:` trong `auto` thì không mở trước menu chính; quy trình chuẩn thêm–sửa–xóa
   (kiểm tra trùng → thu thập danh mục → thêm → kiểm tra → sửa → xóa) ở skill `tailieu-edusoft`, mẫu QLSV-001.
 - Luồng thay thế: `auto`, `needs: "main"` (chỉ chạy khi luồng chính đạt), `always: true`, `after: [lệnh dọn]`.

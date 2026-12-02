@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT / "kit"))
 import aqrun  # noqa: E402
 
 aqrun.ACTION_DELAY = 0
-aqrun.time.sleep = lambda s: None
+CLOCK = [1000.0]                                          # đồng hồ giả: sleep() chỉ cộng giờ, không chờ thật
+aqrun.time = types.SimpleNamespace(time=lambda: CLOCK[0], sleep=lambda s: CLOCK.__setitem__(0, CLOCK[0] + (s or 0.01)))
 loi = []
 
 
@@ -61,7 +62,7 @@ class W:
 
     def rectangle(self):
         l, t, r, b = self.rect
-        return types.SimpleNamespace(left=l, top=t, right=r, bottom=b)
+        return types.SimpleNamespace(left=l, top=t, right=r, bottom=b, width=lambda: r - l, height=lambda: b - t)
 
     def click_input(self):
         self.clicked += 1
@@ -222,5 +223,42 @@ es = es_with([dlg, main], main)
 kiem(es.find_any("Đồng ý") is ok_ and quet == [dlg], "13 dừng ở cửa sổ đầu tiên có ứng viên")
 aqrun.uia_scan = _scan
 
-print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (13 tình huống)")
+# ---- bảng nhãn → AutomationId (uiMap, console tra từ edusoft-catalog.json)
+QD = "Sinh viên/ Sinh viên học kỳ/ QĐ vào/ra sinh viên/ Quyết định vào mới"
+UMAP = {QD: [["Lý do QĐ", "IDLDQDSV", "o"], ["Ngày lập QĐ", "NgayLapQDSV", "o"], ["Ngày hiệu lực", "NGAYHLQDSV", "o"],
+             ["Ghi chú", "GcQDSV", "o"], ["Ghi chú", "GhiChu", "o"], ["Thêm mới 1 SV", "btnThemSV", "nut"]],
+        "Sinh viên/ Sinh viên học kỳ/ Danh mục sinh viên": [["Mã SV", "MaSV", "o"], ["Lý do", "MaLDQDSV", "o"]]}
+es = es_with([], None)
+es.ui_map, es.last_menu, es.map_notes = UMAP, "Sinh viên /Sinh viên học kỳ/QĐ vào/ra sinh viên /Quyết định vào mới", []
+
+# 14. viết tắt: "Lý do quyết định" khớp nhãn danh mục "Lý do QĐ"; menu đang mở xét trước (DMSV cũng có nhãn "Lý do")
+kiem(es.map_ids("Lý do quyết định|Lý do") == ["IDLDQDSV"], "14 nhãn viết tắt QĐ + ưu tiên menu đang mở")
+# 15. chỉ khớp đầu nhãn mà ra nhiều id ("Ngày" → Ngày lập / Ngày hiệu lực) → không đoán
+kiem(es.map_ids("Ngày") == [], "15 không đoán khi khớp đầu nhãn ra nhiều ô")
+# 16. cùng nhãn hai ô → trả cả hai (màn hình quyết định ô nào đang hiện); nút tách riêng khỏi ô
+kiem(es.map_ids("Ghi chú") == ["GcQDSV", "GhiChu"], "16 cùng nhãn nhiều ô")
+kiem(es.map_ids("Thêm mới 1 SV", kind="nut") == ["btnThemSV"] and es.map_ids("Thêm mới 1 SV") == [], "16b nút tách khỏi ô nhập")
+# 17. menu đang mở không có nhãn → tìm ở menu khác của kịch bản
+kiem(es.map_ids("Mã SV") == ["MaSV"], "17 nhãn không có ở menu đang mở thì tìm menu khác")
+
+# 18. type theo nhãn: ô có id trong bảng → lấy ô soạn thảo thật bên trong ô #IDLDQDSV, không lấy ô nằm cạnh chữ "Lý do"
+inner = W("", "Edit", (210, 200, 380, 220), cls="WindowsForms10.EDIT.app.0")
+box = W("", "Pane", (200, 195, 400, 225), aid="IDLDQDSV", kids=[inner])
+lab_txt = W("Lý do quyết định", "Text", (100, 100, 190, 120))
+wrong = W("", "Edit", (200, 100, 400, 120))
+main = window(1, [lab_txt, wrong, box])
+es = es_with([main], main)
+es.ui_map, es.last_menu, es.map_notes = UMAP, QD, []
+el, _ = es.field_for("Lý do quyết định")
+kiem(el is inner and any("#IDLDQDSV" in x for x in es.map_notes), "18 nhãn → #Id theo danh mục")
+
+# 19. id trong danh mục không có trên màn hình → tìm theo nhãn như cũ và ghi lại để sửa danh mục / kịch bản
+main = window(1, [lab_txt, wrong])
+es = es_with([main], main)
+es.ui_map, es.last_menu, es.map_notes = UMAP, QD, []
+es.uia = lambda h: main
+el, _ = es.field_for("Lý do quyết định")
+kiem(el is wrong and any("không có" in x for x in es.map_notes), "19 không thấy id thì tìm theo nhãn")
+
+print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (19 tình huống)")
 sys.exit(1 if loi else 0)

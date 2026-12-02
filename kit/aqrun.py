@@ -12,7 +12,7 @@ Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong 
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.02-02"
+KIT_VERSION = "2026.12.02-03"
 from pathlib import Path
 
 
@@ -116,6 +116,16 @@ def fold(s):
     """Bỏ dấu tiếng Việt để so khớp mềm ("Xoa" ~ "Xóa"); chỉ dùng khi không có tên khớp đúng."""
     x = unicodedata.normalize("NFD", norm_label(s).replace("đ", "d"))
     return "".join(c for c in x if unicodedata.category(c) != "Mn")
+
+
+# Chữ viết tắt hay gặp trên nhãn Edusoft ("Lý do QĐ", "Mã SV") – so nhãn kịch bản với nhãn danh mục màn hình sau khi viết đủ
+ABBR = {"qđ": "quyết định", "qd": "quyết định", "sv": "sinh viên", "gv": "giảng viên", "hk": "học kỳ", "nh": "năm học",
+        "đv": "đơn vị", "dv": "đơn vị", "cb": "cán bộ", "hp": "học phần", "mh": "môn học", "sl": "số lượng"}
+
+
+def expand_abbr(s):
+    """norm_label rồi viết đủ chữ viết tắt từng từ ("lý do qđ" → "lý do quyết định")."""
+    return " ".join(ABBR.get(w, w) for w in norm_label(s).replace(".", " ").split())
 
 
 def match_q(names, wants):
@@ -783,6 +793,9 @@ class Edusoft:
         self.say_cb = None          # Run gắn hàm ghi nhật ký của lượt chạy
         self.updated = ""           # bản Edusoft vừa tự cập nhật lên (nếu có)
         self.last_pick = ""         # cảnh báo của lần tìm gần nhất (nhiều chỗ ngang nhau / nút đang mờ)
+        self.ui_map = {}            # bảng nhãn → AutomationId theo menu (console tra từ edusoft-catalog.json, gửi kèm kịch bản)
+        self.map_notes = []         # nhãn đã đổi sang #Id theo bảng – Run ghi vào ghi chú bước
+        self.last_menu = ""
 
     def _say(self, msg):
         try:
@@ -1863,13 +1876,56 @@ class Edusoft:
                 raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
             time.sleep(0.5)
 
+    def map_ids(self, label, kind="o"):
+        """AutomationId cho nhãn `label` (nhiều tên cách nhau |, bỏ qua tên #…) theo bảng `ui_map` của kịch bản:
+        {đường dẫn menu: [[nhãn, id, "o" (ô nhập) | "nut" (nút)], …]}. Menu vừa mở xét trước. Khớp đúng (sau khi viết đủ
+        chữ viết tắt) / bỏ dấu → mọi id khớp (màn hình quyết định id nào đang hiện); chỉ khớp đầu nhãn → chỉ nhận khi ra đúng
+        một id (tránh "Ngày" khớp cả Ngày lập / Ngày hiệu lực). Không có → []."""
+        wants = [expand_abbr(x) for x in alts_of(label) if not x.strip().startswith("#")]
+        wants = [w for w in wants if w]
+        if not wants or not self.ui_map:
+            return []
+        def pick(rows_list):
+            best, out = 0, []
+            for rows in rows_list:
+                for row in rows or []:
+                    try:
+                        lb, aid, k = row[0], row[1], (row[2] if len(row) > 2 else "o")
+                    except Exception:
+                        continue
+                    if k != kind or not aid:
+                        continue
+                    q, _ = match_q([expand_abbr(lb)], wants)
+                    if q > best:
+                        best, out = q, []
+                    if q and q == best and aid not in out:
+                        out.append(aid)
+            return [] if best == 1 and len(out) > 1 else out
+
+        key = lambda m: re.sub(r"\s*/\s*", "/", norm(m))
+        cur = [rows for m, rows in self.ui_map.items() if key(m) == key(self.last_menu)]
+        return (pick(cur) if cur else []) or pick(self.ui_map.values())
+
     def field_for(self, label, timeout=8):
         """Ô nhập cho nhãn `label` (có thể nhiều tên cách nhau bằng |). Trả về (ô, nhãn); ô = None nếu
-        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn."""
+        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn.
+        Nhãn có trong bảng nhãn → AutomationId của kịch bản (`ui_map`) thì tìm ô theo id trước (nhãn ô Edusoft thường
+        không có trong cây UIA nên đoán theo vị trí hay trúng ô bên cạnh); không thấy id trên màn hình thì tìm theo nhãn như cũ."""
         ids = [x[1:].strip() for x in alts_of(label) if x.strip().startswith("#")]
         if ids:                                   # "#SoQDSV": tên control (automationId) – nhãn Edusoft không có trong UIA
             el = self.by_id(ids, timeout=timeout)
             return el, el
+        mids = self.map_ids(label)
+        if mids:
+            try:
+                el = self.by_id(mids, timeout=min(timeout, 5))
+                got = getattr(self, "last_id", "") or mids[0]
+                self.map_notes.append("%s → #%s (danh mục màn hình%s)" % (
+                    alts_of(label)[0], got, "; cùng nhãn: " + ", ".join("#" + x for x in mids if x != got) if len(mids) > 1 else ""))
+                return el, el
+            except LookupError:
+                self.map_notes.append("%s: danh mục ghi #%s nhưng màn hình không có – tìm theo nhãn" % (
+                    alts_of(label)[0], "|#".join(mids)))
         lab = self.find_any(label, types=("Text", "Custom", "Pane", "Group", "TreeItem", "ListItem", "DataItem"), timeout=timeout)
         lr = lab.rectangle()
         lm = (lr.top + lr.bottom) / 2
@@ -1911,6 +1967,7 @@ class Edusoft:
                         k = next((n for n, nd in enumerate(nodes) if nd.aid == i and nd.visible), None)
                         if k is None:
                             continue
+                        self.last_id = i
                         self.last_outer = el = nodes[k].wrap()
                         ol, ot, or_, ob = nodes[k].rect
                         for nd in nodes[k + 1:k + 12]:      # ô soạn thảo thật nằm ngay sau trong cây, trong khung ô
@@ -1924,6 +1981,7 @@ class Edusoft:
                     if not hits:
                         continue
                     el = hits[0]
+                    self.last_id = i
                     self.last_outer = el                  # ô ngoài (có nút mở danh sách "Open" của ô tra cứu)
                     try:
                         inner = [e for e in el.descendants() if ".EDIT." in (e.element_info.class_name or "") and e.is_visible()]
@@ -2343,6 +2401,8 @@ class Run:
         self.sc = sc
         self.es = es
         es.say_cb = self.say
+        es.ui_map = sc.get("uiMap") if isinstance(sc.get("uiMap"), dict) else {}
+        es.map_notes = []
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.id = "sc-%s-%s" % (sc["code"].lower(), ts)
         self.dir = BASE / "results" / self.id
@@ -2453,7 +2513,10 @@ class Run:
           type: #TenControl = giá trị     gõ vào ô theo tên control (automationId trong ui-*.txt, vd #SoQDSV) –
                                          dùng cho màn hình Edusoft vì nhãn ô không có trong cây giao diện
           select: Nhãn|#Ten = giá trị     ô tra cứu/danh sách: gõ giá trị rồi CHỌN dòng khớp trong danh sách thả xuống
-                                         (ô theo #Ten; ô theo nhãn thì gõ rồi Enter như cũ)
+                                         (ô theo #Ten, hoặc nhãn có trong bảng nhãn → id; còn lại gõ rồi Enter như cũ)
+          · Nhãn ô / nút ghi bằng chữ: console gửi kèm kịch bản bảng `uiMap` (nhãn → AutomationId, tra edusoft-catalog.json theo
+            các menu kịch bản mở) – bộ test tìm ô / nút theo id trước ("Lý do quyết định" → #IDLDQDSV, viết tắt QĐ/SV… được hiểu),
+            ghi "Ô … → #Id" vào ghi chú bước; không có id trên màn hình thì tìm theo nhãn như cũ
           choose: #Ten = giá trị         mở danh sách của ô (nút ▾) rồi bấm chọn dòng khớp, không gõ trước
           cell: Cột = giá trị @ Lưới     gõ vào ô của cột ở dòng đang nhập (dòng dưới cùng) của lưới "Lưới"
           cellbtn: Cột @ Lưới            bấm nút "…" của ô (dòng dưới cùng) – mở cửa sổ chọn (vd Danh sách lớp → find_row → Chọn)
@@ -2492,7 +2555,11 @@ class Run:
         es = self.es
         notes = []
         n = 0
+        es.map_notes = []                               # ghi chú nhãn → #Id còn sót từ bước lỗi trước không sang bước này
         for a in actions:
+            if es.map_notes:                            # nhãn → #Id của lệnh trước (ghi để người viết kịch bản biết id thật)
+                notes += ["Ô " + x for x in es.map_notes]
+                es.map_notes = []
             a = self.expand(a).strip()
             if not a:
                 continue
@@ -2569,13 +2636,24 @@ class Run:
             elif verb in ("click", "dclick"):
                 es.snap = es.handles()
                 arg, area = split_col(arg)
-                el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15, need_enabled=True)
+                bids = [] if area else es.map_ids(arg, kind="nut")
+                el = None
+                es.last_pick = ""
+                if bids:                                # nút có tên control trong danh mục form → theo id trước (chữ trên nút có thể khác)
+                    try:
+                        el = es.by_id(bids, timeout=0)
+                        notes.append("Nút %s → #%s (danh mục màn hình)" % (alts_of(arg)[0], getattr(es, "last_id", bids[0])))
+                    except LookupError:
+                        el = None
+                if el is None:
+                    el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15, need_enabled=True)
                 warn = es.last_pick
                 es.click(el, double=(verb == "dclick"))
                 if warn:
                     notes.append("⚠ " + warn)
                 time.sleep(1)
-            elif verb in ("select", "choose") and arg.lstrip().startswith("#") or verb == "choose":
+            elif verb == "choose" or verb == "select" and (arg.lstrip().startswith("#") or es.map_ids(arg.partition("=")[0])):
+                # ô tra cứu theo #Tên, hoặc theo nhãn mà bảng nhãn → AutomationId có id: mở/gõ rồi CHỌN dòng khớp
                 lab, _, val = arg.partition("=")
                 lab, val = lab.strip(), val.strip()
                 es.last_outer = None
@@ -2780,6 +2858,9 @@ class Run:
                 notes.append(arg)
             else:
                 raise ValueError("Lệnh không hiểu: " + a)
+        if es.map_notes:
+            notes += ["Ô " + x for x in es.map_notes]
+            es.map_notes = []
         return notes
 
     SAFE_NAMES = ["Mot", "Hai", "Ba", "Bon", "Nam", "Sau", "Bay", "Tam", "Chin", "Muoi"]   # không dính tổ hợp Telex
