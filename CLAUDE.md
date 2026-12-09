@@ -77,6 +77,9 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   → `start <email>` in link đăng nhập (10 phút) → người dùng đăng nhập trên trình duyệt, bắt mã ở F12 › Network › `callback` (trang tự chuyển sang
   `?loi_dang_nhap=het_han`, kệ nó) rồi dán → `finish <code|url>` → phiên `kb_token` ~5 giờ ở `~/.aq-acs/` (ngoài repo); `case <id>` (thông tin, KH, BA, Dev,
   trao đổi test `/comments`, lịch sử), `att <id>` (ảnh `/cs/att/<id>`). Môi trường cloud phải cho phép host `acs.aqtech.io.vn`. Không in cookie / mã ra log.
+  **MCP ACS cho Antigravity** (`tools/acs_mcp.py`, `docs/ACS-MCP-ANTIGRAVITY.md`): stdio, chỉ đọc, dùng lại `acs_cloud.py`; **tự đăng nhập** – hồ sơ Edge/Chrome riêng
+  `~/.aq-acs/trinh-duyet` giữ phiên Microsoft (lần đầu `dang-nhap` mở cửa sổ, chọn Duy trì đăng nhập), 401 → `acs_cloud.RENEW` mở trình duyệt ẩn qua DevTools
+  (websocket tự viết, `--remote-debugging-port=0`) vào `/auth/microsoft/login`, chép cookie `kb_token`; im lặng không được 20 giây → hiện cửa sổ (`AQ_ACS_HIEN=0` tắt). `dang-ky` ghi `~/.gemini/antigravity/mcp_config.json`.
   **Case import / cập nhật theo file Excel**: `kb/Cach-test/Test - Import va cap nhat theo file Excel.md` (Tool Import: Xuất cấu trúc import, giữ 2 dòng đầu, cột vàng bắt buộc, map cột,
   các loại lỗi khi Tiếp tục, ma trận dòng test, 87 menu "theo file" từ catalog); bộ test chưa có lệnh import (đề xuất `xlsx:` / `import:`). Kết nối ACS "cách 2" như app `aq-case-widget`: `desktop/src/acs.js` mở cửa sổ ACS (partition
   `persist:acs`), người dùng tự đăng nhập, app gọi API cùng phiên (`/auth/me`, `/cs/lookups`, `/cs/query`…) qua `aqDesktop.acs.call`

@@ -30,12 +30,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-BASE = 'https://acs.aqtech.io.vn'
+BASE = os.environ.get('AQ_ACS_BASE') or 'https://acs.aqtech.io.vn'
 DIR = Path(os.environ.get('AQ_ACS_DIR') or Path.home() / '.aq-acs')
 JAR = DIR / 'cookies.txt'
 STATE = DIR / 'state.txt'
 PATH_OK = re.compile(r'^/(auth/me|cs/|sup/cases/\d+/agent$|dev/cases/\d+/similar|chat/sessions|chat/agent/nguon/|chat/guides/)'
                      r'[A-Za-z0-9_\-./?=&%,@:+~]*$')
+RENEW = None    # hàm tự đăng nhập lại khi phiên hết hạn (tools/acs_mcp.py gắn vào: trình duyệt riêng, đăng nhập Microsoft im lặng)
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -65,16 +66,21 @@ def save(jar):
 def fetch(path, raw=False):
     if not PATH_OK.match(path):
         sys.exit('Chỉ đọc /auth/me, /cs/…, phân tích agent, case tương tự, trò chuyện: %s' % path)
-    op, jar = opener()
-    try:
-        with op.open(BASE + path, timeout=60) as r:
-            data = r.read()
-            ct = r.headers.get('Content-Type', '')
-    except urllib.error.HTTPError as e:
-        body = e.read()[:300].decode('utf-8', 'replace')
-        if e.code == 401:
-            sys.exit('ACS: chưa đăng nhập hoặc phiên hết hạn – chạy `start` rồi `finish`. (%s)' % body)
-        sys.exit('ACS %s %s: %s' % (e.code, path, body))
+    for lan in (0, 1):
+        op, jar = opener()
+        try:
+            with op.open(BASE + path, timeout=60) as r:
+                data = r.read()
+                ct = r.headers.get('Content-Type', '')
+            break
+        except urllib.error.HTTPError as e:
+            body = e.read()[:300].decode('utf-8', 'replace')
+            if e.code == 401 and RENEW and lan == 0:
+                RENEW()
+                continue
+            if e.code == 401:
+                sys.exit('ACS: chưa đăng nhập hoặc phiên hết hạn – chạy `start` rồi `finish`. (%s)' % body)
+            sys.exit('ACS %s %s: %s' % (e.code, path, body))
     save(jar)
     if raw:
         return data, ct
