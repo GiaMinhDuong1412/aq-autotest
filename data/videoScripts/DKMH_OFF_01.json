@@ -1,0 +1,61 @@
+{
+ "code": "DKMH_OFF_01",
+ "title": "Tổng quan và chuẩn bị dữ liệu trước khi đăng ký",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "(Lưu đồ FL DKMH OFF)",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục I–III.1; DKMH_DangKyMonHocOFFLINE_LuuDo",
+ "giay": 36,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_01.01",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Tiêu đề",
+   "du_lieu": "",
+   "loi_thoai": "Video này hướng dẫn đăng ký môn học offline trên Edusoft chấm Nét, dành cho cả hệ niên chế và tín chỉ.",
+   "chu_thich": "Đăng ký môn học OFFLINE",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_01.02",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Lưu đồ",
+   "du_lieu": "",
+   "loi_thoai": "Quy trình gồm ba bước: chuẩn bị dữ liệu, đăng ký môn học và thống kê rảnh bận chung.",
+   "chu_thich": "Chuẩn bị → Đăng ký → Thống kê rảnh bận",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_01.03",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Chuẩn bị dữ liệu",
+   "du_lieu": "",
+   "loi_thoai": "Trước khi đăng ký: quản trị xếp thời khóa biểu mở lớp và nhóm môn học không trùng lịch; phòng quản lý sinh viên ổn định danh sách sinh viên học kỳ; sau đó định nghĩa các thông số đăng ký.",
+   "chu_thich": "Xếp TKB · DSSV học kỳ · Thông số đăng ký",
+   "giay": 17,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

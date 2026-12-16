@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_OFF_03",
+ "title": "Định nghĩa môn tiên quyết, song hành, học trước",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Định nghĩa môn tiên quyết, song hành, học trước",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-001",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.1; DKMH_DinhNghiaMonTienQuyet",
+ "giay": 26,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_03.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Định nghĩa môn tiên quyết, song hành, học trước",
+   "du_lieu": "",
+   "loi_thoai": "Vào menu Định nghĩa môn tiên quyết, song hành, học trước.",
+   "chu_thich": "Tiên quyết · Song hành · Học trước",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_03.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Môn học",
+   "du_lieu": "(môn test)",
+   "loi_thoai": "Chọn môn học cần khai báo điều kiện.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_03.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Thêm và chọn môn điều kiện cùng loại: tiên quyết, song hành hoặc học trước.",
+   "chu_thich": "",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_03.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu. Khi đăng ký, chương trình kiểm tra các điều kiện này nếu biến cấm tương ứng đang bật.",
+   "chu_thich": "Lưu",
+   "giay": 9,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

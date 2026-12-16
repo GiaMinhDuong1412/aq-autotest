@@ -1,0 +1,61 @@
+{
+ "code": "DKMH_ONL_11",
+ "title": "Đăng ký môn nguyện vọng",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "Đăng ký MH/ Đăng ký nguyện vọng online/ Thời gian đăng ký nguyện vọng; NetWEB sinh viên: Đăng ký môn nguyện vọng",
+ "viewer": "Phòng đào tạo, Sinh viên",
+ "test": "DKMH-004",
+ "doc": "Netweb_TaiLieuHuongDanSinhVien mục III.8",
+ "giay": 22,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_11.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký nguyện vọng online/ Thời gian đăng ký nguyện vọng",
+   "du_lieu": "",
+   "loi_thoai": "Phòng đào tạo mở thời gian đăng ký nguyện vọng ở menu Thời gian đăng ký nguyện vọng.",
+   "chu_thich": "Thời gian nguyện vọng",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_11.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò sinh viên",
+   "du_lieu": "(tài khoản SV test)",
+   "loi_thoai": "Sinh viên đăng nhập cổng thông tin.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_11.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Đăng ký môn nguyện vọng",
+   "du_lieu": "",
+   "loi_thoai": "Chọn Đăng ký môn nguyện vọng và đăng ký các môn mong muốn. Nhà trường dựa vào nguyện vọng để mở thêm học phần.",
+   "chu_thich": "Nguyện vọng → mở thêm học phần",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

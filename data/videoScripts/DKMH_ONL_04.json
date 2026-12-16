@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_ONL_04",
+ "title": "Khai báo dữ liệu không cho đăng ký",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Nhóm tổ không đăng ký; Lớp sinh viên không đăng ký; Môn học dành cho khối đăng ký",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.3",
+ "giay": 36,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_04.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Nhóm tổ không đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Nhóm môn học nào không cho đăng ký online thì đánh dấu ở menu Nhóm tổ không đăng ký. Việc này còn giảm dữ liệu tải lên web trong đợt đăng ký.",
+   "chu_thich": "Nhóm tổ không đăng ký",
+   "giay": 13,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_04.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "TICK",
+   "doi_tuong": "Nhóm môn học",
+   "du_lieu": "(nhóm test)",
+   "loi_thoai": "Đánh dấu nhóm cần chặn rồi Lưu.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_04.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Lớp sinh viên không đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Không cho cả lớp đăng ký trong đợt này thì đánh dấu lớp ở menu Lớp sinh viên không đăng ký.",
+   "chu_thich": "Lớp không đăng ký",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_04.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Môn học dành cho khối đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Nhóm môn học chỉ dành cho một số khối lớp thì chọn từng nhóm và khai báo các khối được đăng ký.",
+   "chu_thich": "Môn học dành cho khối",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

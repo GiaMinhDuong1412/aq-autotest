@@ -1,0 +1,85 @@
+{
+ "code": "KSDG_13",
+ "title": "(NetWEB) Giảng viên xem kết quả khảo sát",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "netweb",
+ "menu": "NetWEB giảng viên: Kết quả khảo sát giảng viên",
+ "viewer": "Giảng viên",
+ "test": "KSDG-008",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.14",
+ "giay": 34,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_13.01",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò giảng viên",
+   "du_lieu": "(tài khoản GV test)",
+   "loi_thoai": "Giảng viên đăng nhập cổng thông tin đào tạo bằng mã cán bộ.",
+   "chu_thich": "Đăng nhập",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_13.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Kết quả khảo sát giảng viên",
+   "du_lieu": "",
+   "loi_thoai": "Chọn menu Kết quả khảo sát giảng viên. Menu hiện khi phòng phụ trách đã công bố kết quả.",
+   "chu_thich": "",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_13.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHON",
+   "doi_tuong": "Học kỳ / Mã đợt đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Chọn học kỳ, rồi chọn mã đợt đánh giá.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_13.04",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "In thống kê biểu đồ",
+   "du_lieu": "",
+   "loi_thoai": "In thống kê biểu đồ để xem kết quả dạng biểu đồ cột.",
+   "chu_thich": "",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_13.05",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "In thống kê tổng hợp",
+   "du_lieu": "",
+   "loi_thoai": "In thống kê tổng hợp để xem điểm trung bình từng câu và ý kiến của sinh viên.",
+   "chu_thich": "",
+   "giay": 8,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

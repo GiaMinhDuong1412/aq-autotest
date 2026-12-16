@@ -1,0 +1,85 @@
+{
+ "code": "KSDG_12",
+ "title": "(NetWEB) Sinh viên trả lời khảo sát",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "netweb",
+ "menu": "NetWEB sinh viên: Khảo sát đánh giá",
+ "viewer": "Sinh viên",
+ "test": "KSDG-007",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.13; NetWEB_SinhVienKhaoSatDanhGia",
+ "giay": 41,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_12.01",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò sinh viên",
+   "du_lieu": "(tài khoản SV test)",
+   "loi_thoai": "Sinh viên đăng nhập cổng thông tin đào tạo bằng mã số và mật khẩu.",
+   "chu_thich": "Đăng nhập cổng thông tin",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_12.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Khảo sát đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Chọn menu Khảo sát đánh giá. Chương trình liệt kê các phiếu cần trả lời.",
+   "chu_thich": "Khảo sát đánh giá",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_12.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Môn học cần đánh giá",
+   "du_lieu": "(dòng đầu)",
+   "loi_thoai": "Chọn môn học muốn đánh giá. Hai dòng trùng nhau là cùng giảng viên dạy cả nhóm lý thuyết và thực hành.",
+   "chu_thich": "",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_12.04",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHON",
+   "doi_tuong": "Mức độ từng câu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm chọn mức độ cho từng câu. Câu cuối thường để ghi ý kiến khác.",
+   "chu_thich": "",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_12.05",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Gửi",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Gửi để ghi nhận kết quả. Môn đã đánh giá sẽ được đánh dấu, sinh viên tiếp tục với các môn khác.",
+   "chu_thich": "✔ Đã đánh giá",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

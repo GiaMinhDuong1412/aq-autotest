@@ -1,0 +1,97 @@
+{
+ "code": "KSDG_10",
+ "title": "Chỉnh định thông số khảo sát",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Quản trị phân hệ/ Chỉnh định thông số toàn cục",
+ "viewer": "Quản trị phân hệ khảo sát",
+ "test": "KSDG-007 (điều kiện)",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.12",
+ "giay": 50,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_10.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Quản trị phân hệ/ Chỉnh định thông số toàn cục",
+   "du_lieu": "",
+   "loi_thoai": "Các thông số của đợt khảo sát nằm ở menu Quản trị phân hệ, Chỉnh định thông số toàn cục.",
+   "chu_thich": "Chỉnh định thông số",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_10.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SY_CAMXEMDIEMEDUWEBCHUADANHGIA",
+   "du_lieu": "",
+   "loi_thoai": "Biến SY_CAMXEMDIEMEDUWEBCHUADANHGIA ràng buộc xem điểm trên web khi sinh viên chưa đánh giá: không ràng buộc, cấm xem tất cả học kỳ, cấm xem ở học kỳ đánh giá, hoặc cấm xem môn chưa đánh giá.",
+   "chu_thich": "Ràng buộc xem điểm",
+   "giay": 15,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_10.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "GH_NHHKDG",
+   "du_lieu": "20261",
+   "loi_thoai": "Biến GH_NHHKDG là học kỳ khảo sát online, ví dụ học kỳ 1 năm 2026 – 2027 nhập 20261.",
+   "chu_thich": "Học kỳ khảo sát online",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_10.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "GH_HIENTHIMENUKQDG",
+   "du_lieu": "",
+   "loi_thoai": "Biến GH_HIENTHIMENUKQDG dùng để công bố kết quả khảo sát cho giảng viên xem trên web.",
+   "chu_thich": "Công bố kết quả",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_10.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "GH_SLTOITHIEUXEMKQDG",
+   "du_lieu": "",
+   "loi_thoai": "Biến GH_SLTOITHIEUXEMKQDG là số phiếu tối thiểu giảng viên phải có mới được xem kết quả.",
+   "chu_thich": "Số phiếu tối thiểu",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "KSDG_10.06",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú quay",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "⚠ Chỉ quay màn hình, KHÔNG đổi giá trị thông số trên môi trường dùng chung",
+   "giay": 3,
+   "ghi_chu": "Không đổi giá trị"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

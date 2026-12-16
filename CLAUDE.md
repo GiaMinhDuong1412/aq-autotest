@@ -28,6 +28,15 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `Recorder` quay màn hình chứa Edusoft bằng ffmpeg gdigrab (chưa có thì `ffmpeg_exe` cài winget Gyan.FFmpeg), demo chậm hơn, `glide_to` đưa chuột tới phần tử,
   popup bộ test `exclude_from_capture` (WDA_EXCLUDEFROMCAPTURE), mỗi bước `vid_mark` → `phu-de.srt` ghép cứng (+ giọng edge-tts nếu `voice`) →
   `Tải về\AQ-Video-HDSD\<MODULE>\<MODULE>_<STT>_<tên menu>.mp4` (result `videoFile`); `chay-test.bat --chi-quay` = chỉ quay (phần web tự thao tác).
+  **Trang Video HDSD** (`page-video`, khối JS `VH`, collection `videoScripts/<mã video>`): nhập file kịch bản video `.xlsx` (sheet "Danh sach video" + mỗi phần
+  một sheet, cột Thao tác = từ khoá MO_MENU/BAM/NHAP/CHON/TICK/KEO_THA/IMPORT/CHI_VAO/DANG_NHAP_WEB/CHO/SLIDE, Lời thoại = TTS, Chú thích = phụ đề, Ghi chú khi quay)
+  hoặc `.json` cùng nội dung (`phan[].videos[].steps[]`) – nhập lại giữ trạng thái / link upload, video đã sửa bước trên console (`stepsEdited`) giữ bước cũ.
+  `vhCmd` đổi bước → lệnh kit: MO_MENU→`menu:`, BAM→`click: Nút @ vùng` / `save: Lưu`, NHAP→`type:`, CHON→`choose:`, CHI_VAO→`point:`, SLIDE→`slide: tiêu đề | nội dung`,
+  DANG_NHAP_WEB→`rec_pause` + `tay:` + `rec_resume` (không quay mật khẩu); bước NetWEB, dữ liệu "(…)"/"Cần xác nhận", trình soạn thảo, Xóa, nút đổi dữ liệu khi tắt
+  "Bộ test tự bấm Lưu" (mặc định bật chỉ khi video nhập dữ liệu TEST_ và không có "Không đổi giá trị") → `tay:`; SLIDE "Ghi chú quay" không lời thoại = ghi chú cho người quay
+  (không vào video). Quay → kịch bản tạm `VID-<MÃ>` (`kind:'video'`, `video:{module,name}`, `caps`/`voice`/`secs`, `noEdusoft` khi không bước nào trên Edusoft – kit không
+  mở Edusoft, quay màn hình dưới con trỏ) qua `kitRunReq(codes,{files,cfg})`; kit tạo trước giọng đọc (`speak_all`, đo độ dài) để bước giữ đủ lâu, `Recorder.pause/resume`
+  (nhiều đoạn → concat). Kết quả về `importRun` → `vhAfterRun` (status `da-quay`, `videoFile`), không ghi lỗi vào menu Lỗi. Trạng thái: chua / da-quay / da-upload (link upload).
   Cửa sổ xem (`hd_viewer`, tkinter) ở màn hình phụ hiện `xem.jpg` do tiến trình con ghép ~1,5 hình/giây (`hd_frame`). Trên desktop ẩn **không** dùng `pkb.send_keys`/`click_input` (phím/chuột thật đi vào màn hình người dùng).
 - `data/` – dữ liệu dùng chung, đồng bộ qua git: `scenarios/`, `runs/`, `bugs/`, `runners/`, `releases/`, `releaseItems/`,
   `testPlans/`, `settings/`, `members/` (Danh mục user: tên gọi = tên ở cột Phân công, `modules` = phân hệ phụ trách dạng

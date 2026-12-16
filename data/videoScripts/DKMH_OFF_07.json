@@ -1,0 +1,85 @@
+{
+ "code": "DKMH_OFF_07",
+ "title": "Đăng ký tự động theo lớp",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Đăng ký tự động/ Theo lớp; …/ Theo lớp một số môn học",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-006",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.2.1",
+ "giay": 31,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_07.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Đăng ký tự động/ Theo lớp",
+   "du_lieu": "",
+   "loi_thoai": "Cách nhanh nhất là đăng ký tự động. Vào menu Đăng ký tự động, Theo lớp.",
+   "chu_thich": "Đăng ký tự động theo lớp",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_07.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Lớp",
+   "du_lieu": "(lớp test)",
+   "loi_thoai": "Chọn lớp cần đăng ký.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_07.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thực hiện",
+   "du_lieu": "",
+   "loi_thoai": "Thực hiện đăng ký.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_07.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHO",
+   "doi_tuong": "Màn hình kết quả",
+   "du_lieu": "",
+   "loi_thoai": "Chương trình hiện bảng thống kê chung, danh sách đăng ký thành công và danh sách thất bại.",
+   "chu_thich": "Kết quả: thành công / thất bại",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_07.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Đăng ký tự động/ Theo lớp một số môn học",
+   "du_lieu": "",
+   "loi_thoai": "Nếu chỉ đăng ký một số môn, dùng menu Theo lớp một số môn học: chọn lớp, chọn môn rồi thực hiện.",
+   "chu_thich": "Theo lớp một số môn học",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

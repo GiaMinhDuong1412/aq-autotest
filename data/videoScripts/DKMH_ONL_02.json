@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_ONL_02",
+ "title": "Setting URL NetWEB và học kỳ đăng ký",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Hệ thống/ Quản trị NetWEB/ Chỉnh định chung",
+ "viewer": "Quản trị hệ thống",
+ "test": "",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.1–2",
+ "giay": 24,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_02.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Hệ thống/ Quản trị NetWEB/ Chỉnh định chung",
+   "du_lieu": "",
+   "loi_thoai": "Vào menu Hệ thống, Quản trị NetWEB, Chỉnh định chung.",
+   "chu_thich": "Chỉnh định chung NetWEB",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_02.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Base Url",
+   "du_lieu": "",
+   "loi_thoai": "Nhập link NetWEB của trường vào Base Url. Khi dữ liệu đăng ký trên Edusoft thay đổi, hệ thống tự gọi API xóa cache.",
+   "chu_thich": "Base Url → tự clear cache",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_02.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Năm học học kỳ đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Cũng tại đây, chỉnh định năm học học kỳ đăng ký.",
+   "chu_thich": "NHHK đăng ký",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_02.04",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú quay",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "⚠ Chỉ quay màn hình, KHÔNG đổi giá trị trên môi trường dùng chung",
+   "giay": 3,
+   "ghi_chu": "Không đổi giá trị"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

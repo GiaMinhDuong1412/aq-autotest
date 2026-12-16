@@ -1,0 +1,109 @@
+{
+ "code": "KSDG_07",
+ "title": "Danh sách được đánh giá và ngoại lệ",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Danh sách đánh giá/ Tạo và cập nhật danh sách/ Tạo và cập nhật danh sách được đánh giá",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-005",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.9.1; lưu đồ KSDG",
+ "giay": 54,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_07.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Chuẩn bị form/ Ngoại lệ/ Nhóm môn học không đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Nếu có nhóm môn học không cần đánh giá, khai báo ở menu Ngoại lệ, Nhóm môn học không đánh giá.",
+   "chu_thich": "Ngoại lệ: nhóm môn học không đánh giá",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_07.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Danh sách đánh giá/ Tạo và cập nhật danh sách/ Tạo và cập nhật danh sách được đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Tiếp theo vào menu Tạo và cập nhật danh sách được đánh giá.",
+   "chu_thich": "Bước 6: Danh sách được đánh giá",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_07.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Kỳ đánh giá",
+   "du_lieu": "TEST_KDG01",
+   "loi_thoai": "Chọn kỳ đánh giá.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_07.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Khung trái / khung phải",
+   "du_lieu": "",
+   "loi_thoai": "Khung trái là các đối tượng có thể đánh giá, lấy theo loại đánh giá của form, ví dụ các môn học và giảng viên dạy. Khung phải là danh sách đã chọn cho đáp viên đánh giá.",
+   "chu_thich": "Trái: có thể chọn · Phải: đã chọn",
+   "giay": 16,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_07.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm (mũi tên một)",
+   "du_lieu": "(1 nhóm môn học test)",
+   "loi_thoai": "Chọn đối tượng rồi bấm nút thêm. Giữ phím Shift hoặc Ctrl để chọn nhiều dòng. Nút thêm tất cả sẽ đưa toàn bộ sang.",
+   "chu_thich": "Thêm / Thêm tất cả",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "KSDG_07.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Loại bỏ",
+   "du_lieu": "",
+   "loi_thoai": "Nút loại bỏ dùng để bỏ đối tượng khỏi danh sách đã chọn.",
+   "chu_thich": "Loại bỏ",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "KSDG_07.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 3,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

@@ -1,0 +1,85 @@
+{
+ "code": "KSDG_09",
+ "title": "Nhập trả lời thủ công cho từng đáp viên",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Trả lời đánh giá/ Trả lời thủ công từ form/ Nhập trả lời từng đáp viên",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-006",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.10",
+ "giay": 31,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_09.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Trả lời đánh giá/ Trả lời thủ công từ form/ Nhập trả lời từng đáp viên",
+   "du_lieu": "",
+   "loi_thoai": "Khi cần nhập phiếu giấy, vào menu Nhập trả lời từng đáp viên.",
+   "chu_thich": "Trả lời thủ công",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_09.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Kỳ đánh giá / Đáp viên",
+   "du_lieu": "TEST_KDG01 / (SV test)",
+   "loi_thoai": "Chọn kỳ và chọn đáp viên.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_09.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Nhập trả lời",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Nhập trả lời. Chương trình mở trang web có bảng câu hỏi.",
+   "chu_thich": "Nhập trả lời",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_09.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Mức độ từng câu",
+   "du_lieu": "Câu 1: Đồng ý",
+   "loi_thoai": "Chọn mức độ cho từng câu và nhập ý kiến khác nếu có.",
+   "chu_thich": "",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_09.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu / Gửi",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu để ghi nhận. Trên website, đáp viên tự trả lời và dữ liệu tự lưu về phần mềm.",
+   "chu_thich": "Lưu",
+   "giay": 9,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

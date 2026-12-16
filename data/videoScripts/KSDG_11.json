@@ -1,0 +1,73 @@
+{
+ "code": "KSDG_11",
+ "title": "In kết quả khảo sát",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Khai thác báo biểu/ In kết quả",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-008 (đối chiếu)",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.11; lưu đồ KSDG bước 11",
+ "giay": 22,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_11.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Khai thác báo biểu/ In kết quả",
+   "du_lieu": "",
+   "loi_thoai": "Sau khi đợt khảo sát kết thúc, vào menu Khai thác báo biểu, In kết quả.",
+   "chu_thich": "Bước cuối: In kết quả",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_11.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Kỳ đánh giá / Mẫu báo cáo",
+   "du_lieu": "TEST_KDG01",
+   "loi_thoai": "Chọn kỳ đánh giá và mẫu báo cáo cần in.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_11.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "In",
+   "du_lieu": "",
+   "loi_thoai": "Bấm In để xem kết quả.",
+   "chu_thich": "In",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_11.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Điểm trung bình từng câu",
+   "du_lieu": "",
+   "loi_thoai": "Điểm trung bình từng câu được tính theo hệ số của thang đo.",
+   "chu_thich": "",
+   "giay": 6,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

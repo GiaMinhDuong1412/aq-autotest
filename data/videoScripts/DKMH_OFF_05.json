@@ -1,0 +1,85 @@
+{
+ "code": "DKMH_OFF_05",
+ "title": "Cấm sinh viên đăng ký",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Cấm SV đăng ký vì các lý do khác; …/ Cấm SV đăng ký một số môn học",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.1",
+ "giay": 36,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_05.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Cấm SV đăng ký vì các lý do khác",
+   "du_lieu": "",
+   "loi_thoai": "Để cấm sinh viên đăng ký tất cả môn học, vào menu Cấm sinh viên đăng ký vì các lý do khác.",
+   "chu_thich": "Cấm đăng ký tất cả",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_05.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "(SV test) / Lý do: TEST",
+   "loi_thoai": "Thêm sinh viên và nhập lý do cấm, rồi Lưu.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_05.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Cấm SV đăng ký một số môn học",
+   "du_lieu": "",
+   "loi_thoai": "Để cấm một số môn cụ thể, vào menu Cấm sinh viên đăng ký một số môn học.",
+   "chu_thich": "Cấm một số môn",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_05.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Đối tượng áp dụng",
+   "du_lieu": "(cây phân cấp hoặc danh sách SV)",
+   "loi_thoai": "Chọn đối tượng áp dụng trên cây phân cấp hoặc danh sách sinh viên.",
+   "chu_thich": "",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_05.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Sửa",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Sửa, thêm các môn học bị cấm trong học kỳ, rồi Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 6,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

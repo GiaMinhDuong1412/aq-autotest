@@ -61,6 +61,10 @@ QUAY VIDEO HƯỚNG DẪN (HDSD)
   Tải về\AQ-Video-HDSD\<MODULE>\. Tick "Đọc phụ đề bằng giọng tiếng Việt" để thêm giọng đọc (edge-tts, cần mạng).
 - Phần web (Netweb) – chỉ quay màn hình, bạn tự thao tác:  cmd /c chay-test.bat --chi-quay   (hoặc nút
   "chỉ quay màn hình" trên console). Cửa sổ nhỏ "AQ – quay màn hình" có ô tên video và nút Dừng quay.
+- Trang "Video HDSD" trên console (theo file kịch bản video .xlsx / .json): bấm "Quay video này" – bộ test hiện slide
+  (tiêu đề, lưu đồ), tự mở menu / bấm / gõ / chỉ vào ô, đọc lời thoại từng bước (giọng tạo sẵn trước khi quay), phụ đề
+  = chú thích. Bước ghi "tự làm theo popup" thì bạn tự thao tác rồi bấm Đạt. Bước đăng nhập web: video TẠM DỪNG lúc bạn
+  gõ mật khẩu, bấm Đạt thì quay tiếp. Video: <Mã video>_<Tên video>.mp4 trong AQ-Video-HDSD\<thư mục upload>\.
 
 TẮT BỘ GÕ TIẾNG VIỆT (Unikey/EVKey) KHI CHẠY TEST: script gõ phím thật, bộ gõ Telex có thể đổi chữ
 (vd "dd" thành "đ").

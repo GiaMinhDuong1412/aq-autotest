@@ -1,0 +1,85 @@
+{
+ "code": "DKMH_OFF_08",
+ "title": "Đăng ký theo tập tin",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Đăng ký theo tập tin/ Đăng ký môn học theo mã sinh viên; …/ Theo tập tin sinh viên – môn học",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-007",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.2.2; DKMH_DangKyMonHocTuFileSV-MH",
+ "giay": 33,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_08.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Đăng ký theo tập tin/ Đăng ký môn học theo mã sinh viên",
+   "du_lieu": "",
+   "loi_thoai": "Đăng ký theo tập tin mã sinh viên: chương trình tìm lớp của sinh viên và đăng ký các nhóm môn học mở cho lớp đó.",
+   "chu_thich": "Theo mã sinh viên",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_08.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "IMPORT",
+   "doi_tuong": "Chọn file",
+   "du_lieu": "TEST_dkmh_masv.xlsx (cột masv)",
+   "loi_thoai": "Chọn file đã chuẩn bị, có cột masv.",
+   "chu_thich": "File: cột masv",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_08.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHO",
+   "doi_tuong": "Thông báo kiểm tra file",
+   "du_lieu": "",
+   "loi_thoai": "Chương trình kiểm tra file và hiển thị thông báo.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_08.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Import",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Import để thực hiện.",
+   "chu_thich": "Import",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_08.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Đăng ký theo tập tin/ Theo tập tin sinh viên – môn học",
+   "du_lieu": "",
+   "loi_thoai": "Nếu mỗi sinh viên đăng ký môn riêng, dùng menu Theo tập tin sinh viên – môn học, các bước tương tự.",
+   "chu_thich": "Theo sinh viên – môn học",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

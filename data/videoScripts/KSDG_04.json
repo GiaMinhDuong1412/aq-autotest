@@ -1,0 +1,109 @@
+{
+ "code": "KSDG_04",
+ "title": "Nhóm câu hỏi",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Chuẩn bị form/ Định nghĩa form và câu hỏi/ Nhóm câu hỏi",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-003",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.6",
+ "giay": 49,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_04.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Chuẩn bị form/ Định nghĩa form và câu hỏi/ Nhóm câu hỏi",
+   "du_lieu": "",
+   "loi_thoai": "Tiếp theo tạo nhóm câu hỏi. Vào menu Nhóm câu hỏi.",
+   "chu_thich": "Bước 3: Nhóm câu hỏi",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_04.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Form đánh giá",
+   "du_lieu": "TEST_FORM01",
+   "loi_thoai": "Trước tiên chọn form đánh giá chứa nhóm câu hỏi.",
+   "chu_thich": "Chọn form trước",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_04.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Thêm.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_04.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Mã nhóm câu hỏi / Tên nhóm câu hỏi",
+   "du_lieu": "TEST_NHOM01 / TEST Chương trình đào tạo",
+   "loi_thoai": "Nhập mã và tên nhóm. Nếu nhóm này là con của nhóm khác thì chọn Nhóm câu hỏi cha.",
+   "chu_thich": "Mã, tên nhóm (*)",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_04.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Kiểm tra trả lời",
+   "du_lieu": "Kiểm tra trả lời hết",
+   "loi_thoai": "Ô Kiểm tra trả lời quy định đáp viên phải trả lời ra sao: không kiểm tra, trả lời ít nhất một câu, hoặc trả lời hết mới được nộp phiếu.",
+   "chu_thich": "Kiểm tra trả lời",
+   "giay": 13,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "KSDG_04.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Số lượng cột đáp án",
+   "du_lieu": "",
+   "loi_thoai": "Số lượng cột đáp án giúp bố trí đáp án theo cột. Tùy chọn này không áp dụng cho nhóm dùng thang đo chung.",
+   "chu_thich": "",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "KSDG_04.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 3,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

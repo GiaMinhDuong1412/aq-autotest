@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_OFF_02",
+ "title": "Định nghĩa tín chỉ tối đa",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Định nghĩa tín chỉ tối đa",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.1",
+ "giay": 29,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_02.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Định nghĩa tín chỉ tối đa",
+   "du_lieu": "",
+   "loi_thoai": "Mỗi hệ, khóa hoặc khối lớp có thể có số tín chỉ tối đa khác nhau. Vào menu Định nghĩa tín chỉ tối đa.",
+   "chu_thich": "Bộ tín chỉ tối đa",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_02.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Thêm để tạo một bộ tiêu chí.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_02.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Bộ tiêu chí",
+   "du_lieu": "TEST_TCMAX / 25",
+   "loi_thoai": "Nhập mã, tên bộ và số tín chỉ tối đa.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_02.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu. Bộ tiêu chí này sẽ được gán cho đối tượng ở biến SM00_CAMMHMAX_DIEN trong chỉnh định thông số học kỳ.",
+   "chu_thich": "→ gán ở Chỉnh định thông số học kỳ",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

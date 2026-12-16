@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_OFF_11",
+ "title": "(Bổ sung) Chuyển, hủy và phục hồi kết quả đăng ký",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Hiệu chỉnh đăng ký/ …/ Chuyển KQĐK từ 1 nhóm đến 1 nhóm; Đăng ký MH/ Hủy KQ ĐKMH/ …",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-009, DKMH-011–014",
+ "doc": "Không có trong tài liệu offline – theo kịch bản test DKMH-009–014 (cần xác nhận)",
+ "giay": 30,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_11.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Hiệu chỉnh đăng ký/ Hiệu chỉnh dữ liệu đăng ký/ Chuyển KQĐK từ 1 nhóm đến 1 nhóm",
+   "du_lieu": "",
+   "loi_thoai": "Khi cần chuyển sinh viên sang nhóm khác, dùng menu Chuyển kết quả đăng ký từ một nhóm đến một nhóm.",
+   "chu_thich": "Chuyển nhóm",
+   "giay": 9,
+   "ghi_chu": "Cần xác nhận"
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_11.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Hủy KQ ĐKMH/ Hủy KQ ĐKMH - theo sinh viên",
+   "du_lieu": "",
+   "loi_thoai": "Để hủy kết quả đăng ký, dùng nhóm menu Hủy kết quả đăng ký: theo một nhóm học, theo sinh viên hoặc theo tập tin.",
+   "chu_thich": "Hủy KQĐK",
+   "giay": 11,
+   "ghi_chu": "Cần xác nhận"
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_11.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Hủy KQ ĐKMH/ Phục hồi kết quả đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Kết quả đã hủy có thể phục hồi ở menu Phục hồi kết quả đăng ký.",
+   "chu_thich": "Phục hồi",
+   "giay": 7,
+   "ghi_chu": "Cần xác nhận"
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_11.04",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "Cần xác nhận nội dung với người phụ trách trước khi quay (không có trong tài liệu offline)",
+   "giay": 3,
+   "ghi_chu": "Cần xác nhận"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}
