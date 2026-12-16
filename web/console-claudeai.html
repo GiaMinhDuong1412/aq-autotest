@@ -780,6 +780,50 @@ button.recent-row{width:100%;border:0;background:transparent;text-align:left;cur
 .mini-run[disabled]{opacity:.5;cursor:not-allowed}
 .ptag.netweb{font-size:.58rem}
 .mb-table td{vertical-align:middle}
+/* Video HDSD */
+.vh-st{display:inline-block;padding:3px 9px;border-radius:999px;font-family:var(--mono);font-size:.62rem;font-weight:600;white-space:nowrap;background:var(--skip-soft);color:var(--fg-dim)}
+.vh-st.da-quay{background:var(--run-soft);color:var(--run)}.vh-st.da-upload{background:var(--pass-soft);color:var(--pass)}
+.vh-bar{position:relative;display:block;height:4px;margin-top:4px;border-radius:3px;background:var(--bg-3);overflow:hidden}
+.vh-bar i,.vh-bar b{position:absolute;left:0;top:0;bottom:0;background:var(--pass)}.vh-bar b{background:var(--run);opacity:.55;left:auto;right:0}
+.vh-rail-note{margin:10px 8px 4px;font-family:var(--mono);font-size:.6rem;color:var(--muted);line-height:1.5}
+.vh-table tbody tr{cursor:pointer}.vh-table tbody tr:hover td{background:var(--bg-3)}
+.vh-table td .tag{margin:0 4px 4px 0}
+.vh-warn-s{display:block;margin-top:4px;color:var(--run);font-size:.66rem}
+.vh-dir{min-width:220px;flex:1 1 220px;max-width:340px}
+.vh-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 18px;padding:14px 18px;border-bottom:1px solid var(--line);font-size:.78rem;color:var(--fg-dim)}
+.vh-meta span:first-child{display:block;margin-bottom:3px;font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;color:var(--muted)}
+.vh-meta .mono{word-break:break-all;font-size:.7rem}
+.vh-warn{margin:14px 18px 0;padding:10px 14px;border-radius:10px;background:var(--run-soft);color:var(--fg);font-size:.76rem}
+.vh-warn ul{margin:6px 0 0;padding-left:18px}.vh-warn li{margin:2px 0}
+.vh-acts{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:14px 18px}
+.vh-as{margin-left:auto}
+.vh-up{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:0 18px 14px;font-size:.76rem}
+.vh-up label{width:100%;font-family:var(--mono);font-size:.56rem;letter-spacing:.1em;color:var(--muted)}
+.vh-up input{flex:1 1 260px;height:36px;padding:0 10px;border:1px solid var(--line-2);border-radius:9px;background:var(--bg-2);color:var(--fg)}
+.vh-hint{margin:0;padding:0 18px 14px;color:var(--run);font-size:.74rem}
+.vh-steps{list-style:none;margin:0;padding:6px 0;border-top:1px solid var(--line)}
+.vh-s{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.vh-s:last-child{border-bottom:0}
+.vh-s.editing{display:block}
+.vh-s.note{opacity:.6}
+.vh-n{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent-soft);color:var(--accent-2);font-family:var(--mono);font-size:.7rem;font-weight:700}
+.vh-s.tay .vh-n{background:var(--run-soft);color:var(--run)}.vh-s.note .vh-n{background:var(--bg-3);color:var(--muted)}
+.vh-l1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:.82rem;color:var(--fg)}
+.vh-mh{padding:2px 7px;border-radius:6px;background:var(--bg-3);color:var(--muted);font-family:var(--mono);font-size:.58rem}
+.vh-mh.edusoft{background:var(--run-soft);color:var(--run)}.vh-mh.netweb{background:var(--accent-soft);color:var(--accent-2)}
+.vh-tt{font-family:var(--mono);font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.vh-dl{padding:2px 7px;border:1px solid var(--line-2);border-radius:6px;font-family:var(--mono);font-size:.68rem;color:var(--accent-2)}
+.vh-dl.ph{border-style:dashed;color:var(--run)}
+.vh-sec{margin-left:auto;font-family:var(--mono);font-size:.62rem;color:var(--muted)}
+.vh-cap{margin-top:6px;display:inline-block;padding:3px 9px;border-radius:6px;background:#1b2537;color:#fff;font-size:.74rem}
+.vh-say{margin-top:6px;color:var(--fg-dim);font-size:.78rem;font-style:italic;line-height:1.5}
+.vh-say .linkish{font-style:normal;font-size:.66rem;margin-left:4px}
+.vh-gc{margin-top:5px;color:var(--run);font-size:.7rem}
+.vh-cmd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:7px;font-size:.64rem;color:var(--muted)}
+.vh-cmd span.auto{color:var(--pass)}.vh-cmd span.tay{color:var(--run)}
+.vh-cmd code{font-family:var(--mono);font-size:.62rem;color:var(--muted);word-break:break-word}
+.vh-edit{padding:4px 0}.vh-edit textarea{width:100%;padding:8px 10px;border:1px solid var(--line-2);border-radius:9px;background:var(--bg-2);color:var(--fg);font:inherit;font-size:.8rem}
+@media (max-width:760px){.vh-as{margin-left:0}.vh-s{grid-template-columns:28px minmax(0,1fr) auto;padding:12px}}
 .mb-table .mcode{margin:0 4px 4px 0;display:inline-block}
 .mb-off{opacity:.55}
 .mb-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin-top:6px}
@@ -2079,6 +2123,10 @@ a.nav-item{text-decoration:none}
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></span>
         <span>Test case ACS</span><span class="meta" id="rtNavCount">—</span>
       </button>
+      <button class="nav-item" data-page="video">
+        <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="m15.5 10.5 6-3.5v10l-6-3.5"/></svg></span>
+        <span>Video HDSD</span><span class="meta" id="vhNavCount">—</span>
+      </button>
       <div class="nav-label">EDUSOFT</div>
       <button class="nav-item" data-page="screens">
         <span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M3 9h18M8 9v9M12 13h5M12 16h3"/></svg></span>
@@ -2341,6 +2389,24 @@ a.nav-item{text-decoration:none}
           <p>Case coder đã xử lý trên ACS → hiểu yêu cầu của khách hàng (test ở đâu, cần kiểm tra gì) → plan test → test, chụp ảnh từng mục → Đạt thì điền nội dung test vào case, Không đạt thì mở lại case gán tiepnhanadmin.</p>
         </div></div>
         <div id="rtMain"></div>
+      </section>
+      <section class="page" id="page-video">
+        <div class="run-head"><div>
+          <span class="tag rltag">▶ VIDEO HDSD</span>
+          <h2>Video hướng dẫn sử dụng</h2>
+          <p>Kịch bản video (file .json / .xlsx – mỗi bước có thao tác, đối tượng, dữ liệu, lời thoại, chú thích) → bộ test quay màn hình Edusoft, tự làm bước làm được, bước còn lại bạn làm theo popup; phụ đề + giọng đọc tiếng Việt → <span class="mono">&lt;Mã video&gt;_&lt;Tên video&gt;.mp4</span> theo thư mục upload.</p>
+        </div><div class="head-actions"><button type="button" class="btn sm" id="vhXls">Xuất tiến độ (.xlsx)</button><button type="button" class="btn sm primary" id="vhImpBtn" data-rl-can>Nhập kịch bản (.json / .xlsx)</button><input type="file" id="vhFile" accept=".json,.xlsx" class="hidden" aria-label="Chọn file kịch bản video"></div></div>
+        <div class="sc-toolbar">
+          <div class="seg" id="vhSt"><button type="button" class="on" data-v="all">Tất cả</button><button type="button" data-v="chua">Chưa quay</button><button type="button" data-v="da-quay">Đã quay</button><button type="button" data-v="da-upload">Đã upload</button></div>
+          <label class="check-line"><input type="checkbox" id="vhVoice"> Giọng đọc</label>
+          <select class="mini-sel" id="vhSub" aria-label="Phụ đề"><option value="cap">Phụ đề: chú thích ngắn</option><option value="voice">Phụ đề: cả lời thoại</option></select>
+          <input class="mini-sel vh-dir" id="vhDir" placeholder="Thư mục lưu (trống = Tải về\AQ-Video-HDSD)" aria-label="Thư mục lưu video trên máy quay">
+          <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="vhSearch" placeholder="tìm mã, tên video, menu, kịch bản test…"></div>
+        </div>
+        <div class="sc-body">
+          <aside class="card mod-rail" id="vhRail" aria-label="Phần"></aside>
+          <div class="right-col" id="vhMain"></div>
+        </div>
       </section>
       <section class="page" id="page-netweb"></section>
       <section class="page" id="page-edusoft"></section>
@@ -3012,10 +3078,13 @@ Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong 
             do-giao-dien.bat           (ghi cây giao diện Edusoft đang mở ra file dump-*.txt)
 Quay video hướng dẫn: config.json "video": {"enabled": true, "module": "DKMH_OFF"} – ffmpeg quay màn hình chứa
 Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong Tải về\\AQ-Video-HDSD\\<MODULE>\\.
+Kịch bản video (trang Video HDSD của console, "kind": "video"): mỗi bước có chú thích (caps), lời thoại (voice – đọc
+bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (secs); lệnh slide: / point: / rec_pause / rec_resume;
+"noEdusoft": true = video chỉ trên web / slide, không mở Edusoft.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.16-01"
+KIT_VERSION = "2026.12.16-02"
 from pathlib import Path
 
 
@@ -3225,6 +3294,10 @@ class Caption:
                         r.attributes("-alpha", 0.0 if a == "__hide__" else 1.0)
                     elif a in ("__step__", "__bug__", "__err__"):
                         getattr(self, "_act" + a[1:-2])(*b)
+                    elif a == "__slide__":
+                        self._slide_show(*b)
+                    elif a == "__unslide__":
+                        self._slide_hide()
                     else:
                         self._pending = (a, b)
             except queue.Empty:
@@ -3294,6 +3367,49 @@ class Caption:
         self.st.update(cur=(kind, idx), text=str(text or ""), status="")
         self._pending = None
         self.q.put(("__state__", None))
+
+    def slide(self, title, body="", rect=None):
+        """Video hướng dẫn: cảnh tĩnh (tiêu đề / lưu đồ / lưu ý) phủ kín màn hình đang quay – nằm dưới popup bộ test."""
+        if self.root is not None:
+            self.q.put(("__slide__", (title, body, rect)))
+            time.sleep(0.4)
+            return True
+        return False
+
+    def unslide(self):
+        if self.root is not None and getattr(self, "_slide", None) is not None:
+            self.q.put(("__unslide__", None))
+            time.sleep(0.3)
+
+    def _slide_show(self, title, body, rect):
+        tk = self.tk
+        w = getattr(self, "_slide", None)
+        if w is None:
+            w = self._slide = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.configure(bg="#14305c")
+            self._slide_t = tk.Label(w, fg="#ffffff", bg="#14305c", font=("Segoe UI", 34, "bold"), justify="center")
+            self._slide_b = tk.Label(w, fg="#dce7f7", bg="#14305c", font=("Segoe UI", 22), justify="center")
+            self._slide_f = tk.Label(w, text="AQTech · Edusoft.NET – Video hướng dẫn sử dụng", fg="#8fa9d1", bg="#14305c", font=("Segoe UI", 12))
+            self._slide_t.place(relx=0.5, rely=0.40, anchor="center")
+            self._slide_b.place(relx=0.5, rely=0.56, anchor="center")
+            self._slide_f.place(relx=0.5, rely=0.93, anchor="center")
+        l, t, ww, hh = rect or (0, 0, w.winfo_screenwidth(), w.winfo_screenheight())
+        w.geometry("%dx%d+%d+%d" % (ww, hh, l, t))
+        self._slide_t.config(text=title or "", wraplength=int(ww * 0.8))
+        self._slide_b.config(text=(body or "").replace(" → ", "  →  "), wraplength=int(ww * 0.8))
+        w.deiconify()
+        w.lift()
+        self.root.lift()
+
+    def _slide_hide(self):
+        w, self._slide = getattr(self, "_slide", None), None
+        if w is not None:
+            try:
+                w.destroy()
+            except Exception:
+                pass
 
     def hidden(self, on):
         """Ẩn popup trong lúc chụp ảnh màn hình để ảnh Edusoft không bị che."""
@@ -3750,7 +3866,7 @@ def console_handles():
 # ---------------------------------------------------------------- Edusoft
 class Edusoft:
     def __init__(self):
-        self.exe = CFG["exe"]
+        self.exe = CFG.get("exe", "")
         self.app = None
         self.main = None
         self.login = None
@@ -5302,6 +5418,9 @@ class Run:
           row_base: mã @ Cột khoá => Cột A; …   như row: nhưng GHI ĐÈ giá trị đầu vào (đọc lại ngay trước thao tác sắp kiểm)
           tay: lời nhắc                  giữa bước: chờ người test tự thao tác trên Edusoft (Lưu, Đồng bộ, Cập nhật theo file…) rồi bấm
                                          Đạt / Lỗi trên popup – Lỗi thì dừng bước; các lệnh sau (row_check…) tự kiểm dữ liệu
+          slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
+          point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
+          rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
@@ -5580,6 +5699,21 @@ class Run:
                 notes.append(("Bỏ qua thao tác tay: " if res == "skip" else "Người test đã làm: ") + arg[:120])
                 if res == "skip":
                     break
+            elif verb == "slide":                       # video hướng dẫn: cảnh tĩnh "Tiêu đề | nội dung" (giữ tới bước sau)
+                t, _, b = arg.partition("|")
+                if CAP.slide(t.strip(), b.strip(), VID.area if VID and VID.area else monitor_of(None)):
+                    notes.append("Slide: " + t.strip())
+            elif verb == "point":                       # video hướng dẫn: chỉ vào phần tử (đưa chuột + viền đỏ), không thao tác
+                for nm in [x.strip() for x in re.split(r"[,;]", arg) if x.strip()][:4]:
+                    try:
+                        es.mark(es.find_any(nm, timeout=4))
+                        time.sleep(0.8)
+                    except Exception:
+                        notes.append("(không thấy \"%s\" để chỉ vào)" % nm[:60])
+            elif verb in ("rec_pause", "rec_resume"):   # tạm dừng / quay tiếp video (vd lúc gõ mật khẩu đăng nhập web)
+                if VID:
+                    (VID.pause if verb == "rec_pause" else VID.resume)()
+                    notes.append("Tạm dừng quay" if verb == "rec_pause" else "Quay tiếp")
             elif verb == "shot":
                 self.shot_into(notes, arg or (label or "anh").lower().replace(" ", "-"))
             elif verb == "note":
@@ -6550,9 +6684,21 @@ class Run:
         t_start = time.time()
         CAP.at(kind, idx, self.expand(text))      # popup đổi "Thao tác" khi bước trước đã xong
         sub = re.sub(r"\s*\(luồng con, rẽ từ bước \d+\)\s*$", "", self.expand(text))
-        vid_mark(sub)                             # phụ đề video hướng dẫn: mô tả bước
-        time.sleep(STEP_DELAY)
-        self.es.keep_open()
+        vs = self.sc.get("kind") == "video" and kind == "step"
+        need = 0.0                                # kịch bản video: bước giữ ít nhất "giây" của kịch bản / hết lời đọc
+        if vs:
+            caps, secs = self.sc.get("caps") or [], self.sc.get("secs") or []
+            sub = self.expand(caps[idx]) if idx < len(caps) and caps[idx] is not None else sub
+            aud = VOICES[idx] if idx < len(VOICES) else None
+            need = max(float(secs[idx] or 0) if idx < len(secs) else 0.0, (aud[1] + 0.6) if aud else 0.0)
+            if not any(str(a).strip().lower().startswith("slide") for a in actions):
+                CAP.unslide()
+            vid_mark(sub, aud[0] if aud else None)
+        else:
+            vid_mark(sub)                         # phụ đề video hướng dẫn: mô tả bước
+        time.sleep(STEP_DELAY if not vs else 0.6)
+        if not self.sc.get("noEdusoft"):
+            self.es.keep_open()
         try:
             if text.lower().startswith("điều kiện đầu vào") and not actions:
                 rec["res"] = "ok"
@@ -6600,7 +6746,9 @@ class Run:
             s = self.shot(label.lower().replace(" ", "-"))
             if s:
                 rec["shots"].append(s)
-        if VID and VCFG.get("voice"):            # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
+        if vs and VID:
+            time.sleep(max(0.0, need - (time.time() - t_start)))
+        elif VID and VCFG.get("voice"):          # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
             time.sleep(max(0.0, len(sub) / 13.0 + 0.8 - (time.time() - t_start)))
         rec["at"] = now_iso()
         rec["sec"] = round(time.time() - t_start, 1)      # thời gian thực hiện bước (giây)
@@ -6678,6 +6826,7 @@ class Run:
                 else:
                     self.alts[j].update(res="skip", note="Chưa tự động – kiểm tra tay khi cần", at=now_iso())
         finally:
+            CAP.unslide()
             vid_stop(self)
             obs_stop(self)
         res = [s["res"] for s in self.steps + self.alts]
@@ -7272,14 +7421,19 @@ def srt_time(t):
 
 class Recorder:
     """Quay màn hình bằng ffmpeg (gdigrab) trong lúc chạy kịch bản: bật lúc bắt đầu, gửi "q" để dừng. Mỗi bước ghi
-    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4."""
+    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4.
+    pause()/resume(): tạm dừng (vd lúc gõ mật khẩu web) – mỗi lần quay tiếp là một đoạn, cuối cùng nối lại."""
 
     def __init__(self, work, out):
         self.work, self.out = Path(work), Path(out)
         self.raw = self.work / "quay-tho.mkv"
         self.p = None
         self.t0 = None
-        self.segs = []          # [bắt đầu, kết thúc, chữ]
+        self.base = 0.0         # số giây đã quay ở các đoạn trước
+        self.parts = []
+        self.area = None
+        self.on = False
+        self.segs = []          # [bắt đầu, kết thúc, chữ, file giọng đọc]
         self.err = ""
 
     def start(self, hwnd=None):
@@ -7287,66 +7441,59 @@ class Recorder:
         if not ff:
             self.err = "chưa có ffmpeg (cài: winget install Gyan.FFmpeg, hoặc chép ffmpeg.exe vào thư mục bộ test)"
             return False
-        import subprocess
-        fps = str(int(VCFG.get("fps", 15)))
         area = None if VCFG.get("fullDesktop") else monitor_of(hwnd)
         for reg in ([area, None] if area else [None]):
-            cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1"]
-            if reg:
-                l, t, w, h = reg
-                cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
-            cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(self.raw)]
-            try:
-                self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            except Exception as e:
-                self.err = "không chạy được ffmpeg: %s" % e
-                return False
-            got, tail = threading.Event(), []
-
-            def rd(p=self.p):
-                buf = b""
-                while True:
-                    c = p.stderr.read(256)
-                    if not c:
-                        break
-                    buf = (buf + c)[-4000:]
-                    if not got.is_set() and b"frame=" in buf:
-                        self.t0 = time.time()
-                        got.set()
-                tail.append(buf.decode("utf-8", "replace"))
-            threading.Thread(target=rd, daemon=True).start()
-            if got.wait(8):
+            if self._spawn(reg):
+                self.area, self.on = reg, True
                 return True
-            try:
-                self.p.kill()
-            except Exception:
-                pass
-            time.sleep(0.5)
-            self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
-        self.p = None
         return False
 
-    def now(self):
-        return time.time() - (self.t0 or time.time())
+    def _spawn(self, reg):
+        import subprocess
+        ff = ffmpeg_exe()
+        out = self.work / ("quay-tho-%d.mkv" % (len(self.parts) + 1))
+        cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", str(int(VCFG.get("fps", 15))), "-draw_mouse", "1"]
+        if reg:
+            l, t, w, h = reg
+            cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
+        cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(out)]
+        try:
+            self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as e:
+            self.err = "không chạy được ffmpeg: %s" % e
+            self.p = None
+            return False
+        got, tail = threading.Event(), []
 
-    def mark(self, text):
-        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây)."""
+        def rd(p=self.p):
+            buf = b""
+            while True:
+                c = p.stderr.read(256)
+                if not c:
+                    break
+                buf = (buf + c)[-4000:]
+                if not got.is_set() and b"frame=" in buf:
+                    self.t0 = time.time()
+                    got.set()
+            tail.append(buf.decode("utf-8", "replace"))
+        threading.Thread(target=rd, daemon=True).start()
+        if got.wait(8):
+            self.parts.append(out)
+            return True
+        try:
+            self.p.kill()
+        except Exception:
+            pass
+        time.sleep(0.5)
+        self.p = None
+        self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
+        return False
+
+    def _end_part(self):
         if not self.p:
             return
-        t = self.now()
-        if self.segs and self.segs[-1][1] is None:
-            self.segs[-1][1] = t
-        text = re.sub(r"\s+", " ", str(text or "")).strip()
-        if text:
-            self.segs.append([t, None, text])
-
-    def stop(self, name):
-        if not self.p:
-            return None
-        end = self.now()
-        if self.segs and self.segs[-1][1] is None:
-            self.segs[-1][1] = end
+        self.base += time.time() - (self.t0 or time.time())
         try:
             self.p.stdin.write(b"q")
             self.p.stdin.flush()
@@ -7357,13 +7504,66 @@ class Recorder:
             except Exception:
                 pass
         self.p = None
-        if not self.raw.is_file() or self.raw.stat().st_size < 1000:
+
+    def pause(self):
+        self._end_part()
+
+    def resume(self):
+        if self.on and not self.p:
+            self._spawn(self.area)
+
+    def now(self):
+        return self.base + ((time.time() - (self.t0 or time.time())) if self.p else 0.0)
+
+    def mark(self, text, audio=None):
+        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây). audio = file giọng đọc của đoạn (đã tạo sẵn)."""
+        if not self.on:
+            return
+        t = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = t
+        text = re.sub(r"\s+", " ", str(text or "")).strip()
+        if text or audio:
+            self.segs.append([t, None, text, audio])
+
+    def _join(self):
+        """Nối các đoạn quay (tạm dừng / quay tiếp) thành quay-tho.mkv."""
+        parts = [x for x in self.parts if x.is_file() and x.stat().st_size > 1000]
+        if not parts:
+            return False
+        if len(parts) == 1:
+            shutil.move(str(parts[0]), str(self.raw))
+            return True
+        import subprocess
+        (self.work / "doan.txt").write_text("".join("file '%s'\n" % x.name for x in parts), "utf-8")
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", "doan.txt", "-c", "copy",
+                            self.raw.name], cwd=str(self.work), capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode == 0 and self.raw.is_file():
+            for x in parts:
+                try:
+                    x.unlink()
+                except Exception:
+                    pass
+            return True
+        shutil.move(str(parts[0]), str(self.raw))
+        return True
+
+    def stop(self, name):
+        if not self.on:
+            return None
+        end = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = end
+        self._end_part()
+        self.on = False
+        if not self._join() or self.raw.stat().st_size < 1000:
             self.err = "ffmpeg không ghi được video"
             return None
         segs = [s for s in self.segs if s[1] - s[0] >= 0.3]
         srt = self.work / "phu-de.srt"
-        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(a), srt_time(b), x) for i, (a, b, x) in enumerate(segs)), "utf-8")
-        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(a, 2), end=round(b, 2), text=x) for a, b, x in segs]),
+        txt = [s for s in segs if s[2]]
+        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(s[0]), srt_time(s[1]), s[2]) for i, s in enumerate(txt)), "utf-8")
+        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(s[0], 2), end=round(s[1], 2), text=s[2]) for s in segs]),
                                                          ensure_ascii=False, indent=1), "utf-8")
         self.out.mkdir(parents=True, exist_ok=True)
         dst = self.out / (safe_name(name) + ".mp4")
@@ -7371,10 +7571,14 @@ class Recorder:
         while dst.exists():
             dst = self.out / ("%s (%d).mp4" % (safe_name(name), k))
             k += 1
-        voice = self.voice(segs) if VCFG.get("voice") else []
-        if self.finish(segs, voice, dst):
+        if any(s[3] for s in segs):
+            voice = [(s[0], Path(s[3])) for s in segs if s[3]]
+        else:
+            voice = self.voice([s for s in txt]) if VCFG.get("voice") else []
+        if self.finish(txt, voice, dst):
             try:
-                shutil.copy2(srt, dst.with_suffix(".srt"))
+                if txt:
+                    shutil.copy2(srt, dst.with_suffix(".srt"))
                 self.raw.unlink()
             except Exception:
                 pass
@@ -7392,7 +7596,8 @@ class Recorder:
             print("   (Chưa có thư viện edge-tts – bỏ qua giọng đọc. Cài: pip install edge-tts)")
             return []
         out = []
-        for i, (a, b, x) in enumerate(segs):
+        for i, sg in enumerate(segs):
+            a, x = sg[0], sg[2]
             f = self.work / ("doc-%02d.mp3" % (i + 1))
             try:
                 asyncio.run(edge_tts.Communicate(x, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural").save(str(f)))
@@ -7414,7 +7619,7 @@ class Recorder:
             if voice:
                 ins, fc = [], ["[0:v]%s[v]" % vf]
                 for i, (a, f) in enumerate(voice):
-                    ins += ["-i", f.name]
+                    ins += ["-i", str(f)]
                     ms = int(a * 1000)
                     fc.append("[%d:a]adelay=%d|%d[a%d]" % (i + 1, ms, ms, i))
                 fc.append("%samix=inputs=%d:normalize=0[a]" % ("".join("[a%d]" % i for i in range(len(voice))), len(voice)))
@@ -7441,15 +7646,70 @@ def video_dir(module):
 
 
 def video_name(sc):
+    v = sc.get("video") or {}
+    if v.get("name"):                                  # kịch bản video (trang Video HDSD): thư mục + tên file có sẵn
+        return v.get("module") or sc.get("module") or "KHAC", v["name"]
     mod = VCFG.get("module") or sc.get("module") or "KHAC"
     m = re.search(r"(\d+)\s*$", sc.get("code", ""))
     leaf = (menu_segs(sc.get("menu", "")) or [""])[-1] or sc.get("title", "") or sc.get("code", "")
     return mod, "%s_%s_%s" % (mod, m.group(1) if m else sc.get("code", ""), leaf)
 
 
+def speak_all(texts, work):
+    """Kịch bản video: tạo trước giọng đọc từng bước (edge-tts) + đo độ dài – bước giữ đủ lâu, không chồng tiếng."""
+    out = [None] * len(texts)
+    if not any(str(t or "").strip() for t in texts):
+        return out
+    try:
+        import asyncio
+        import edge_tts
+    except Exception:
+        print("   (Chưa có thư viện edge-tts – video không có giọng đọc. Cài: pip install edge-tts)")
+        return out
+    import subprocess
+    ff = ffmpeg_exe()
+    for i, t in enumerate(texts):
+        t = re.sub(r"\s+", " ", str(t or "")).strip()
+        if not t:
+            continue
+        f = Path(work) / ("loi-%02d.mp3" % (i + 1))
+        CAP.show("Đang tạo giọng đọc %d/%d…" % (i + 1, len(texts)), t[:80])
+        try:
+            asyncio.run(edge_tts.Communicate(t, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural", rate=VCFG.get("voiceRate") or "+0%").save(str(f)))
+        except Exception as e:
+            print("   (Không tạo được giọng đọc: %s)" % e)
+            return [None] * len(texts)
+        dur = len(t) / 14.0
+        try:
+            r = subprocess.run([ff, "-hide_banner", "-i", str(f)], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            m = re.search(rb"Duration:\s*(\d+):(\d+):([\d.]+)", r.stderr or b"")
+            if m:
+                dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+        except Exception:
+            pass
+        out[i] = (str(f), dur)
+    return out
+
+
+VOICES = []         # giọng đọc tạo sẵn cho từng bước của kịch bản video đang quay: (file, giây) | None
+
+
+def cursor_window():
+    """Cửa sổ dưới con trỏ chuột – kịch bản video không dùng Edusoft (web) quay màn hình người test đang để chuột."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        pt = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+        return ctypes.windll.user32.WindowFromPoint(pt)
+    except Exception:
+        return None
+
+
 def vid_start(run):
-    global VID
+    global VID, VOICES
     VID = None
+    VOICES = []
     if not VIDEO_ON:
         return
     mod, _ = video_name(run.sc)
@@ -7459,19 +7719,24 @@ def vid_start(run):
         h = (run.es.main or run.es.login).handle
     except Exception:
         pass
+    if run.sc.get("kind") == "video":
+        if not h:
+            h = cursor_window()
+        if VCFG.get("voice"):
+            VOICES = speak_all(run.sc.get("voice") or [], run.dir)
     CAP.show("Đang bật quay video hướng dẫn…", "ffmpeg")
     if rec.start(h):
         VID = rec
-        rec.mark(run.sc.get("title") or run.sc.get("code"))
+        rec.mark((run.sc.get("video") or {}).get("intro") or run.sc.get("title") or run.sc.get("code"))
         run.say("Bắt đầu quay video hướng dẫn")
         time.sleep(float(VCFG.get("intro", 2.5)))           # giữ tiêu đề vài giây đầu video
     else:
         run.say("Không quay được video: %s" % rec.err)
 
 
-def vid_mark(text):
+def vid_mark(text, audio=None):
     if VID:
-        VID.mark(text)
+        VID.mark(text, audio)
 
 
 def vid_stop(run):
@@ -8646,6 +8911,23 @@ def main():
     scs = [s for s in scs if not want or s["code"].upper() in want]
     if not scs:
         stop_run("Không có kịch bản nào để chạy (thư mục scenarios trống) – bấm Chạy trên console để gửi kịch bản.")
+    if all(s.get("noEdusoft") for s in scs):     # kịch bản video chỉ trên web / slide: không mở Edusoft
+        con_show(False)
+        summary = []
+        t0 = time.time()
+
+        def web_worker():
+            es = Edusoft()
+            for sc in scs:
+                try:
+                    summary.append((sc["code"], Run(sc, es).execute()))
+                except Exception as e:
+                    traceback.print_exc()
+                    summary.append((sc["code"], "error: %s" % e))
+            CAP.show("Xong %d kịch bản" % len(summary), " · ".join("%s %s" % x for x in summary)[:180])
+            time.sleep(3)
+        CAP.start(web_worker)
+        return finish_main(summary, t0)
     if not CFG.get("exe") or not CFG.get("account"):
         stop_run("Chưa có cấu hình Edusoft (đường dẫn Edusoft.NET.exe, tài khoản test) – khai báo ở Máy chạy thử → bước 1,"
                  " bấm Lưu rồi Chạy lại.")
@@ -8673,7 +8955,7 @@ def main():
             traceback.print_exc()
             summary.append(("CHUNG-001", "error: %s" % e))
         for sc in others:
-            if not logged:
+            if not logged and not sc.get("noEdusoft"):
                 summary.append((sc["code"], "bỏ qua – chưa đăng nhập được"))
                 continue
             try:
@@ -8687,6 +8969,10 @@ def main():
         time.sleep(4)
 
     CAP.start(worker)
+    finish_main(summary, t0)
+
+
+def finish_main(summary, t0):
     print("\nKẾT QUẢ:")
     for c, s in summary:
         print("  %-10s %s" % (c, s))
@@ -9060,6 +9346,10 @@ QUAY VIDEO HƯỚNG DẪN (HDSD)
   Tải về\AQ-Video-HDSD\<MODULE>\. Tick "Đọc phụ đề bằng giọng tiếng Việt" để thêm giọng đọc (edge-tts, cần mạng).
 - Phần web (Netweb) – chỉ quay màn hình, bạn tự thao tác:  cmd /c chay-test.bat --chi-quay   (hoặc nút
   "chỉ quay màn hình" trên console). Cửa sổ nhỏ "AQ – quay màn hình" có ô tên video và nút Dừng quay.
+- Trang "Video HDSD" trên console (theo file kịch bản video .xlsx / .json): bấm "Quay video này" – bộ test hiện slide
+  (tiêu đề, lưu đồ), tự mở menu / bấm / gõ / chỉ vào ô, đọc lời thoại từng bước (giọng tạo sẵn trước khi quay), phụ đề
+  = chú thích. Bước ghi "tự làm theo popup" thì bạn tự thao tác rồi bấm Đạt. Bước đăng nhập web: video TẠM DỪNG lúc bạn
+  gõ mật khẩu, bấm Đạt thì quay tiếp. Video: <Mã video>_<Tên video>.mp4 trong AQ-Video-HDSD\<thư mục upload>\.
 
 TẮT BỘ GÕ TIẾNG VIỆT (Unikey/EVKey) KHI CHẠY TEST: script gõ phím thật, bộ gõ Telex có thể đổi chữ
 (vd "dd" thành "đ").
@@ -9221,7 +9511,7 @@ QUAY VIDEO (TÙY CHỌN)
   $('#logoutBtn').addEventListener('click',function(){$('#accountMenu').classList.add('hidden');$('#appView').classList.add('hidden');$('#loginView').classList.remove('hidden');});
 
   /* nav */
-  var crumb=$('#crumb'),crumbRoot=$('#crumbRoot'),names={home:['AQ Auto Test','Tổng quan'],scenarios:['Kiểm thử','Phân công release'],releases:['Kiểm thử','Danh sách release'],catalog:['Kiểm thử','Danh mục kịch bản'],retest:['Kiểm thử','Test case ACS'],screens:['Edusoft','Màn hình Edusoft'],runner:['Máy chạy','Máy chạy thử'],members:['Quản trị','Danh mục user'],bugs:['Kiểm thử','Lỗi'],netweb:['suites','netweb-autotest'],edusoft:['suites','edusoft-autotest']};
+  var crumb=$('#crumb'),crumbRoot=$('#crumbRoot'),names={home:['AQ Auto Test','Tổng quan'],scenarios:['Kiểm thử','Phân công release'],releases:['Kiểm thử','Danh sách release'],catalog:['Kiểm thử','Danh mục kịch bản'],retest:['Kiểm thử','Test case ACS'],video:['Kiểm thử','Video HDSD'],screens:['Edusoft','Màn hình Edusoft'],runner:['Máy chạy','Máy chạy thử'],members:['Quản trị','Danh mục user'],bugs:['Kiểm thử','Lỗi'],netweb:['suites','netweb-autotest'],edusoft:['suites','edusoft-autotest']};
   $$('.nav-item').forEach(function(b){b.addEventListener('click',function(){
     var p=b.getAttribute('data-page');if(!p||!names[p])return;
     $$('.nav-item').forEach(function(x){x.classList.toggle('active',x===b)});
@@ -10394,7 +10684,7 @@ QUAY VIDEO (TÙY CHỌN)
         SC.runCol.orderBy('startedAt','desc').limit(300).onSnapshot(onRuns,lost);
         SC.rnCol.onSnapshot(onRunners,lost);
         if(SC.me){try{SC.secRef=db.collection('data/users/'+SC.me).doc('secrets');SC.secRef.onSnapshot(function(snap){SC.secrets=snap.exists?snap.data():{};if(!SC.rn.saving)renderRunner();},function(){SC.secOk=false;renderRunner();});}catch(x){SC.secOk=false;}}
-        rlAttach(db,lost);acsAttach(db);tpAttach(db);mbAttach(db);rtAttach(db);
+        rlAttach(db,lost);acsAttach(db);tpAttach(db);mbAttach(db);rtAttach(db);vhAttach(db);
       });
     });
   }
@@ -12132,6 +12422,232 @@ QUAY VIDEO (TÙY CHỌN)
     $$('.nav-item[data-page="retest"]').forEach(function(n){n.addEventListener('click',function(){renderRetest();if(RT.acs.st==='ok'&&!RT.rows.length)rtRun();});});
   })();
 
+  /* ================= VIDEO HDSD: kịch bản video hướng dẫn (file .json/.xlsx) → bộ test quay ================= */
+  /* collection videoScripts/<mã video>: phần, thư mục upload, menu, người xem, bước (màn hình · thao tác · đối tượng · dữ liệu ·
+     lời thoại TTS · chú thích · giây). Bấm Quay → kịch bản tạm VID-<mã> (kind:'video') gửi bộ test: Edusoft tự thao tác
+     (menu/click/type/choose/point/slide), phần còn lại người quay tự làm theo popup (popup không lọt vào video). */
+  var VH={list:[],loaded:false,col:null,part:'all',st:'all',q:'',cur:null,edit:null,flash:'',err:'',busy:false,sel:{},opt:{voice:true,sub:'cap',dir:''}};
+  try{Object.assign(VH.opt,JSON.parse(localStorage.getItem('aq-vh-opt')||'{}'));}catch(e){}
+  function vhOptSave(){try{localStorage.setItem('aq-vh-opt',JSON.stringify(VH.opt));}catch(e){}}
+  var VH_ST={chua:'Chưa quay','da-quay':'Đã quay','da-upload':'Đã upload'};
+  var VH_TT={MO_MENU:'Mở menu',BAM:'Bấm',NHAP:'Nhập',CHON:'Chọn',TICK:'Tick',KEO_THA:'Kéo thả',IMPORT:'Import file',CHI_VAO:'Chỉ vào',DANG_NHAP_WEB:'Đăng nhập web',CHO:'Chờ',SLIDE:'Slide'};
+  var VH_CHG=/^(lưu|ghi|cập nhật|thực hiện|đồng bộ|duyệt|import|copy|tạo|khóa|khoá|mở khóa|mở khoá|chuyển|đăng ký|hủy|huỷ|rút|xác nhận)/i;
+  function vhAttach(db){if(!db){VH.loaded=true;renderVH();return;}VH.col=db.collection('videoScripts');
+    VH.col.onSnapshot(function(snap){VH.list=snap.docs.map(function(d){return Object.assign({id:d.id},d.data());}).sort(vhSort);VH.loaded=true;renderVH();},function(){VH.loaded=true;renderVH();});}
+  function vhSort(a,b){return (a.partNo||0)-(b.partNo||0)||String(a.code).localeCompare(String(b.code),'vi',{numeric:true});}
+  function vhById(id){return VH.list.filter(function(v){return v.id===id;})[0]||null;}
+  function vhScenCode(v){return 'VID-'+String(v.code||v.id).toUpperCase().replace(/[^A-Z0-9]+/g,'-');}
+  function vhByScen(code){code=String(code||'').toUpperCase();return VH.list.filter(function(v){return vhScenCode(v)===code;})[0]||null;}
+  function vhPh(x){x=String(x||'').trim();return /^\(.*\)$/.test(x)||/cần xác nhận/i.test(x);}
+  function vhIsNote(s){return s.thao_tac==='SLIDE'&&!String(s.loi_thoai||'').trim()&&/^ghi chú/i.test(String(s.doi_tuong||'').trim());}
+  function vhNoChange(v){return (v.steps||[]).some(function(s){return /không đổi giá trị/i.test((s.chu_thich||'')+' '+(s.ghi_chu||''));});}
+  function vhAutoSave(v){return v.autoSave!==undefined&&v.autoSave!==null?!!v.autoSave:(!vhNoChange(v)&&(v.steps||[]).some(function(s){return s.thao_tac==='NHAP'&&/^TEST_/i.test(s.du_lieu||'');}));}
+  function vhBtn(t){var m=/^(.*?)\s*\(([^)]*)\)\s*$/.exec(t);return m&&m[1]?{n:m[1].trim(),a:m[2].trim()}:{n:String(t||'').trim(),a:''};}
+  function vhText(s){var o=String(s.doi_tuong||'').trim(),d=String(s.du_lieu||'').trim();return (VH_TT[s.thao_tac]||s.thao_tac||'Bước')+(o?' "'+o+'"':'')+(d?': '+d:'');}
+  /* bước → lệnh bộ test. how: auto (tự làm) · tay (người quay tự làm theo popup) · note (ghi chú cho người quay, không vào video) */
+  function vhCmd(s,v){var tt=s.thao_tac,o=String(s.doi_tuong||'').trim(),d=String(s.du_lieu||'').trim(),es=s.man_hinh==='Edusoft';
+    var tay=function(why){return {c:['tay: '+vhText(s)+(s.chu_thich?' – '+s.chu_thich:'')],how:'tay',why:why};};
+    if(tt==='SLIDE'){if(vhIsNote(s))return {c:[],how:'note'};var ct=String(s.chu_thich||'').replace(/\|/g,'/'),ti=/^tiêu đề$/i.test(o);   /* slide Tiêu đề: chữ lớn = chú thích; slide khác: tiêu đề = loại slide, nội dung = chú thích */
+      return {c:['slide: '+(ti?ct||(v&&v.title)||'':o.replace(/\|/g,'/'))+' | '+(ti?((v&&v.title)||'').replace(/\|/g,'/'):ct)],how:'auto'};}
+    if(tt==='DANG_NHAP_WEB')return {c:['rec_pause','tay: Đăng nhập NetWEB'+(o?' – '+o:'')+(d?' bằng '+d:'')+'. Video đang TẠM DỪNG (không quay khung mật khẩu) – đăng nhập xong bấm Đạt để quay tiếp.','rec_resume'],how:'tay',why:'tạm dừng quay khi gõ mật khẩu'};
+    if(!es)return tay('trên web – tự thao tác');
+    if(tt==='MO_MENU')return o?{c:['menu: '+o],how:'auto'}:tay('chưa có đường dẫn menu');
+    if(tt==='CHI_VAO')return o?{c:['point: '+o],how:'auto'}:tay('chưa ghi phần tử');
+    if(tt==='BAM'){var b=vhBtn(o);if(!b.n)return tay('chưa ghi nút');if(/^(xóa|xoá)/i.test(b.n))return tay('nút Xóa – tự bấm');
+      if(VH_CHG.test(b.n)&&!vhAutoSave(v))return tay('đổi dữ liệu – tự bấm');
+      return {c:[/^lưu$/i.test(b.n)?'save: Lưu':'click: '+b.n+(b.a?' @ '+b.a:'')],how:'auto'};}
+    if(tt==='NHAP'){if(!d||vhPh(d))return tay('cần điền dữ liệu');if(/soạn thảo/i.test(o))return tay('trình soạn thảo – tự gõ');return {c:['type: '+o+' = '+d],how:'auto'};}
+    if(tt==='CHON'){if(!d||vhPh(d)||/\//.test(d))return tay('cần chọn giá trị');return {c:['choose: '+o+' = '+d],how:'auto'};}
+    return tay(tt==='CHO'?'chờ kết quả rồi bấm Đạt':'thao tác tay');}
+  function vhPlan(v){var r={steps:[],notes:[],auto:0,tay:0,es:false,web:false,warn:[]};
+    (v.steps||[]).forEach(function(s,i){var m=vhCmd(s,v);if(m.how==='note'){r.notes.push(s.chu_thich||s.ghi_chu||s.doi_tuong);return;}
+      r[m.how]++;if(s.man_hinh==='Edusoft')r.es=true;if(s.man_hinh==='NetWEB')r.web=true;
+      if(vhPh(s.du_lieu)||/cần xác nhận/i.test(s.ghi_chu||''))r.warn.push('Bước '+(s.buoc||i+1)+': '+(vhPh(s.du_lieu)?'điền dữ liệu '+s.du_lieu:'cần xác nhận'));
+      r.steps.push({i:i,s:s,m:m});});
+    (v.steps||[]).forEach(function(s){if(/không đổi giá trị/i.test(s.ghi_chu||'')&&r.notes.indexOf('Không đổi giá trị')<0)r.notes.push('Không đổi giá trị thông số trên môi trường dùng chung');});
+    return r;}
+  function vhScen(v){var p=vhPlan(v),o={id:'vid-'+String(v.code).toLowerCase(),code:vhScenCode(v),title:v.code+' – '+(v.title||''),product:v.product==='netweb'?'netweb':'edusoft',module:v.folder||'',menu:'',
+      version:DEFAULT_VERSION,kind:'video',video:{module:v.folder||'KHAC',name:v.code+'_'+(v.title||''),intro:v.title||v.code},steps:[],auto:[],caps:[],voice:[],secs:[],vars:{},altFlows:[],expected:'',release:null};
+    p.steps.forEach(function(x){var s=x.s;o.steps.push(vhText(s));o.auto.push(x.m.c);
+      o.caps.push(VH.opt.sub==='voice'?(s.loi_thoai||s.chu_thich||''):(s.thao_tac==='SLIDE'?'':(s.chu_thich||'')));   /* slide đã hiện chữ – không lặp phụ đề */o.voice.push(s.loi_thoai||'');o.secs.push(+s.giay||0);});
+    if(!p.es)o.noEdusoft=true;return o;}
+  function vhSecs(v){return (v.steps||[]).reduce(function(a,s){return a+(vhIsNote(s)?0:(+s.giay||0));},0);}
+  function vhMMSS(n){n=Math.round(n||0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
+  function vhParts(){var o={},l=[];VH.list.forEach(function(v){var k=v.part||'Khác';if(!o[k]){o[k]={name:k,folder:v.folder||'',no:v.partNo||0,list:[]};l.push(o[k]);}o[k].list.push(v);});
+    return l.sort(function(a,b){return a.no-b.no||a.name.localeCompare(b.name);});}
+  function vhShown(){var q=fold(VH.q);return VH.list.filter(function(v){return (VH.part==='all'||v.part===VH.part)&&(VH.st==='all'||(v.status||'chua')===VH.st)&&
+      (!q||fold([v.code,v.title,v.menu,v.viewer,v.test].join(' ')).indexOf(q)>=0);});}
+  function vhStCnt(l){var c={chua:0,'da-quay':0,'da-upload':0};l.forEach(function(v){c[v.status||'chua']=(c[v.status||'chua']||0)+1;});return c;}
+  /* ---------- nhập file kịch bản (.json do Claude soạn / .xlsx cùng nội dung) ---------- */
+  function vhFolder(x){return String(x||'').split(/[\\/]/).map(function(y){return y.trim();}).filter(Boolean).pop()||'';}
+  function vhFromJson(j){var out=[];(j.phan||[]).forEach(function(p,pi){(p.videos||[]).forEach(function(v){out.push({code:v.code,title:v.title||'',part:p.phan||'',partNo:pi+1,folder:vhFolder(p.thu_muc||p.phan),
+      product:/netweb/i.test(v.product||'')?'netweb':'edusoft',menu:v.menu||'',viewer:v.viewer||'',test:v.test||'',doc:v.doc||'',giay:+v.giay||0,
+      steps:(v.steps||[]).map(function(s,i){return {buoc:s.buoc||i+1,ma_buoc:s.ma_buoc||'',man_hinh:s.man_hinh||'',thao_tac:String(s.thao_tac||'').toUpperCase(),doi_tuong:s.doi_tuong||'',du_lieu:s.du_lieu||'',
+        loi_thoai:s.loi_thoai||'',chu_thich:s.chu_thich||'',giay:+s.giay||0,ghi_chu:s.ghi_chu||''};})});});});
+    return {videos:out,version:j.version||''};}
+  async function vhFromXlsx(buf){var X=await loadXlsx(),wb=X.read(buf,{type:'array'}),rows=function(n){var ws=wb.Sheets[n];return ws?X.utils.sheet_to_json(ws,{header:1,defval:''}):[];};
+    var ds=rows('Danh sach video'),h=(ds[0]||[]).map(function(x){return fold(x);}),col=function(r,name){var i=h.indexOf(fold(name));return i>=0?r[i]:'';};
+    var vids={},order=[],parts=[];
+    ds.slice(1).forEach(function(r){var c=String(col(r,'Mã video')||'').trim();if(!c)return;var p=String(col(r,'Phần')||'').trim();if(parts.indexOf(p)<0)parts.push(p);
+      vids[c]={code:c,title:String(col(r,'Tên video')||''),part:p,partNo:parts.indexOf(p)+1,folder:vhFolder(col(r,'Thư mục upload')||p),product:/netweb/i.test(col(r,'Màn hình'))?'netweb':'edusoft',
+        menu:String(col(r,'Menu')||''),viewer:String(col(r,'Người xem')||''),test:String(col(r,'Kịch bản test')||''),doc:String(col(r,'Tài liệu nguồn')||''),giay:+col(r,'Thời lượng ước (giây)')||0,
+        status:/upload/i.test(col(r,'Trạng thái'))?'da-upload':/đã quay/i.test(col(r,'Trạng thái'))?'da-quay':'',steps:[]};order.push(c);});
+    wb.SheetNames.forEach(function(n){var rs=rows(n),hh=(rs[0]||[]).map(function(x){return fold(x);});if(hh.indexOf(fold('Mã bước'))<0)return;
+      var g=function(r,name){var i=hh.indexOf(fold(name));return i>=0?r[i]:'';};
+      rs.slice(1).forEach(function(r){var c=String(g(r,'Mã video')||'').trim();if(!c)return;
+        if(!vids[c]){vids[c]={code:c,title:String(g(r,'Tên video')||''),part:n,partNo:parts.length+1,folder:vhFolder(n),product:'edusoft',menu:'',viewer:'',test:'',doc:'',giay:0,steps:[]};order.push(c);}
+        vids[c].steps.push({buoc:+g(r,'Bước')||vids[c].steps.length+1,ma_buoc:String(g(r,'Mã bước')||''),man_hinh:String(g(r,'Màn hình')||''),thao_tac:String(g(r,'Thao tác')||'').trim().toUpperCase(),
+          doi_tuong:String(g(r,'Đối tượng / Menu')||''),du_lieu:String(g(r,'Dữ liệu nhập')||''),loi_thoai:String(g(r,'Lời thoại (TTS)')||''),chu_thich:String(g(r,'Chú thích màn hình')||''),
+          giay:+g(r,'Thời lượng (giây)')||0,ghi_chu:String(g(r,'Ghi chú khi quay')||'')});});});
+    return {videos:order.map(function(c){return vids[c];}),version:''};}
+  async function vhImport(f){VH.err='';VH.flash='';if(!SC.canWrite){VH.err='Bạn đang ở quyền chỉ xem.';renderVH();return;}
+    VH.busy=true;renderVH();
+    try{var r=/\.xlsx?$/i.test(f.name)?await vhFromXlsx(await f.arrayBuffer()):vhFromJson(JSON.parse(await readText(f)));
+      if(!r.videos.length)throw new Error('không thấy video nào (cần sheet "Danh sach video" hoặc JSON có "phan[].videos")');
+      var now=new Date().toISOString(),add=0,upd=0,kept=0;
+      for(var i=0;i<r.videos.length;i++){var v=r.videos[i],ex=vhById(v.code),body=Object.assign({},v);
+        body.source={file:f.name,version:r.version,at:now};body.updatedAt=now;body.updatedBy=SC.me||null;
+        if(ex){body.status=ex.status||body.status||'chua';['videoFile','uploadUrl','note','lastRun','autoSave'].forEach(function(k){if(ex[k]!==undefined)body[k]=ex[k];});
+          if(ex.stepsEdited){body.steps=ex.steps;body.stepsEdited=true;kept++;}
+          else{var og={};(ex.steps||[]).forEach(function(x){if(x.ma_buoc&&x.ghi_chu)og[x.ma_buoc]=x.ghi_chu;});(body.steps||[]).forEach(function(x){if(!x.ghi_chu&&og[x.ma_buoc])x.ghi_chu=og[x.ma_buoc];});}   /* file .json không có cột "Ghi chú khi quay" của .xlsx – giữ ghi chú cũ */
+          upd++;}
+        else{body.status=body.status||'chua';body.createdAt=now;body.createdBy=SC.me||null;add++;}
+        if(VH.col)await withRetry(function(){return VH.col.doc(v.code).set(body);});else{if(ex)Object.assign(ex,body);else VH.list.push(Object.assign({id:v.code},body));}}
+      VH.list.sort(vhSort);
+      VH.flash='Đã nhập '+r.videos.length+' video từ '+f.name+' ('+add+' mới, '+upd+' cập nhật'+(kept?', '+kept+' video đã sửa bước trên console nên giữ bước cũ':'')+').';}
+    catch(e){VH.err='Không nhập được '+f.name+': '+(e&&e.code==='xlsx_load'?'không tải được thư viện Excel – kiểm tra mạng.':errMsg(e));}
+    VH.busy=false;renderVH();}
+  async function vhSave(v,patch){var now=new Date().toISOString();patch.updatedAt=now;patch.updatedBy=SC.me||null;
+    try{if(VH.col)await withRetry(function(){return VH.col.doc(v.id).update(patch);});else Object.assign(v,patch);}
+    catch(e){VH.err=errMsg(e);}renderVH();}
+  /* kết quả quay về (importRun): ghi đường dẫn video + đổi trạng thái */
+  async function vhAfterRun(v,res){var p={lastRun:{runId:res.runId,at:res.finishedAt||new Date().toISOString(),status:res.status||'',machine:res.machine||'',videoFile:res.videoFile||''}};
+    if(res.videoFile){p.videoFile=res.videoFile;if((v.status||'chua')==='chua')p.status='da-quay';}
+    await vhSave(v,p);}
+  /* ---------- quay: gửi kịch bản tạm VID-<mã> cho bộ test ---------- */
+  async function vhRun(ids){var vs=ids.map(vhById).filter(Boolean);if(!vs.length)return;VH.err='';VH.flash='';
+    var files={},codes=[];vs.forEach(function(v){var sc=vhScen(v);files['scenarios/'+sc.code+'.json']=JSON.stringify(sc,null,1);codes.push(sc.code);});
+    try{await brTry();}catch(e){}
+    KIT.sent=null;
+    await kitRunReq(codes,{files:files,cfg:{video:{enabled:true,module:'',dir:(VH.opt.dir||KIT.video.dir||'').trim(),voice:!!VH.opt.voice,autoInstall:true},
+      demo:{stepDelay:1.2,typePause:0.1,actionDelay:0.8},stopOnError:false,closeAfter:true,openResults:true}});
+    if(KIT.err)VH.err=KIT.err;else VH.flash=KIT.msg+' Video lưu ở '+(VH.opt.dir||KIT.video.dir||'Tải về\\AQ-Video-HDSD')+'\\<thư mục>\\<mã>_<tên>.mp4; bước tự động bộ test tự làm, bước "tay" bạn tự làm theo popup (popup không lọt vào video) rồi bấm Đạt.';
+    renderVH();}
+  /* phụ đề / kịch bản đọc khi quay tay (không dùng bộ test) */
+  function vhSrt(v){var t=2.5,n=0,o='';(v.steps||[]).forEach(function(s){if(vhIsNote(s))return;var d=Math.max(+s.giay||0,2),x=(VH.opt.sub==='voice'?(s.loi_thoai||s.chu_thich):(s.chu_thich||s.loi_thoai))||'';
+      if(x){n++;o+=n+'\n'+vhSrtT(t)+' --> '+vhSrtT(t+d)+'\n'+x+'\n\n';}t+=d;});return o;}
+  function vhSrtT(t){var ms=Math.round(t*1000),p=function(x,k){return String(x).padStart(k||2,'0');};return p(Math.floor(ms/3600000))+':'+p(Math.floor(ms/60000)%60)+':'+p(Math.floor(ms/1000)%60)+','+p(ms%1000,3);}
+  async function vhDl(name,text,type){if(!DL){VH.err='Trang chưa được phép tải file trong lần xem này.';renderVH();return;}
+    try{await DL.save({filename:name,data:new Blob([text],{type:type||'text/plain'})});}catch(e){if(!(e&&e.code==='declined'))VH.err='Không lưu được file: '+errMsg(e);renderVH();}}
+  async function vhExcel(){if(!DL){VH.err='Trang chưa được phép tải file trong lần xem này.';renderVH();return;}
+    try{var X=await loadXlsx(),wb=X.utils.book_new(),head=['STT','Mã video','Tên video','Phần','Thư mục upload','Màn hình','Menu','Người xem','Kịch bản test','Số bước','Thời lượng (giây)','Trạng thái','File video','Link upload'];
+      var data=[head].concat(VH.list.map(function(v,i){return [i+1,v.code,v.title,v.part,'Video HDSD/'+(v.folder||''),v.product==='netweb'?'NetWEB':'Edusoft',v.menu,v.viewer,v.test,(v.steps||[]).length,vhSecs(v),VH_ST[v.status||'chua'],v.videoFile||'',v.uploadUrl||''];}));
+      X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(data),'Video HDSD');
+      await DL.save({filename:'Video-HDSD-tien-do.xlsx',data:new Blob([X.write(wb,{bookType:'xlsx',type:'array'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});}
+    catch(e){if(!(e&&e.code==='declined'))VH.err=e&&e.code==='xlsx_load'?'Không tải được thư viện Excel – kiểm tra mạng.':'Không xuất được Excel: '+errMsg(e);renderVH();}}
+  function vhSpeak(t){try{var u=new SpeechSynthesisUtterance(t);u.lang='vi-VN';var vv=speechSynthesis.getVoices().filter(function(x){return /^vi/i.test(x.lang);})[0];if(vv)u.voice=vv;speechSynthesis.cancel();speechSynthesis.speak(u);
+      if(!vv)toast('Máy này không có giọng đọc tiếng Việt trong trình duyệt – video thật dùng giọng edge-tts (vi-VN-HoaiMy).','',7000);}catch(e){toast('Trình duyệt không đọc được.','err');}}
+  /* ---------- giao diện ---------- */
+  function vhStPill(st){st=st||'chua';return '<span class="vh-st '+st+'">'+VH_ST[st]+'</span>';}
+  function vhRailHtml(){var ps=vhParts(),all=vhStCnt(VH.list);
+    var it=function(key,mc,name,l){var c=vhStCnt(l);return '<button type="button" class="mod-item'+(VH.part===key?' on':'')+'" data-vhpart="'+esc(key)+'"><span class="mc">'+esc(mc)+'</span><span class="mn">'+esc(name)+'</span><span class="mk">'+(c['da-quay']+c['da-upload'])+'/'+l.length+'</span>'+
+      '<span class="mrl"><span class="vh-bar"><i style="width:'+(l.length?Math.round(c['da-upload']*100/l.length):0)+'%"></i><b style="width:'+(l.length?Math.round(c['da-quay']*100/l.length):0)+'%"></b></span></span></button>';};
+    return '<h4>PHẦN · THƯ MỤC</h4>'+it('all','ALL','Tất cả video',VH.list)+ps.map(function(p){return it(p.name,p.folder||p.name,p.name,p.list);}).join('')+
+      '<p class="vh-rail-note">'+all['da-upload']+' đã upload · '+all['da-quay']+' đã quay · '+all.chua+' chưa quay</p>';}
+  function vhListHtml(){var l=vhShown(),can=SC.canWrite,sel=Object.keys(VH.sel).filter(function(k){return VH.sel[k]&&vhById(k);});
+    var h='<div class="card"><div class="list-head"><div><h3>'+(VH.part==='all'?'Tất cả video':esc(VH.part))+' · '+l.length+'</h3><p>Bấm vào video để xem từng bước, sửa lời thoại / dữ liệu và quay. Chọn nhiều video rồi "Quay các video đã chọn" để bộ test quay lần lượt.</p></div>'+
+      (can&&sel.length?'<button type="button" class="btn sm primary" data-vhrunsel>▶ Quay '+sel.length+' video đã chọn</button>':'')+'</div>';
+    if(!l.length)return h+'<div class="sc-empty">Không có video khớp bộ lọc.</div></div>';
+    h+='<div class="table-wrap"><table class="rn-table vh-table"><thead><tr><th></th><th>Mã</th><th>Tên video</th><th>Màn hình</th><th>Bước</th><th>Thời lượng</th><th>Kịch bản test</th><th>Trạng thái</th></tr></thead><tbody>'+
+      l.map(function(v){var p=vhPlan(v);return '<tr data-vhopen="'+esc(v.id)+'"><td>'+(can?'<input type="checkbox" data-vhsel="'+esc(v.id)+'"'+(VH.sel[v.id]?' checked':'')+' aria-label="Chọn '+esc(v.code)+'">':'')+'</td>'+
+        '<td class="mono">'+esc(v.code)+'</td><td><b>'+esc(v.title)+'</b><span class="subtext">'+esc(v.menu||'')+'</span>'+(p.warn.length?'<span class="vh-warn-s">⚠ '+p.warn.length+' chỗ cần điền / xác nhận</span>':'')+'</td>'+
+        '<td>'+(p.es?'<span class="tag edusoft">Edusoft</span> ':'')+(p.web?'<span class="tag netweb">NetWEB</span>':'')+(!p.es&&!p.web?'<span class="tag">Slide</span>':'')+'</td>'+
+        '<td class="mono">'+p.steps.length+'<span class="subtext">'+p.auto+' tự · '+p.tay+' tay</span></td><td class="mono">'+vhMMSS(vhSecs(v))+'</td><td class="mono">'+esc(v.test||'—')+'</td><td>'+vhStPill(v.status)+'</td></tr>';}).join('')+
+      '</tbody></table></div></div>';return h;}
+  function vhStepEditHtml(v,i){var s=v.steps[i];
+    return '<div class="vh-edit"><div class="form-grid rn-form">'+
+      '<div class="fld"><label for="vhE_tt">THAO TÁC</label><select id="vhE_tt">'+Object.keys(VH_TT).map(function(k){return '<option value="'+k+'"'+(s.thao_tac===k?' selected':'')+'>'+k+' – '+VH_TT[k]+'</option>';}).join('')+'</select></div>'+
+      '<div class="fld"><label for="vhE_mh">MÀN HÌNH</label><select id="vhE_mh">'+['Edusoft','NetWEB','Slide'].map(function(k){return '<option'+(s.man_hinh===k?' selected':'')+'>'+k+'</option>';}).join('')+'</select></div>'+
+      '<div class="fld full"><label for="vhE_dt">ĐỐI TƯỢNG / MENU</label><input id="vhE_dt" value="'+esc(s.doi_tuong||'')+'" placeholder="Nút, ô, menu (A/ B/ C) – nút trong vùng: Sửa (Tiêu đề form)"></div>'+
+      '<div class="fld"><label for="vhE_dl">DỮ LIỆU</label><input id="vhE_dl" value="'+esc(s.du_lieu||'')+'" placeholder="TEST_… (để trống = không nhập)"></div>'+
+      '<div class="fld"><label for="vhE_gi">GIÂY</label><input id="vhE_gi" type="number" min="0" value="'+esc(s.giay||'')+'"></div>'+
+      '<div class="fld full"><label for="vhE_ct">CHÚ THÍCH MÀN HÌNH (phụ đề ngắn)</label><input id="vhE_ct" value="'+esc(s.chu_thich||'')+'"></div>'+
+      '<div class="fld full"><label for="vhE_lt">LỜI THOẠI (giọng đọc)</label><textarea id="vhE_lt" rows="3">'+esc(s.loi_thoai||'')+'</textarea></div>'+
+      '<div class="fld full"><label for="vhE_gc">GHI CHÚ KHI QUAY</label><input id="vhE_gc" value="'+esc(s.ghi_chu||'')+'"></div></div>'+
+      '<div class="form-actions rn-acts"><button type="button" class="btn sm danger grow" data-vhstep="del">Xoá bước</button><button type="button" class="btn sm" data-vhstep="add">＋ Thêm bước sau</button>'+
+      '<button type="button" class="btn sm" data-vhstep="cancel">Hủy</button><button type="button" class="btn sm primary" data-vhstep="save">Lưu bước</button></div></div>';}
+  function vhDetailHtml(v){var p=vhPlan(v),can=SC.canWrite,as=vhAutoSave(v),me=myRunner()||{};
+    var h='<div class="card vh-det"><div class="list-head"><div><button type="button" class="linkish" data-vhback>← Danh sách video</button>'+
+      '<h3><span class="mcode">'+esc(v.code)+'</span>'+esc(v.title)+'</h3><p>'+esc(v.part||'')+' · upload vào <b>Video HDSD/'+esc(v.folder||'')+'</b> · file <b>'+esc(v.code+'_'+v.title)+'.mp4</b></p></div>'+vhStPill(v.status)+'</div>'+
+      '<div class="vh-meta"><div><span>MENU</span>'+esc(v.menu||'—')+'</div><div><span>NGƯỜI XEM</span>'+esc(v.viewer||'—')+'</div><div><span>KỊCH BẢN TEST</span>'+esc(v.test||'—')+'</div><div><span>TÀI LIỆU NGUỒN</span>'+esc(v.doc||'—')+'</div>'+
+      '<div><span>THỜI LƯỢNG ƯỚC</span>'+vhMMSS(vhSecs(v))+' · '+p.steps.length+' bước ('+p.auto+' tự động, '+p.tay+' làm tay)</div>'+(v.videoFile?'<div><span>FILE VIDEO (máy quay)</span><span class="mono">'+esc(v.videoFile)+'</span></div>':'')+'</div>';
+    var warn=p.notes.map(function(x){return '<li>'+esc(x)+'</li>';}).concat(p.warn.map(function(x){return '<li>'+esc(x)+'</li>';}));
+    if(p.web)warn.push('<li>Có bước trên NetWEB: mở sẵn trình duyệt <b>cùng màn hình</b> với Edusoft (video quay màn hình đó), tự thao tác theo popup.</li>');
+    if(p.steps.some(function(x){return x.s.thao_tac==='NHAP'&&x.m.how==='auto';}))warn.push('<li>Bộ test gõ phím thật: <b>tắt Unikey / EVKey</b> trước khi quay.</li>');
+    if(warn.length)h+='<div class="vh-warn"><b>Trước khi quay</b><ul>'+warn.join('')+'</ul></div>';
+    h+='<div class="vh-acts">'+(can?'<button type="button" class="btn primary" data-vhrun="'+esc(v.id)+'"'+(KIT.busy?' disabled':'')+'>▶ Quay video này</button>':'')+
+      '<button type="button" class="btn sm" data-vhsrt="'+esc(v.id)+'">Tải phụ đề (.srt)</button><button type="button" class="btn sm" data-vhtxt="'+esc(v.id)+'">Tải lời thoại (.txt)</button>'+
+      (can?'<label class="check-line vh-as" title="Bấm Lưu / Thực hiện / Duyệt… bằng bộ test. Mặc định bật khi video tạo dữ liệu TEST_ và không có ghi chú \'Không đổi giá trị\'. Nút Xóa luôn để người quay tự bấm."><input type="checkbox" data-vhas'+(as?' checked':'')+'> Bộ test tự bấm Lưu / Thực hiện…</label>':'')+
+      (can?'<select class="mini-sel" data-vhst aria-label="Trạng thái">'+Object.keys(VH_ST).map(function(k){return '<option value="'+k+'"'+((v.status||'chua')===k?' selected':'')+'>'+VH_ST[k]+'</option>';}).join('')+'</select>':'')+'</div>'+
+      (can?'<div class="vh-up"><label for="vhUp">LINK SAU KHI UPLOAD (Teams / SharePoint)</label><input id="vhUp" value="'+esc(v.uploadUrl||'')+'" placeholder="https://…sharepoint.com/…/Video HDSD/'+esc(v.folder||'')+'/…"><button type="button" class="btn sm" data-vhupsave>Lưu link</button></div>':(v.uploadUrl?'<p class="vh-up"><a href="'+esc(v.uploadUrl)+'" target="_blank" rel="noopener">Xem video đã upload</a></p>':''))+
+      (!me.path?'<p class="vh-hint">Chưa khai báo máy chạy thử (đường dẫn Edusoft, tài khoản test) – vào Máy chạy thử → bước 1 trước khi quay.</p>':'');
+    h+='<ol class="vh-steps">'+(v.steps||[]).map(function(s,i){var m=vhCmd(s,v);
+      if(VH.edit===i)return '<li class="vh-s editing">'+vhStepEditHtml(v,i)+'</li>';
+      return '<li class="vh-s '+m.how+'"><div class="vh-n">'+(s.buoc||i+1)+'</div><div class="vh-b">'+
+        '<div class="vh-l1"><span class="vh-mh '+fold(s.man_hinh||'').replace(/[^a-z]/g,'')+'">'+esc(s.man_hinh||'')+'</span><span class="vh-tt">'+esc(VH_TT[s.thao_tac]||s.thao_tac||'')+'</span><b>'+esc(s.doi_tuong||'')+'</b>'+(s.du_lieu?'<span class="vh-dl'+(vhPh(s.du_lieu)?' ph':'')+'">'+esc(s.du_lieu)+'</span>':'')+
+          '<span class="vh-sec">'+(+s.giay||0)+'s</span></div>'+
+        (s.chu_thich?'<div class="vh-cap">'+esc(s.chu_thich)+'</div>':'')+(s.loi_thoai?'<div class="vh-say">“'+esc(s.loi_thoai)+'” <button type="button" class="linkish" data-vhsay="'+i+'">nghe thử</button></div>':'')+
+        (s.ghi_chu?'<div class="vh-gc">Ghi chú khi quay: '+esc(s.ghi_chu)+'</div>':'')+
+        '<div class="vh-cmd">'+(m.how==='note'?'<span>ghi chú cho người quay – không đưa vào video</span>':'<span class="'+m.how+'">'+(m.how==='auto'?'bộ test tự làm':'tự làm theo popup'+(m.why?' · '+esc(m.why):''))+'</span><code>'+esc(m.c.join(' ; '))+'</code>')+'</div></div>'+
+        (can?'<button type="button" class="mini-btn" data-vhedit="'+i+'" aria-label="Sửa bước '+(i+1)+'">'+IC.edit+'</button>':'')+'</li>';}).join('')+'</ol></div>';
+    return h;}
+  function renderVH(){var nav=$('#vhNavCount');if(nav)nav.textContent=VH.loaded?String(VH.list.length):'—';
+    var main=$('#vhMain'),rail=$('#vhRail');if(!main||!$('#page-video').classList.contains('active'))return;
+    if(!VH.loaded){main.innerHTML='<div class="card"><div class="sc-empty">Đang tải…</div></div>';rail.innerHTML='';return;}
+    var h='';if(VH.err)h+='<div class="card"><div class="save-err" style="padding:12px 18px">'+esc(VH.err)+'</div></div>';
+    if(VH.flash)h+='<div class="card"><div class="flash" style="margin:0;padding:12px 18px">'+esc(VH.flash)+'</div></div>';
+    if(VH.busy)h+='<div class="card"><div class="sc-empty">Đang xử lý…</div></div>';
+    var st=$('#vhSt');if(st)$$('#vhSt button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===VH.st);});
+    $$('#vhVoice').forEach(function(x){x.checked=!!VH.opt.voice;});$$('#vhSub').forEach(function(x){x.value=VH.opt.sub;});
+    if(!VH.list.length){rail.innerHTML='';main.innerHTML=h+'<div class="card">'+emptyHtml('Chưa có kịch bản video','Bấm "Nhập kịch bản" và chọn file KichBan_VideoHDSD_….json hoặc .xlsx (sheet Danh sach video + một sheet mỗi phần, cột Thao tác dùng từ khoá MO_MENU / BAM / NHAP / CHON / CHI_VAO / SLIDE…).',false)+'</div>';return;}
+    rail.innerHTML=vhRailHtml();var v=VH.cur&&vhById(VH.cur);main.innerHTML=h+(v?vhDetailHtml(v):vhListHtml());}
+  function vhEditCollect(){var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
+    return {thao_tac:g('vhE_tt'),man_hinh:g('vhE_mh'),doi_tuong:g('vhE_dt').trim(),du_lieu:g('vhE_dl').trim(),giay:+g('vhE_gi')||0,chu_thich:g('vhE_ct').trim(),loi_thoai:g('vhE_lt').trim(),ghi_chu:g('vhE_gc').trim()};}
+  function vhRenum(l){l.forEach(function(s,i){s.buoc=i+1;});return l;}
+  (function(){var pg=document.getElementById('page-video');if(!pg)return;
+    pg.addEventListener('click',function(e){var t=e.target,b;
+      if((b=t.closest('[data-vhpart]'))){VH.part=b.getAttribute('data-vhpart');VH.cur=null;VH.edit=null;renderVH();return;}
+      if((b=t.closest('#vhSt button'))){VH.st=b.getAttribute('data-v');VH.cur=null;renderVH();return;}
+      if(t.closest('#vhImpBtn')){$('#vhFile').click();return;}
+      if(t.closest('#vhXls')){vhExcel();return;}
+      if(t.closest('[data-vhsel]'))return;
+      if(t.closest('[data-vhrunsel]')){vhRun(Object.keys(VH.sel).filter(function(k){return VH.sel[k];}));return;}
+      if((b=t.closest('[data-vhopen]'))){VH.cur=b.getAttribute('data-vhopen');VH.edit=null;VH.err='';VH.flash='';renderVH();window.scrollTo(0,0);return;}
+      if(t.closest('[data-vhback]')){VH.cur=null;VH.edit=null;renderVH();return;}
+      var v=VH.cur&&vhById(VH.cur);if(!v)return;
+      if((b=t.closest('[data-vhrun]'))){vhRun([v.id]);return;}
+      if(t.closest('[data-vhsrt]')){vhDl(v.code+'_'+v.title+'.srt',vhSrt(v),'application/x-subrip');return;}
+      if(t.closest('[data-vhtxt]')){vhDl(v.code+'_loi-thoai.txt',v.code+' – '+v.title+'\r\n\r\n'+(v.steps||[]).filter(function(s){return !vhIsNote(s);}).map(function(s,i){return (i+1)+'. ['+vhText(s)+'] '+(s.loi_thoai||'')+(s.chu_thich?'\r\n   Chú thích: '+s.chu_thich:'');}).join('\r\n'),'text/plain');return;}
+      if((b=t.closest('[data-vhsay]'))){var s=v.steps[+b.getAttribute('data-vhsay')];if(s)vhSpeak(s.loi_thoai);return;}
+      if(t.closest('[data-vhupsave]')){var u=($('#vhUp')||{}).value||'';var pt={uploadUrl:u.trim()};if(u.trim()&&(v.status||'chua')!=='da-upload')pt.status='da-upload';vhSave(v,pt);VH.flash='Đã lưu link upload.';return;}
+      if((b=t.closest('[data-vhedit]'))){VH.edit=+b.getAttribute('data-vhedit');renderVH();return;}
+      if((b=t.closest('[data-vhstep]'))){var a=b.getAttribute('data-vhstep'),i=VH.edit,l=(v.steps||[]).map(function(x){return Object.assign({},x);});
+        if(a==='cancel'){VH.edit=null;renderVH();return;}
+        if(a==='save'){l[i]=Object.assign(l[i],vhEditCollect());VH.edit=null;vhSave(v,{steps:vhRenum(l),stepsEdited:true});return;}
+        if(a==='del'){l.splice(i,1);VH.edit=null;vhSave(v,{steps:vhRenum(l),stepsEdited:true});return;}
+        if(a==='add'){l[i]=Object.assign(l[i],vhEditCollect());l.splice(i+1,0,{man_hinh:l[i].man_hinh||'Edusoft',thao_tac:'BAM',doi_tuong:'',du_lieu:'',chu_thich:'',loi_thoai:'',giay:4,ghi_chu:''});VH.edit=i+1;vhSave(v,{steps:vhRenum(l),stepsEdited:true});return;}}});
+    pg.addEventListener('change',function(e){var t=e.target,v=VH.cur&&vhById(VH.cur);
+      if(t.id==='vhFile'){var f=t.files&&t.files[0];t.value='';if(f)vhImport(f);return;}
+      if(t.matches('[data-vhsel]')){VH.sel[t.getAttribute('data-vhsel')]=t.checked;renderVH();return;}
+      if(t.id==='vhVoice'){VH.opt.voice=t.checked;vhOptSave();return;}
+      if(t.id==='vhSub'){VH.opt.sub=t.value;vhOptSave();renderVH();return;}
+      if(t.id==='vhDir'){VH.opt.dir=t.value.trim();vhOptSave();return;}
+      if(v&&t.matches('[data-vhas]')){vhSave(v,{autoSave:t.checked});return;}
+      if(v&&t.matches('[data-vhst]')){vhSave(v,{status:t.value});return;}});
+    var q=document.getElementById('vhSearch');if(q)q.addEventListener('input',function(){VH.q=q.value;VH.cur=null;renderVH();});
+    var d=document.getElementById('vhDir');if(d)d.value=VH.opt.dir||'';
+    $$('.nav-item[data-page="video"]').forEach(function(n){n.addEventListener('click',function(){renderVH();});});})();
+
   /* ================= DANH MỤC USER: support / người test và phân hệ phụ trách ================= */
   function mbActive(){return MB.list.filter(function(u){return u.active!==false;});}
   function mbOwners(p,m){var key=p+':'+m;return mbActive().filter(function(u){return (u.modules||[]).indexOf(key)>=0;});}
@@ -13042,7 +13558,7 @@ QUAY VIDEO (TÙY CHỌN)
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.16-01';
+  var KITVER='2026.12.16-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
@@ -13063,7 +13579,7 @@ QUAY VIDEO (TÙY CHỌN)
   async function kitRunReq(codes,opts){codes=codes&&codes.length?codes:['CHUNG-001'];opts=opts||{};KIT.err='';KIT.msg='';var hd=codes[0]==='--thu-desktop-an',cq=codes[0]==='--chi-quay';
     var r=Object.assign({},myRunner()||{},opts.runner||{});if(!r.path){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
     if(!kitScens().length&&!opts.files){KIT.err='Không tìm thấy kịch bản CHUNG-001 (đăng nhập).';renderRunner();return;}
-    var cfg=kitCfg(r);delete cfg.generatedAt;var now=new Date().toISOString();
+    var cfg=kitCfg(r);delete cfg.generatedAt;if(opts.cfg)Object.keys(opts.cfg).forEach(function(k){cfg[k]=opts.cfg[k];});var now=new Date().toISOString();
     var body={format:'aq-autotest-update/1',kitVersion:KITVER,generatedAt:now,replaceScenarios:true,files:Object.assign({},kitCodeFiles(),kitScenFiles(codes),opts.files||{}),config:cfg,
       run:{codes:codes,requestedAt:now,requestedBy:SC.me||null}};
     if(BR.state==='ok'){KIT.busy=true;KIT.prog='Đang gửi lệnh tới máy chạy test…';renderRunner();
@@ -13260,6 +13776,7 @@ QUAY VIDEO (TÙY CHỌN)
     if(a==='check'){brCheck(true);}else if(a==='sync'){brSync(true);}else if(a==='kn'){knDownload();}});
   async function importRun(res,getFile){var notes=[];
         var it=byId(res.scenarioId)||SC.items.filter(function(x){return x.product===(res.product||'edusoft')&&x.code===res.scenarioCode;})[0],tmp=false;
+        var vid=null;if(!it&&(vid=vhByScen(res.scenarioCode))){tmp=true;it={id:res.scenarioId,code:res.scenarioCode,title:res.scenarioTitle||vid.title,product:vid.product==='netweb'?'netweb':'edusoft',module:vid.folder||'',menu:'',version:DEFAULT_VERSION};} /* kịch bản video tạm VID-<mã> (trang Video HDSD) */
         if(!it){var rq=(RT.list||[]).filter(function(x){return x.adhoc&&(x.scenarioId===res.scenarioId||x.scenarioCode===res.scenarioCode);})[0]; /* kịch bản tạm ACS-<case> chạy từ plan test – không nằm trong danh sách kịch bản */
           if(rq){tmp=true;it={id:rq.scenarioId||res.scenarioId,code:res.scenarioCode||rq.scenarioCode,title:res.scenarioTitle||('Test case ACS #'+rq.caseId),product:'edusoft',module:rq.module||'',menu:'',version:rq.version||DEFAULT_VERSION};}}
         if(!it){return {r:'bad',note:res.scenarioCode+': không còn kịch bản trên console'};}
@@ -13285,6 +13802,7 @@ QUAY VIDEO (TÙY CHỌN)
             exDetail:b.type==='ex'?(b.exDetail||''):'',menu:it.menu||'',menuCode:b.menuCode||'',shots:(s.shots||[]).slice(),version:ver,status:'open',source:'script',
             createdAt:now,createdBy:runDoc.runnerId,updatedAt:now,updatedBy:SC.me||null};
           if(rel){d.releaseId=rel.releaseId;d.releaseVersion=rel.version;d.round=rel.round;d.releaseItemId=rel.itemId;}return d;});
+        if(vid){bdocs=[];await vhAfterRun(vid,res).catch(function(){});}   /* quay video: không ghi lỗi vào menu Lỗi */
         if(!SC.runCol){SC.runs.push(Object.assign({id:res.runId},runDoc));if(!tmp)Object.assign(it,upd);bdocs.forEach(function(b,q){SC.bugs.unshift(Object.assign({id:'local-bug-'+Date.now()+q},b));});}
         else{await withRetry(function(){return SC.runCol.doc(res.runId).set(runDoc);});
           if(!tmp)await withRetry(function(){return SC.col.doc(it.id).update(upd);});
