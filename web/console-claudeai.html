@@ -2398,6 +2398,7 @@ a.nav-item{text-decoration:none}
         </div><div class="head-actions"><button type="button" class="btn sm" id="vhXls">Xuất tiến độ (.xlsx)</button><button type="button" class="btn sm primary" id="vhImpBtn" data-rl-can>Nhập kịch bản (.json / .xlsx)</button><input type="file" id="vhFile" accept=".json,.xlsx" class="hidden" aria-label="Chọn file kịch bản video"></div></div>
         <div class="sc-toolbar">
           <div class="seg" id="vhSt"><button type="button" class="on" data-v="all">Tất cả</button><button type="button" data-v="chua">Chưa quay</button><button type="button" data-v="da-quay">Đã quay</button><button type="button" data-v="da-upload">Đã upload</button></div>
+          <select class="mini-sel" id="vhMode" aria-label="Cách quay"><option value="auto">Bộ test tự thao tác</option><option value="tay">Tôi tự thao tác (bộ test quay + đọc + nhắc bước)</option></select>
           <label class="check-line"><input type="checkbox" id="vhVoice"> Giọng đọc</label>
           <select class="mini-sel" id="vhSub" aria-label="Phụ đề"><option value="cap">Phụ đề: chú thích ngắn</option><option value="voice">Phụ đề: cả lời thoại</option></select>
           <input class="mini-sel vh-dir" id="vhDir" placeholder="Thư mục lưu (trống = Tải về\AQ-Video-HDSD)" aria-label="Thư mục lưu video trên máy quay">
@@ -12426,7 +12427,7 @@ QUAY VIDEO (TÙY CHỌN)
   /* collection videoScripts/<mã video>: phần, thư mục upload, menu, người xem, bước (màn hình · thao tác · đối tượng · dữ liệu ·
      lời thoại TTS · chú thích · giây). Bấm Quay → kịch bản tạm VID-<mã> (kind:'video') gửi bộ test: Edusoft tự thao tác
      (menu/click/type/choose/point/slide), phần còn lại người quay tự làm theo popup (popup không lọt vào video). */
-  var VH={list:[],loaded:false,col:null,part:'all',st:'all',q:'',cur:null,edit:null,flash:'',err:'',busy:false,sel:{},opt:{voice:true,sub:'cap',dir:''}};
+  var VH={list:[],loaded:false,col:null,part:'all',st:'all',q:'',cur:null,edit:null,flash:'',err:'',busy:false,sel:{},opt:{voice:true,sub:'cap',dir:'',mode:'auto'}};
   try{Object.assign(VH.opt,JSON.parse(localStorage.getItem('aq-vh-opt')||'{}'));}catch(e){}
   function vhOptSave(){try{localStorage.setItem('aq-vh-opt',JSON.stringify(VH.opt));}catch(e){}}
   var VH_ST={chua:'Chưa quay','da-quay':'Đã quay','da-upload':'Đã upload'};
@@ -12451,6 +12452,7 @@ QUAY VIDEO (TÙY CHỌN)
       return {c:['slide: '+(ti?ct||(v&&v.title)||'':o.replace(/\|/g,'/'))+' | '+(ti?((v&&v.title)||'').replace(/\|/g,'/'):ct)],how:'auto'};}
     if(tt==='DANG_NHAP_WEB')return {c:['rec_pause','tay: Đăng nhập NetWEB'+(o?' – '+o:'')+(d?' bằng '+d:'')+'. Video đang TẠM DỪNG (không quay khung mật khẩu) – đăng nhập xong bấm Đạt để quay tiếp.','rec_resume'],how:'tay',why:'tạm dừng quay khi gõ mật khẩu'};
     if(!es)return tay('trên web – tự thao tác');
+    if(VH.opt.mode==='tay'&&tt!=='MO_MENU')return tay('chế độ tôi tự thao tác');   /* bộ test chỉ quay, đọc lời, nhắc bước */
     if(tt==='MO_MENU')return o?{c:['menu: '+o],how:'auto'}:tay('chưa có đường dẫn menu');
     if(tt==='CHI_VAO')return o?{c:['point: '+o],how:'auto'}:tay('chưa ghi phần tử');
     if(tt==='BAM'){var b=vhBtn(o);if(!b.n)return tay('chưa ghi nút');if(/^(xóa|xoá)/i.test(b.n))return tay('nút Xóa – tự bấm');
@@ -12608,7 +12610,7 @@ QUAY VIDEO (TÙY CHỌN)
     if(VH.flash)h+='<div class="card"><div class="flash" style="margin:0;padding:12px 18px">'+esc(VH.flash)+'</div></div>';
     if(VH.busy)h+='<div class="card"><div class="sc-empty">Đang xử lý…</div></div>';
     var st=$('#vhSt');if(st)$$('#vhSt button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===VH.st);});
-    $$('#vhVoice').forEach(function(x){x.checked=!!VH.opt.voice;});$$('#vhSub').forEach(function(x){x.value=VH.opt.sub;});
+    $$('#vhVoice').forEach(function(x){x.checked=!!VH.opt.voice;});$$('#vhSub').forEach(function(x){x.value=VH.opt.sub;});$$('#vhMode').forEach(function(x){x.value=VH.opt.mode||'auto';});
     if(!VH.list.length){rail.innerHTML='';main.innerHTML=h+'<div class="card">'+emptyHtml('Chưa có kịch bản video','Bấm "Nhập kịch bản" và chọn file KichBan_VideoHDSD_….json hoặc .xlsx (sheet Danh sach video + một sheet mỗi phần, cột Thao tác dùng từ khoá MO_MENU / BAM / NHAP / CHON / CHI_VAO / SLIDE…).',false)+'</div>';return;}
     rail.innerHTML=vhRailHtml();var v=VH.cur&&vhById(VH.cur);main.innerHTML=h+(v?vhDetailHtml(v):vhListHtml());}
   function vhEditCollect(){var g=function(id){var e=document.getElementById(id);return e?e.value:'';};
@@ -12641,6 +12643,7 @@ QUAY VIDEO (TÙY CHỌN)
       if(t.matches('[data-vhsel]')){VH.sel[t.getAttribute('data-vhsel')]=t.checked;renderVH();return;}
       if(t.id==='vhVoice'){VH.opt.voice=t.checked;vhOptSave();return;}
       if(t.id==='vhSub'){VH.opt.sub=t.value;vhOptSave();renderVH();return;}
+      if(t.id==='vhMode'){VH.opt.mode=t.value;vhOptSave();renderVH();return;}
       if(t.id==='vhDir'){VH.opt.dir=t.value.trim();vhOptSave();return;}
       if(v&&t.matches('[data-vhas]')){vhSave(v,{autoSave:t.checked});return;}
       if(v&&t.matches('[data-vhst]')){vhSave(v,{status:t.value});return;}});
