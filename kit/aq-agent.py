@@ -103,7 +103,7 @@ def run_busy():
 
 
 def start_run(codes, why=""):
-    codes = [str(c).lower() if str(c).lower() == "--thu-desktop-an" else str(c).upper()
+    codes = [str(c).lower() if str(c).startswith("--") else str(c).upper()
              for c in (codes or []) if str(c).replace("-", "").isalnum()]
     log("Chạy test %s %s" % (", ".join(codes) or "tất cả", why))
     env = dict(os.environ, AQ_UPDATED="1")      # đã cập nhật ở bước trước – aqrun không tự tìm file lệnh (tránh "ăn" lệnh mới)

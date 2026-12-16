@@ -51,6 +51,17 @@ THỬ CHẠY TRÊN DESKTOP ẨN (đang thử nghiệm)
   để theo dõi Edusoft đang chạy – chỉ xem, không bấm được; đóng lúc nào cũng được. Không muốn mở: thêm --khong-xem.
 - Xong sẽ có file AQ-desktop-an-<giờ>.zip trong Tải về (ảnh chụp, cây giao diện, không có mật khẩu) – gửi cho Claude.
 
+QUAY VIDEO HƯỚNG DẪN (HDSD)
+- Trên console: Máy chạy thử → bước 1 → "Thêm…" → tick "Quay video hướng dẫn (HDSD)", nhập Mã MODULE (vd DKMH_OFF,
+  là tên thư mục), rồi bấm Chạy kịch bản như thường.
+- Bộ test chạy chậm, đưa chuột tới chỗ sắp bấm / gõ, viền đỏ quanh ô / nút, quay màn hình chứa Edusoft bằng ffmpeg
+  (lần đầu tự cài ffmpeg bằng winget). Popup của bộ test vẫn hiện cho bạn nhưng KHÔNG lọt vào video.
+- Bước chưa có lệnh tự động: bộ test hỏi trên popup – bạn tự thao tác trên Edusoft trong lúc đang quay rồi bấm Đạt.
+- Xong mỗi kịch bản: <MODULE>_<STT>_<tên menu>.mp4 (phụ đề = nội dung từng bước) + file .srt, mặc định trong
+  Tải về\AQ-Video-HDSD\<MODULE>\. Tick "Đọc phụ đề bằng giọng tiếng Việt" để thêm giọng đọc (edge-tts, cần mạng).
+- Phần web (Netweb) – chỉ quay màn hình, bạn tự thao tác:  cmd /c chay-test.bat --chi-quay   (hoặc nút
+  "chỉ quay màn hình" trên console). Cửa sổ nhỏ "AQ – quay màn hình" có ô tên video và nút Dừng quay.
+
 TẮT BỘ GÕ TIẾNG VIỆT (Unikey/EVKey) KHI CHẠY TEST: script gõ phím thật, bộ gõ Telex có thể đổi chữ
 (vd "dd" thành "đ").
 

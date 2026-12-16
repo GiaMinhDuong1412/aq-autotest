@@ -2455,7 +2455,7 @@ def run_busy():
 
 
 def start_run(codes, why=""):
-    codes = [str(c).lower() if str(c).lower() == "--thu-desktop-an" else str(c).upper()
+    codes = [str(c).lower() if str(c).startswith("--") else str(c).upper()
              for c in (codes or []) if str(c).replace("-", "").isalnum()]
     log("Chạy test %s %s" % (", ".join(codes) or "tất cả", why))
     env = dict(os.environ, AQ_UPDATED="1")      # đã cập nhật ở bước trước – aqrun không tự tìm file lệnh (tránh "ăn" lệnh mới)
@@ -3008,11 +3008,14 @@ sau đó vào AQ Autotest Console → Máy chạy thử → "Nhập kết quả 
 
 Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong thư mục scenarios)
             chay-test.bat KLGD-003     (chỉ chạy các mã được liệt kê)
+            chay-test.bat --chi-quay   (chỉ quay màn hình – phần web người dùng tự thao tác, bấm Dừng quay để lưu)
             do-giao-dien.bat           (ghi cây giao diện Edusoft đang mở ra file dump-*.txt)
+Quay video hướng dẫn: config.json "video": {"enabled": true, "module": "DKMH_OFF"} – ffmpeg quay màn hình chứa
+Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong Tải về\\AQ-Video-HDSD\\<MODULE>\\.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.11.27-02"
+KIT_VERSION = "2026.12.16-01"
 from pathlib import Path
 
 
@@ -3189,6 +3192,9 @@ class Caption:
         r.attributes("-topmost", True)
         r.configure(bg=self.C["acc"])
         self._build()
+        if VIDEO_ON:                                  # quay video hướng dẫn: popup không lọt vào video
+            r.update_idletasks()
+            exclude_from_capture(r)
 
         jobs = {}
 
@@ -3875,6 +3881,8 @@ class Edusoft:
 
     # --- thao tác hiện rõ
     def mark(self, el):
+        if VIDEO_ON:
+            glide_to(el)
         try:
             el.draw_outline(colour="red", thickness=3)
         except Exception:
@@ -5162,6 +5170,7 @@ class Run:
         self.abort = False         # người test bấm "Dừng test"
         self.started = now_iso()
         self.video = None
+        self.video_file = None     # video hướng dẫn (ffmpeg) – đường dẫn trên máy chạy test
         self.dumps = []
         self.notes = []
         t = datetime.datetime.now()
@@ -6540,6 +6549,8 @@ class Run:
     def run_block(self, kind, idx, label, text, actions, rec):
         t_start = time.time()
         CAP.at(kind, idx, self.expand(text))      # popup đổi "Thao tác" khi bước trước đã xong
+        sub = re.sub(r"\s*\(luồng con, rẽ từ bước \d+\)\s*$", "", self.expand(text))
+        vid_mark(sub)                             # phụ đề video hướng dẫn: mô tả bước
         time.sleep(STEP_DELAY)
         self.es.keep_open()
         try:
@@ -6589,6 +6600,8 @@ class Run:
             s = self.shot(label.lower().replace(" ", "-"))
             if s:
                 rec["shots"].append(s)
+        if VID and VCFG.get("voice"):            # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
+            time.sleep(max(0.0, len(sub) / 13.0 + 0.8 - (time.time() - t_start)))
         rec["at"] = now_iso()
         rec["sec"] = round(time.time() - t_start, 1)      # thời gian thực hiện bước (giây)
         self.say("%s: %s%s — %s" % (label, {"ok": "ĐẠT", "bad": "LỖI", "skip": "BỎ QUA"}.get(rec["res"], "?"), (" · " + rec["note"]) if rec["note"] else "", text[:120]))
@@ -6614,6 +6627,7 @@ class Run:
         self.say("Bắt đầu %s – %s (script, chế độ trình diễn)" % (sc["code"], sc.get("title", "")))
         CAP.begin(sc, self.steps, self.alts, [self.expand(t) for t in sc.get("steps", [])])
         obs_start(self)
+        vid_start(self)
         try:
             # kịch bản tự mở menu ở từng bước thì KHÔNG mở menu chính trước bước 1 (để chạy đúng thứ tự bước)
             has_menu = any("menu:" in (";".join(x) if isinstance(x, list) else str(x or "")).lower() for x in (sc.get("auto") or []))
@@ -6664,6 +6678,7 @@ class Run:
                 else:
                     self.alts[j].update(res="skip", note="Chưa tự động – kiểm tra tay khi cần", at=now_iso())
         finally:
+            vid_stop(self)
             obs_stop(self)
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
@@ -6683,7 +6698,7 @@ class Run:
                    product=sc.get("product", "edusoft"), module=sc.get("module", ""), runnerId=CFG.get("runnerId"), machine=CFG.get("machine", ""),
                    path=self.es.exe, version=self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
                    steps=self.steps, alts=self.alts, process="\n".join(self.log), actual="\n".join(lines + ([self.summary()] if self.summary() else [])) if lines else (("Tất cả bước đạt. " if status == "pass" else "") + self.summary()),
-                   video=self.video, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
+                   video=self.video, videoFile=self.video_file, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
         (self.dir / "result.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
         try:
             write_excel(out, self.dir, sc)
@@ -7157,6 +7172,385 @@ def obs_stop(run):
         run.say("Không lưu được video OBS: %s" % e)
 
 
+# ---------------------------------------------------------------- quay video hướng dẫn (ffmpeg, tùy chọn)
+VCFG = CFG.get("video") or {}
+VIDEO_ON = bool(VCFG.get("enabled"))
+VID = None          # Recorder của kịch bản đang quay
+_FFMPEG = {}
+
+
+def ffmpeg_exe(install=False):
+    """Tìm ffmpeg.exe: thư mục bộ test, PATH, chỗ winget đặt. install=True: chưa có thì cài bằng winget (một lần)."""
+    if "p" in _FFMPEG and (_FFMPEG["p"] or not install or _FFMPEG.get("tried")):
+        return _FFMPEG["p"]
+    cands = [BASE / "ffmpeg" / "bin" / "ffmpeg.exe", BASE / "ffmpeg" / "ffmpeg.exe", BASE / "ffmpeg.exe"]
+    w = shutil.which("ffmpeg")
+    if w:
+        cands.append(Path(w))
+    la = user_env("LOCALAPPDATA")
+    if la:
+        cands.append(Path(la) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe")
+        cands += sorted((Path(la) / "Microsoft" / "WinGet" / "Packages").glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe"))
+    p = next((str(c) for c in cands if c.is_file()), None)
+    if not p and install and not _FFMPEG.get("tried"):
+        _FFMPEG["tried"] = True
+        print("   Chưa có ffmpeg – đang cài bằng winget (Gyan.FFmpeg, ~1–2 phút)…")
+        try:
+            import subprocess
+            subprocess.call(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--silent", "--accept-package-agreements",
+                             "--accept-source-agreements"], timeout=600)
+        except Exception as e:
+            print("   (Không cài được ffmpeg bằng winget: %s)" % e)
+        _FFMPEG.pop("p", None)
+        return ffmpeg_exe(install=False)
+    _FFMPEG["p"] = p
+    return p
+
+
+def monitor_of(hwnd=None):
+    """(left, top, width, height) – màn hình chứa cửa sổ hwnd (không có thì màn hình chính), toạ độ pixel thật."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MI(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+    u = ctypes.windll.user32
+    if hwnd:
+        hm = u.MonitorFromWindow(wintypes.HWND(hwnd), 2)
+    else:
+        hm = u.MonitorFromPoint(wintypes.POINT(0, 0), 1)
+    mi = MI()
+    mi.cbSize = ctypes.sizeof(MI)
+    if not hm or not u.GetMonitorInfoW(hm, ctypes.byref(mi)):
+        return None
+    r = mi.rcMonitor
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def exclude_from_capture(tk_root):
+    """Popup của bộ test vẫn hiện cho người test nhưng KHÔNG lọt vào video (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+)."""
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        h = int(tk_root.winfo_id())
+        for x in (u.GetParent(h), h):
+            if x:
+                u.SetWindowDisplayAffinity(x, 0x11)
+    except Exception:
+        pass
+
+
+def glide_to(el):
+    """Chế độ quay video: đưa con trỏ chuột từ từ tới giữa phần tử sắp thao tác (người xem thấy chỗ bấm / gõ)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        r = el.rectangle()
+        tx, ty = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        pt = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+        n = 14
+        for i in range(1, n + 1):
+            k = i / n
+            k = k * k * (3 - 2 * k)
+            ctypes.windll.user32.SetCursorPos(int(pt.x + (tx - pt.x) * k), int(pt.y + (ty - pt.y) * k))
+            time.sleep(0.025)
+    except Exception:
+        pass
+
+
+def safe_name(s, n=80):
+    s = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", str(s or "")).strip(" .")
+    return re.sub(r"\s+", " ", s)[:n].strip(" .") or "video"
+
+
+def srt_time(t):
+    t = max(0.0, t)
+    ms = int(round(t * 1000))
+    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+
+
+class Recorder:
+    """Quay màn hình bằng ffmpeg (gdigrab) trong lúc chạy kịch bản: bật lúc bắt đầu, gửi "q" để dừng. Mỗi bước ghi
+    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4."""
+
+    def __init__(self, work, out):
+        self.work, self.out = Path(work), Path(out)
+        self.raw = self.work / "quay-tho.mkv"
+        self.p = None
+        self.t0 = None
+        self.segs = []          # [bắt đầu, kết thúc, chữ]
+        self.err = ""
+
+    def start(self, hwnd=None):
+        ff = ffmpeg_exe(install=VCFG.get("autoInstall", True))
+        if not ff:
+            self.err = "chưa có ffmpeg (cài: winget install Gyan.FFmpeg, hoặc chép ffmpeg.exe vào thư mục bộ test)"
+            return False
+        import subprocess
+        fps = str(int(VCFG.get("fps", 15)))
+        area = None if VCFG.get("fullDesktop") else monitor_of(hwnd)
+        for reg in ([area, None] if area else [None]):
+            cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1"]
+            if reg:
+                l, t, w, h = reg
+                cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
+            cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(self.raw)]
+            try:
+                self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except Exception as e:
+                self.err = "không chạy được ffmpeg: %s" % e
+                return False
+            got, tail = threading.Event(), []
+
+            def rd(p=self.p):
+                buf = b""
+                while True:
+                    c = p.stderr.read(256)
+                    if not c:
+                        break
+                    buf = (buf + c)[-4000:]
+                    if not got.is_set() and b"frame=" in buf:
+                        self.t0 = time.time()
+                        got.set()
+                tail.append(buf.decode("utf-8", "replace"))
+            threading.Thread(target=rd, daemon=True).start()
+            if got.wait(8):
+                return True
+            try:
+                self.p.kill()
+            except Exception:
+                pass
+            time.sleep(0.5)
+            self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
+        self.p = None
+        return False
+
+    def now(self):
+        return time.time() - (self.t0 or time.time())
+
+    def mark(self, text):
+        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây)."""
+        if not self.p:
+            return
+        t = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = t
+        text = re.sub(r"\s+", " ", str(text or "")).strip()
+        if text:
+            self.segs.append([t, None, text])
+
+    def stop(self, name):
+        if not self.p:
+            return None
+        end = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = end
+        try:
+            self.p.stdin.write(b"q")
+            self.p.stdin.flush()
+            self.p.wait(30)
+        except Exception:
+            try:
+                self.p.kill()
+            except Exception:
+                pass
+        self.p = None
+        if not self.raw.is_file() or self.raw.stat().st_size < 1000:
+            self.err = "ffmpeg không ghi được video"
+            return None
+        segs = [s for s in self.segs if s[1] - s[0] >= 0.3]
+        srt = self.work / "phu-de.srt"
+        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(a), srt_time(b), x) for i, (a, b, x) in enumerate(segs)), "utf-8")
+        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(a, 2), end=round(b, 2), text=x) for a, b, x in segs]),
+                                                         ensure_ascii=False, indent=1), "utf-8")
+        self.out.mkdir(parents=True, exist_ok=True)
+        dst = self.out / (safe_name(name) + ".mp4")
+        k = 2
+        while dst.exists():
+            dst = self.out / ("%s (%d).mp4" % (safe_name(name), k))
+            k += 1
+        voice = self.voice(segs) if VCFG.get("voice") else []
+        if self.finish(segs, voice, dst):
+            try:
+                shutil.copy2(srt, dst.with_suffix(".srt"))
+                self.raw.unlink()
+            except Exception:
+                pass
+            return dst
+        alt = dst.with_suffix(".mkv")
+        shutil.copy2(self.raw, alt)
+        return alt
+
+    def voice(self, segs):
+        """Đọc phụ đề bằng giọng tiếng Việt (edge-tts, cần mạng). Lỗi / thiếu thư viện → bỏ qua giọng đọc."""
+        try:
+            import asyncio
+            import edge_tts
+        except Exception:
+            print("   (Chưa có thư viện edge-tts – bỏ qua giọng đọc. Cài: pip install edge-tts)")
+            return []
+        out = []
+        for i, (a, b, x) in enumerate(segs):
+            f = self.work / ("doc-%02d.mp3" % (i + 1))
+            try:
+                asyncio.run(edge_tts.Communicate(x, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural").save(str(f)))
+                out.append((a, f))
+            except Exception as e:
+                print("   (Không tạo được giọng đọc: %s)" % e)
+                return []
+        return out
+
+    def finish(self, segs, voice, dst):
+        """Ghép phụ đề cứng (+ giọng đọc) vào video. Không được thì phụ đề mềm, cuối cùng là video thô."""
+        import subprocess
+        ff = ffmpeg_exe()
+        style = "FontName=Arial,FontSize=%d,PrimaryColour=&H00FFFFFF,BackColour=&H50000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24" % int(VCFG.get("fontSize", 20))
+        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        tries = []
+        if segs:
+            vf = "subtitles=phu-de.srt:charenc=UTF-8:force_style='%s'" % style
+            if voice:
+                ins, fc = [], ["[0:v]%s[v]" % vf]
+                for i, (a, f) in enumerate(voice):
+                    ins += ["-i", f.name]
+                    ms = int(a * 1000)
+                    fc.append("[%d:a]adelay=%d|%d[a%d]" % (i + 1, ms, ms, i))
+                fc.append("%samix=inputs=%d:normalize=0[a]" % ("".join("[a%d]" % i for i in range(len(voice))), len(voice)))
+                tries.append(["-i", self.raw.name] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]"] + enc + ["-c:a", "aac", "-b:a", "128k"])
+            tries.append(["-i", self.raw.name, "-vf", vf] + enc)
+            tries.append(["-i", self.raw.name, "-i", "phu-de.srt", "-map", "0:v", "-map", "1", "-c:v", "copy", "-c:s", "mov_text", "-movflags", "+faststart"])
+        tries.append(["-i", self.raw.name, "-c:v", "copy", "-movflags", "+faststart"])
+        for a in tries:
+            try:
+                r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y"] + a + [str(dst)], cwd=str(self.work), capture_output=True,
+                                   timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if r.returncode == 0 and dst.is_file() and dst.stat().st_size > 1000:
+                    return True
+                self.err = (r.stderr or b"").decode("utf-8", "replace")[-300:]
+            except Exception as e:
+                self.err = str(e)
+        return False
+
+
+def video_dir(module):
+    d = VCFG.get("dir")
+    base = Path(os.path.expandvars(d)) if d else ([x for x in update_dirs() if x != BASE] or [BASE])[-1] / "AQ-Video-HDSD"
+    return base / safe_name(module or "KHAC", 40)
+
+
+def video_name(sc):
+    mod = VCFG.get("module") or sc.get("module") or "KHAC"
+    m = re.search(r"(\d+)\s*$", sc.get("code", ""))
+    leaf = (menu_segs(sc.get("menu", "")) or [""])[-1] or sc.get("title", "") or sc.get("code", "")
+    return mod, "%s_%s_%s" % (mod, m.group(1) if m else sc.get("code", ""), leaf)
+
+
+def vid_start(run):
+    global VID
+    VID = None
+    if not VIDEO_ON:
+        return
+    mod, _ = video_name(run.sc)
+    rec = Recorder(run.dir, video_dir(mod))
+    h = None
+    try:
+        h = (run.es.main or run.es.login).handle
+    except Exception:
+        pass
+    CAP.show("Đang bật quay video hướng dẫn…", "ffmpeg")
+    if rec.start(h):
+        VID = rec
+        rec.mark(run.sc.get("title") or run.sc.get("code"))
+        run.say("Bắt đầu quay video hướng dẫn")
+        time.sleep(float(VCFG.get("intro", 2.5)))           # giữ tiêu đề vài giây đầu video
+    else:
+        run.say("Không quay được video: %s" % rec.err)
+
+
+def vid_mark(text):
+    if VID:
+        VID.mark(text)
+
+
+def vid_stop(run):
+    global VID
+    rec, VID = VID, None
+    if not rec:
+        return
+    time.sleep(1.5)
+    CAP.show("Đang ghép phụ đề vào video…", "có thể mất vài phút")
+    _, name = video_name(run.sc)
+    try:
+        p = rec.stop(name)
+    except Exception as e:
+        p, rec.err = None, str(e)
+    if p:
+        run.video_file = str(p)
+        VIDEOS.append(p)
+        run.say("Video hướng dẫn: %s%s" % (p, "" if p.suffix == ".mp4" else " (chưa ghép được phụ đề: %s)" % rec.err))
+    else:
+        run.say("Không lưu được video: %s" % rec.err)
+
+
+VIDEOS = []
+
+
+def record_only():
+    """chay-test.bat --chi-quay: chỉ quay màn hình (không chạy kịch bản) – dùng cho phần web (Netweb) người dùng tự thao tác.
+    Cửa sổ nhỏ "Đang quay" (không lọt vào video) có nút Dừng; video lưu vào AQ-Video-HDSD/<MODULE>/."""
+    mod = VCFG.get("module") or "KHAC"
+    work = BASE / "results" / ("quay-%s" % time.strftime("%Y%m%d-%H%M%S"))
+    work.mkdir(parents=True, exist_ok=True)
+    rec = Recorder(work, video_dir(mod))
+    import tkinter as tk
+    r = tk.Tk()
+    r.title("AQ – quay màn hình")
+    r.attributes("-topmost", True)
+    r.geometry("+20+20")
+    lab = tk.Label(r, text="Đang bật quay…", font=("Segoe UI", 11), padx=14, pady=8)
+    lab.pack()
+    ent = tk.Entry(r, width=36)
+    ent.insert(0, "%s_%s" % (mod, time.strftime("%d%m-%H%M")))
+    ent.pack(padx=14)
+    st = {"t": None}
+
+    def tick():
+        if st["t"]:
+            s = int(time.time() - st["t"])
+            lab.config(text="● Đang quay %02d:%02d – thao tác trên màn hình, xong bấm Dừng" % (s // 60, s % 60))
+        r.after(500, tick)
+
+    def stop():
+        b.config(state="disabled")
+        lab.config(text="Đang lưu video…")
+        r.update()
+        p = rec.stop(ent.get())
+        r.destroy()
+        print("Video:", p or ("không lưu được – %s" % rec.err))
+        if p:
+            try:
+                import subprocess
+                subprocess.Popen(["explorer", "/select,", str(p)])
+            except Exception:
+                pass
+    b = tk.Button(r, text="■ Dừng quay", command=stop, padx=12)
+    b.pack(pady=8)
+    r.update()
+    exclude_from_capture(r)
+    if not rec.start(None):
+        con_show(True)
+        print("Không quay được:", rec.err)
+        r.destroy()
+        input("Nhấn Enter để đóng…")
+        return
+    st["t"] = time.time()
+    tick()
+    r.protocol("WM_DELETE_WINDOW", stop)
+    r.mainloop()
+
+
 # ---------------------------------------------------------------- bí mật
 def get_secret(kind, user, ask):
     key = "AQ-Autotest:" + kind
@@ -7277,6 +7671,8 @@ def diagnose():
     exe = CFG.get("exe") or ""
     add("ok" if exe and Path(exe).exists() else "fail", "Edusoft.NET.exe",
         exe if exe and Path(exe).exists() else (exe or "chưa khai báo") + " – không thấy file; sửa đường dẫn ở bước 1 trên console rồi bấm Lưu")
+    ff = ffmpeg_exe()
+    add("ok" if ff else "warn", "ffmpeg (quay video hướng dẫn)", ff or "chưa có – chỉ cần khi quay video; bộ test tự cài bằng winget lần đầu quay")
     add("ok" if agent_running() else "warn", "AQ Autotest Agent",
         "đang chạy" if agent_running() else "chưa chạy – chạy lại cai-dat.bat (chọn Yes khi hỏi quyền admin)")
     try:
@@ -8217,6 +8613,9 @@ def main():
     if "--chan-doan" in args:
         diagnose()
         return
+    if any(a.lower() == "--chi-quay" for a in args):            # chỉ quay màn hình (phần web người dùng tự thao tác)
+        record_only()
+        return
     if any(a.lower() == "--thu-desktop-an" for a in args):     # Agent bản cũ viết HOA mọi mã gửi kèm
         if "--ben-trong" in args:
             probe_inside(args[args.index("--ben-trong") + 1])
@@ -8302,9 +8701,14 @@ def main():
         print("Console chưa nối thẳng máy này? Vào AQ Autotest Console → Máy chạy thử → \"Nhập kết quả…\" và chọn file trên.")
     else:
         print("Vào AQ Autotest Console → Máy chạy thử → \"Nhập kết quả…\" và chọn thư mục results.")
+    for v in VIDEOS:
+        print("Video hướng dẫn:", v)
     if CFG.get("openResults", True):
         try:
-            if zp:
+            if VIDEOS:
+                import subprocess
+                subprocess.Popen(["explorer", "/select,", str(VIDEOS[-1])])
+            elif zp:
                 import subprocess
                 subprocess.Popen(["explorer", "/select,", str(zp)])
             else:
@@ -8452,10 +8856,10 @@ echo Dung Python: %PY%
 call :st 3 thu-vien
 if defined AUTO (
   "%PY%" -m pip install --upgrade pip >>"%K%cai-dat.log" 2>&1
-  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl >>"%K%cai-dat.log" 2>&1
+  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl edge-tts >>"%K%cai-dat.log" 2>&1
 ) else (
   "%PY%" -m pip install --upgrade pip
-  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl
+  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl edge-tts
 )
 if errorlevel 1 (
   echo.
@@ -8645,6 +9049,17 @@ THỬ CHẠY TRÊN DESKTOP ẨN (đang thử nghiệm)
 - Cửa sổ "xem desktop ẩn" tự mở ở màn hình phụ (phóng to hết màn hình đó; không có màn hình phụ thì nằm góc phải dưới)
   để theo dõi Edusoft đang chạy – chỉ xem, không bấm được; đóng lúc nào cũng được. Không muốn mở: thêm --khong-xem.
 - Xong sẽ có file AQ-desktop-an-<giờ>.zip trong Tải về (ảnh chụp, cây giao diện, không có mật khẩu) – gửi cho Claude.
+
+QUAY VIDEO HƯỚNG DẪN (HDSD)
+- Trên console: Máy chạy thử → bước 1 → "Thêm…" → tick "Quay video hướng dẫn (HDSD)", nhập Mã MODULE (vd DKMH_OFF,
+  là tên thư mục), rồi bấm Chạy kịch bản như thường.
+- Bộ test chạy chậm, đưa chuột tới chỗ sắp bấm / gõ, viền đỏ quanh ô / nút, quay màn hình chứa Edusoft bằng ffmpeg
+  (lần đầu tự cài ffmpeg bằng winget). Popup của bộ test vẫn hiện cho bạn nhưng KHÔNG lọt vào video.
+- Bước chưa có lệnh tự động: bộ test hỏi trên popup – bạn tự thao tác trên Edusoft trong lúc đang quay rồi bấm Đạt.
+- Xong mỗi kịch bản: <MODULE>_<STT>_<tên menu>.mp4 (phụ đề = nội dung từng bước) + file .srt, mặc định trong
+  Tải về\AQ-Video-HDSD\<MODULE>\. Tick "Đọc phụ đề bằng giọng tiếng Việt" để thêm giọng đọc (edge-tts, cần mạng).
+- Phần web (Netweb) – chỉ quay màn hình, bạn tự thao tác:  cmd /c chay-test.bat --chi-quay   (hoặc nút
+  "chỉ quay màn hình" trên console). Cửa sổ nhỏ "AQ – quay màn hình" có ô tên video và nút Dừng quay.
 
 TẮT BỘ GÕ TIẾNG VIỆT (Unikey/EVKey) KHI CHẠY TEST: script gõ phím thật, bộ gõ Telex có thể đổi chữ
 (vd "dd" thành "đ").
@@ -9483,7 +9898,7 @@ QUAY VIDEO (TÙY CHỌN)
             return am.map(function(j){return stepTimeline([alts[j]],[(r.alts||[])[j]],running,cur&&cur.k==='a'&&cur.i===j?{k:'a',i:0}:null,'a').replace('<span class="rnum">A1</span>','<span class="rnum">A'+(j+1)+'</span>');}).join('');})+'</div>'
           :(alts.length?'<div class="timeline">'+stepTimeline(alts,r.alts||[],running,cur,'a')+'</div>':''))+
         (r.actual?'<div class="sec-label">KẾT QUẢ THỰC TẾ</div><div class="cmp actual '+(ST[r.status]?r.status:'')+'"><p>'+esc(r.actual)+'</p></div>':'')+
-        (r.video?'<div class="sec-label">VIDEO THAO TÁC</div><video class="run-video" controls preload="metadata" src="'+imgUrl(r.video)+'"></video>':r.videoFile?'<div class="sec-label">VIDEO THAO TÁC</div><p class="hint">Video lưu trên máy chạy: '+esc(r.videoFile)+' (lớn hơn 20 MB nên không tải lên)</p>':'')+
+        (r.video?'<div class="sec-label">VIDEO THAO TÁC</div><video class="run-video" controls preload="metadata" src="'+imgUrl(r.video)+'"></video>':r.videoFile?'<div class="sec-label">VIDEO THAO TÁC</div><p class="hint">Video lưu trên máy chạy: '+esc(r.videoFile)+' (không tải lên console)</p>':'')+
         (r.process?'<details class="proc"><summary>Quá trình test (log)</summary><pre class="process">'+esc(r.process)+'</pre></details>':'')+
       '</div>';
   }
@@ -12601,6 +13016,9 @@ QUAY VIDEO (TÙY CHỌN)
   /* ================= BỘ CHẠY SCRIPT (CHẾ ĐỘ TRÌNH DIỄN) ================= */
   var DL=null;
   var KIT={scope:'',rel:true,obs:false,busy:false,msg:'',err:'',prog:''};
+  /* quay video hướng dẫn (HDSD) bằng ffmpeg trên máy chạy test – nhớ theo trình duyệt */
+  KIT.video=(function(){try{return JSON.parse(localStorage.getItem('aq-kit-video')||'null')||{};}catch(e){return {};}})();
+  function kitVidSave(){try{localStorage.setItem('aq-kit-video',JSON.stringify(KIT.video));}catch(e){}}
   function kitText(id){var e=document.getElementById(id);return e?e.textContent.replace(/^\n/,''):'';}
   function crlf(s){return s.replace(/\r?\n/g,'\r\n');}
   function loadZip(){if(window.JSZip)return Promise.resolve(window.JSZip);
@@ -12624,9 +13042,10 @@ QUAY VIDEO (TÙY CHỌN)
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.11.27-02';
+  var KITVER='2026.12.16-01';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
-    demo:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
+    demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
+    video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
     kitVersion:KITVER,release:null,generatedAt:new Date().toISOString(),console:'https://claude.ai/artifact/7pKLZXYm4eqELvrqs8P6QG'};}
   /* gửi kèm kịch bản có lệnh tự động + các kịch bản được yêu cầu chạy (chưa có lệnh thì chạy bán tự động) */
   function kitScenFiles(codes){var o={},l=kitScens();SC.items.forEach(function(x){if(x.product==='edusoft'&&codes&&codes.indexOf(x.code)>=0&&l.indexOf(x)<0)l.push(x);});l.forEach(function(it){o['scenarios/'+it.code+'.json']=JSON.stringify({id:it.id,code:it.code,title:it.title||'',product:'edusoft',module:modOf(it),menu:it.menu||'',version:it.version||DEFAULT_VERSION,
@@ -12641,7 +13060,7 @@ QUAY VIDEO (TÙY CHỌN)
      đã biết là không có cầu nối thì đi thẳng cách tải file lệnh – không bao giờ để nút chạy bị treo */
   function withTimeout(p,ms){return Promise.race([Promise.resolve(p).catch(function(){}),new Promise(function(res){setTimeout(res,ms);})]);}
   async function brTry(){if(!MCP||BR.state==='ok'||BR.state==='off'||BR.state==='checking')return;await withTimeout(brCheck(false),5000);}
-  async function kitRunReq(codes,opts){codes=codes&&codes.length?codes:['CHUNG-001'];opts=opts||{};KIT.err='';KIT.msg='';var hd=codes[0]==='--thu-desktop-an';
+  async function kitRunReq(codes,opts){codes=codes&&codes.length?codes:['CHUNG-001'];opts=opts||{};KIT.err='';KIT.msg='';var hd=codes[0]==='--thu-desktop-an',cq=codes[0]==='--chi-quay';
     var r=Object.assign({},myRunner()||{},opts.runner||{});if(!r.path){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
     if(!kitScens().length&&!opts.files){KIT.err='Không tìm thấy kịch bản CHUNG-001 (đăng nhập).';renderRunner();return;}
     var cfg=kitCfg(r);delete cfg.generatedAt;var now=new Date().toISOString();
@@ -12649,14 +13068,14 @@ QUAY VIDEO (TÙY CHỌN)
       run:{codes:codes,requestedAt:now,requestedBy:SC.me||null}};
     if(BR.state==='ok'){KIT.busy=true;KIT.prog='Đang gửi lệnh tới máy chạy test…';renderRunner();
       try{var sr=(await MCP.callTool(BRS,'send',{payload:body},{cache:false})).payload||{};
-        KIT.msg=hd?'Đã gửi lệnh thử desktop ẩn tới máy chạy test (bộ test '+KITVER+'). Cửa sổ "xem desktop ẩn" mở ở màn hình phụ sau vài giây; xong sẽ có file AQ-desktop-an-….zip trong Tải về.':'Đã gửi '+codes.join(', ')+' thẳng tới máy chạy test'+(BR.info&&BR.info.computer?' '+BR.info.computer:'')+' (bộ test '+KITVER+'). '+(sr.agent===false?'Agent chưa chạy và không tự bật lại được'+(sr.why?' ('+sr.why+')':'')+' – bấm "Chạy ngay" (Windows hỏi quyền admin) hoặc Cài tự động ở Máy chạy thử.':(sr.started?'Agent vừa được bật lại tự động. ':'')+'Cửa sổ test mở sau vài giây; kết quả tự về console khi chạy xong.');KIT.sent=sr;
-        if(!hd)brWatch(codes,now);}
+        KIT.msg=cq?'Đã gửi lệnh quay màn hình tới máy chạy test. Cửa sổ nhỏ "AQ – quay màn hình" hiện ở góc trái trên: tự thao tác trên web, xong bấm Dừng quay – video lưu vào thư mục '+(KIT.video.dir||'Tải về\\AQ-Video-HDSD')+'\\'+(KIT.video.module||'KHAC')+'.':hd?'Đã gửi lệnh thử desktop ẩn tới máy chạy test (bộ test '+KITVER+'). Cửa sổ "xem desktop ẩn" mở ở màn hình phụ sau vài giây; xong sẽ có file AQ-desktop-an-….zip trong Tải về.':'Đã gửi '+codes.join(', ')+' thẳng tới máy chạy test'+(BR.info&&BR.info.computer?' '+BR.info.computer:'')+' (bộ test '+KITVER+'). '+(sr.agent===false?'Agent chưa chạy và không tự bật lại được'+(sr.why?' ('+sr.why+')':'')+' – bấm "Chạy ngay" (Windows hỏi quyền admin) hoặc Cài tự động ở Máy chạy thử.':(sr.started?'Agent vừa được bật lại tự động. ':'')+'Cửa sổ test mở sau vài giây; kết quả tự về console khi chạy xong.');KIT.sent=sr;
+        if(!hd&&!cq)brWatch(codes,now);}
       catch(e){KIT.err='Không gửi được qua cầu nối: '+brErr(e);}
       KIT.busy=false;KIT.prog='';renderRunner();return;}
     if(!DL){KIT.err='Trang chưa được phép tải file trong lần xem này.';renderRunner();return;}
     KIT.busy=true;KIT.prog='Chờ bạn xác nhận lưu lệnh chạy…';renderRunner();
     try{await DL.save({filename:'aq-autotest-update-run.json',data:new Blob([JSON.stringify(body)],{type:'application/json'})});
-      KIT.msg=hd?'Đã gửi lệnh thử desktop ẩn kèm bộ test '+KITVER+'. Agent tự cập nhật rồi chạy: Edusoft chạy ẩn, cửa sổ "xem desktop ẩn" hiện ở màn hình phụ. Xong sẽ có file AQ-desktop-an-….zip trong Tải về – gửi cho Claude.':'Đã gửi lệnh chạy '+codes.join(', ')+' kèm bộ test '+KITVER+'. Agent trên máy chạy test tự cập nhật rồi mở cửa sổ test sau vài giây. Chưa có Agent thì chạy chay-test.bat. Chạy xong bấm "Nhập kết quả…" và chọn file AQ-ket-qua-….zip trong Tải về.';}
+      KIT.msg=cq?'Đã gửi lệnh quay màn hình. Agent mở cửa sổ nhỏ "AQ – quay màn hình": tự thao tác, xong bấm Dừng quay. Chưa có Agent thì chạy: chay-test.bat --chi-quay':hd?'Đã gửi lệnh thử desktop ẩn kèm bộ test '+KITVER+'. Agent tự cập nhật rồi chạy: Edusoft chạy ẩn, cửa sổ "xem desktop ẩn" hiện ở màn hình phụ. Xong sẽ có file AQ-desktop-an-….zip trong Tải về – gửi cho Claude.':'Đã gửi lệnh chạy '+codes.join(', ')+' kèm bộ test '+KITVER+'. Agent trên máy chạy test tự cập nhật rồi mở cửa sổ test sau vài giây. Chưa có Agent thì chạy chay-test.bat. Chạy xong bấm "Nhập kết quả…" và chọn file AQ-ket-qua-….zip trong Tải về.';}
     catch(e){var c=e&&e.code;KIT.err=c==='declined'?'Bạn đã hủy lưu file lệnh.':'Không gửi được lệnh chạy: '+(c||(e&&e.message)||'lỗi');}
     KIT.busy=false;KIT.prog='';renderRunner();}
   function loadXlsx(){if(window.XLSX)return Promise.resolve(window.XLSX);
@@ -12852,11 +13271,12 @@ QUAY VIDEO (TÙY CHỌN)
         var steps=[],alts=[];for(var i=0;i<(res.steps||[]).length;i++)steps.push(await packS(res.steps[i]));for(var j=0;j<(res.alts||[]).length;j++)alts.push(await packS(res.alts[j]));
         var dumps=[];for(var dq=0;dq<(res.dumps||[]).length;dq++){var dn=res.dumps[dq],did=await up(dn);if(did)dumps.push({name:dn,id:did});}
         var video=null;if(res.video){video=await up(res.video);if(!video)notes.push(res.scenarioCode+': video lớn hơn 20 MB, giữ trên máy ('+res.video+')');}
+        if(res.videoFile)notes.push(res.scenarioCode+': video hướng dẫn ở '+res.videoFile);
         var st=['pass','fail','blocked'].indexOf(res.status)>=0?res.status:'blocked',ver=res.version||it.version||DEFAULT_VERSION,now=new Date().toISOString(),hasEx=(res.bugs||[]).some(function(b){return b.type==='ex';});
         var rel=res.release&&res.release.itemId?res.release:null;
         var runDoc={product:it.product,module:modOf(it),scenarioId:it.id,scenarioCode:it.code||'',scenarioTitle:it.title||'',mode:'auto',executor:'script',
           runnerId:res.runnerId||SC.me||null,machine:res.machine||'',path:res.path||'',version:ver,status:st,current:null,startedAt:res.startedAt||now,finishedAt:res.finishedAt||now,
-          steps:steps,alts:alts,process:res.process||'',actual:res.actual||'',dumps:dumps,vars:res.vars||null,kitVersion:res.kitVersion||'',video:video,videoFile:video?null:(res.video||null),importedBy:SC.me||null,createdAt:now};
+          steps:steps,alts:alts,process:res.process||'',actual:res.actual||'',dumps:dumps,vars:res.vars||null,kitVersion:res.kitVersion||'',video:video,videoFile:video?null:(res.videoFile||res.video||null),importedBy:SC.me||null,createdAt:now};
         if(rel){runDoc.releaseId=rel.releaseId;runDoc.releaseVersion=rel.version;runDoc.round=rel.round;runDoc.releaseItemId=rel.itemId;}
         var upd={process:runDoc.process,actual:runDoc.actual,status:st,version:ver,lastRun:{runId:res.runId,at:runDoc.finishedAt,by:runDoc.runnerId,mode:'auto',status:st,version:ver,hasEx:hasEx},updatedAt:now,updatedBy:SC.me||null};
         var bdocs=(res.bugs||[]).map(function(b){var src=b.kind==='alt'?alts:steps,s=src[b.stepIndex]||{};
@@ -12908,7 +13328,13 @@ QUAY VIDEO (TÙY CHỌN)
       '<details class="rn-more" data-rnfold="more"'+(SC.rn.more?' open':'')+'><summary>Thêm: tên máy, môi trường, quay video</summary><div class="form-grid">'+
         '<div class="fld"><label for="rnMachine">Tên máy</label><input id="rnMachine" value="'+esc(dv.machine||'')+'" placeholder="giaminh-pc"></div>'+
         '<div class="fld"><label for="rnEnv">Môi trường</label><input id="rnEnv" value="'+esc(dv.env||'')+'" placeholder="DEMO HVNG"></div>'+
-        '<label class="kit-chk fld full"><span><input type="checkbox" id="kitObs"'+(KIT.obs?' checked':'')+'> Quay video bằng OBS khi chạy</span></label></div></details>'+
+        '<label class="kit-chk fld full"><span><input type="checkbox" id="kitObs"'+(KIT.obs?' checked':'')+'> Quay video bằng OBS khi chạy</span></label>'+
+        '<label class="kit-chk fld full"><span><input type="checkbox" id="kitVid"'+(KIT.video.on?' checked':'')+'> <b>Quay video hướng dẫn (HDSD)</b> – bộ test tự quay màn hình bằng ffmpeg, chạy chậm, di chuột tới chỗ thao tác, phụ đề từng bước; video tên &lt;MODULE&gt;_&lt;STT&gt;_&lt;tên menu&gt;.mp4</span></label>'+
+        (KIT.video.on?'<div class="fld"><label for="kitVidMod">Mã MODULE (tên thư mục)</label><input id="kitVidMod" class="mono" value="'+esc(KIT.video.module||'')+'" placeholder="DKMH_OFF – trống = phân hệ của kịch bản"></div>'+
+          '<div class="fld"><label for="kitVidDir">Thư mục lưu video</label><input id="kitVidDir" class="mono" value="'+esc(KIT.video.dir||'')+'" placeholder="trống = Tải về\\AQ-Video-HDSD" spellcheck="false"></div>'+
+          '<label class="kit-chk fld full"><span><input type="checkbox" id="kitVidVoice"'+(KIT.video.voice?' checked':'')+'> Đọc phụ đề bằng giọng tiếng Việt (edge-tts, máy chạy test cần mạng)</span></label>'+
+          '<div class="fld full"><p class="hint" style="margin:0">Bật xong bấm <b>Chạy</b> kịch bản như thường: popup của bộ test vẫn hiện nhưng không lọt vào video; bước chưa có lệnh tự động thì bạn tự làm trong lúc quay. Lần đầu bộ test tự cài ffmpeg (winget). Phần web (Netweb): '+
+          '<button type="button" class="linkish" data-kit="cq"'+(KIT.busy||(!DL&&BR.state!=='ok')?' disabled':'')+'>chỉ quay màn hình</button> rồi tự thao tác.</p></div>':'')+'</div></details>'+
       '<div class="rn-row"><button type="button" class="btn sm'+(cur===1?' primary':'')+'" data-rn="save"'+(SC.rn.saving?' disabled':'')+'>Lưu</button>'+msgHtml('es')+'</div>';
     var b2=asHtml(S)+brLine(S)+'<div class="rn-row">'+
         '<button type="button" class="btn sm'+(cur===2&&BR.state!=='ok'&&!asOn()?' primary':'')+'" data-kit="dl"'+(KIT.busy||!DL?' disabled title="Cần mở trang trong claude.ai"':' title="Chỉ cần khi cài trên máy mới"')+'>'+IC.down+'Tải bộ cài (.zip)</button>'+
@@ -12995,12 +13421,15 @@ QUAY VIDEO (TÙY CHỌN)
   $('#rnMain').addEventListener('toggle',function(e){var d=e.target,k=d.getAttribute&&d.getAttribute('data-rnfold');if(k)SC.rn[k]=d.open;},true);
   document.addEventListener('change',function(e){var t=e.target;if(!t||!t.id)return;
     if(t.id==='kitObs'){KIT.obs=t.checked;}
+    else if(t.id==='kitVid'){KIT.video.on=t.checked;kitVidSave();if(t.checked)SC.rn.more=true;renderRunner();}
+    else if(t.id==='kitVidVoice'){KIT.video.voice=t.checked;kitVidSave();}
+    else if(t.id==='kitVidMod'||t.id==='kitVidDir'){KIT.video[t.id==='kitVidMod'?'module':'dir']=t.value.trim();kitVidSave();}
     else if((t.id==='kitImport'||t.id==='kitImportZip')&&t.files&&t.files.length){kitImport(t.files);}});
   document.addEventListener('click',function(e){var k=e.target.closest('button[data-kitrun]');if(!k||k.disabled)return;var code=k.getAttribute('data-kitrun');
     var onRunner=!!k.closest('.kit-card');toast('Đang gửi lệnh chạy '+code.split(',').join(', ')+' tới máy chạy test…','',0);
     brTry().then(function(){return kitRunReq(code.split(','));}).catch(function(e){KIT.busy=false;KIT.prog='';KIT.err='Không gửi được lệnh chạy: '+((e&&(e.message||e.code))||'lỗi');}).then(function(){toast(KIT.err||KIT.msg,KIT.err?'err':'ok',KIT.err?15000:12000);if(!onRunner){var m=KIT.err||KIT.msg;if(k.closest('.rl-row,.mod-head'))RL.flash=m;else SC.flash=m;if(!busy()){renderMain();if(DR.id)renderDrawer();}}});});
   document.addEventListener('click',function(e){var b=e.target.closest('button[data-kit],button[data-kitmod]');if(!b||b.disabled)return;
-    var a=b.getAttribute('data-kit');if(a==='dl'){rnCollect();kitDownload();return;}if(a==='upd'){rnCollect();kitUpdate();return;}if(a==='run'){kitRunReq(['CHUNG-001']);return;}if(a==='hd'){if(confirm('Thử chạy Edusoft trên desktop ẩn?\n\nĐóng mọi Edusoft đang mở trên máy chạy test trước. Bộ test sẽ mở Edusoft HVNG - Copy trên một màn hình ẩn, đăng nhập và chọn tab Sinh viên (không đổi dữ liệu). Cửa sổ xem hiện ở màn hình phụ.'))brTry().then(function(){return kitRunReq(['--thu-desktop-an']);}).then(function(){toast(KIT.err||KIT.msg,KIT.err?'err':'ok',KIT.err?15000:12000);});return;}if(a==='xls'){kitExcel();return;}if(a==='imp'||a==='impdir'){kitPick(a==='impdir');return;}
+    var a=b.getAttribute('data-kit');if(a==='dl'){rnCollect();kitDownload();return;}if(a==='upd'){rnCollect();kitUpdate();return;}if(a==='run'){kitRunReq(['CHUNG-001']);return;}if(a==='hd'){if(confirm('Thử chạy Edusoft trên desktop ẩn?\n\nĐóng mọi Edusoft đang mở trên máy chạy test trước. Bộ test sẽ mở Edusoft HVNG - Copy trên một màn hình ẩn, đăng nhập và chọn tab Sinh viên (không đổi dữ liệu). Cửa sổ xem hiện ở màn hình phụ.'))brTry().then(function(){return kitRunReq(['--thu-desktop-an']);}).then(function(){toast(KIT.err||KIT.msg,KIT.err?'err':'ok',KIT.err?15000:12000);});return;}if(a==='cq'){brTry().then(function(){return kitRunReq(['--chi-quay']);}).then(function(){toast(KIT.err||KIT.msg,KIT.err?'err':'ok',KIT.err?15000:12000);});return;}if(a==='xls'){kitExcel();return;}if(a==='imp'||a==='impdir'){kitPick(a==='impdir');return;}
     var m=b.getAttribute('data-kitmod');if(m){KIT.scope=m;kitDownload(m).then(function(){SC.flash=KIT.err||KIT.msg;if(!busy())renderMain();});}});
 
   function tpLink(link,code){var pl=TP.map[link.id];if(!pl)return;var its=clone(pl.items||[]);if(!its[link.idx])return;its[link.idx].scenarioCode=code;tpWrite(pl.product,pl.module,{items:its}).catch(function(){});}

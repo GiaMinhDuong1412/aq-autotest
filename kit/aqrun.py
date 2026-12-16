@@ -8,11 +8,14 @@ sau đó vào AQ Autotest Console → Máy chạy thử → "Nhập kết quả 
 
 Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong thư mục scenarios)
             chay-test.bat KLGD-003     (chỉ chạy các mã được liệt kê)
+            chay-test.bat --chi-quay   (chỉ quay màn hình – phần web người dùng tự thao tác, bấm Dừng quay để lưu)
             do-giao-dien.bat           (ghi cây giao diện Edusoft đang mở ra file dump-*.txt)
+Quay video hướng dẫn: config.json "video": {"enabled": true, "module": "DKMH_OFF"} – ffmpeg quay màn hình chứa
+Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong Tải về\\AQ-Video-HDSD\\<MODULE>\\.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.11.27-02"
+KIT_VERSION = "2026.12.16-01"
 from pathlib import Path
 
 
@@ -189,6 +192,9 @@ class Caption:
         r.attributes("-topmost", True)
         r.configure(bg=self.C["acc"])
         self._build()
+        if VIDEO_ON:                                  # quay video hướng dẫn: popup không lọt vào video
+            r.update_idletasks()
+            exclude_from_capture(r)
 
         jobs = {}
 
@@ -875,6 +881,8 @@ class Edusoft:
 
     # --- thao tác hiện rõ
     def mark(self, el):
+        if VIDEO_ON:
+            glide_to(el)
         try:
             el.draw_outline(colour="red", thickness=3)
         except Exception:
@@ -2162,6 +2170,7 @@ class Run:
         self.abort = False         # người test bấm "Dừng test"
         self.started = now_iso()
         self.video = None
+        self.video_file = None     # video hướng dẫn (ffmpeg) – đường dẫn trên máy chạy test
         self.dumps = []
         self.notes = []
         t = datetime.datetime.now()
@@ -3540,6 +3549,8 @@ class Run:
     def run_block(self, kind, idx, label, text, actions, rec):
         t_start = time.time()
         CAP.at(kind, idx, self.expand(text))      # popup đổi "Thao tác" khi bước trước đã xong
+        sub = re.sub(r"\s*\(luồng con, rẽ từ bước \d+\)\s*$", "", self.expand(text))
+        vid_mark(sub)                             # phụ đề video hướng dẫn: mô tả bước
         time.sleep(STEP_DELAY)
         self.es.keep_open()
         try:
@@ -3589,6 +3600,8 @@ class Run:
             s = self.shot(label.lower().replace(" ", "-"))
             if s:
                 rec["shots"].append(s)
+        if VID and VCFG.get("voice"):            # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
+            time.sleep(max(0.0, len(sub) / 13.0 + 0.8 - (time.time() - t_start)))
         rec["at"] = now_iso()
         rec["sec"] = round(time.time() - t_start, 1)      # thời gian thực hiện bước (giây)
         self.say("%s: %s%s — %s" % (label, {"ok": "ĐẠT", "bad": "LỖI", "skip": "BỎ QUA"}.get(rec["res"], "?"), (" · " + rec["note"]) if rec["note"] else "", text[:120]))
@@ -3614,6 +3627,7 @@ class Run:
         self.say("Bắt đầu %s – %s (script, chế độ trình diễn)" % (sc["code"], sc.get("title", "")))
         CAP.begin(sc, self.steps, self.alts, [self.expand(t) for t in sc.get("steps", [])])
         obs_start(self)
+        vid_start(self)
         try:
             # kịch bản tự mở menu ở từng bước thì KHÔNG mở menu chính trước bước 1 (để chạy đúng thứ tự bước)
             has_menu = any("menu:" in (";".join(x) if isinstance(x, list) else str(x or "")).lower() for x in (sc.get("auto") or []))
@@ -3664,6 +3678,7 @@ class Run:
                 else:
                     self.alts[j].update(res="skip", note="Chưa tự động – kiểm tra tay khi cần", at=now_iso())
         finally:
+            vid_stop(self)
             obs_stop(self)
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
@@ -3683,7 +3698,7 @@ class Run:
                    product=sc.get("product", "edusoft"), module=sc.get("module", ""), runnerId=CFG.get("runnerId"), machine=CFG.get("machine", ""),
                    path=self.es.exe, version=self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
                    steps=self.steps, alts=self.alts, process="\n".join(self.log), actual="\n".join(lines + ([self.summary()] if self.summary() else [])) if lines else (("Tất cả bước đạt. " if status == "pass" else "") + self.summary()),
-                   video=self.video, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
+                   video=self.video, videoFile=self.video_file, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
         (self.dir / "result.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
         try:
             write_excel(out, self.dir, sc)
@@ -4157,6 +4172,385 @@ def obs_stop(run):
         run.say("Không lưu được video OBS: %s" % e)
 
 
+# ---------------------------------------------------------------- quay video hướng dẫn (ffmpeg, tùy chọn)
+VCFG = CFG.get("video") or {}
+VIDEO_ON = bool(VCFG.get("enabled"))
+VID = None          # Recorder của kịch bản đang quay
+_FFMPEG = {}
+
+
+def ffmpeg_exe(install=False):
+    """Tìm ffmpeg.exe: thư mục bộ test, PATH, chỗ winget đặt. install=True: chưa có thì cài bằng winget (một lần)."""
+    if "p" in _FFMPEG and (_FFMPEG["p"] or not install or _FFMPEG.get("tried")):
+        return _FFMPEG["p"]
+    cands = [BASE / "ffmpeg" / "bin" / "ffmpeg.exe", BASE / "ffmpeg" / "ffmpeg.exe", BASE / "ffmpeg.exe"]
+    w = shutil.which("ffmpeg")
+    if w:
+        cands.append(Path(w))
+    la = user_env("LOCALAPPDATA")
+    if la:
+        cands.append(Path(la) / "Microsoft" / "WinGet" / "Links" / "ffmpeg.exe")
+        cands += sorted((Path(la) / "Microsoft" / "WinGet" / "Packages").glob("Gyan.FFmpeg*/*/bin/ffmpeg.exe"))
+    p = next((str(c) for c in cands if c.is_file()), None)
+    if not p and install and not _FFMPEG.get("tried"):
+        _FFMPEG["tried"] = True
+        print("   Chưa có ffmpeg – đang cài bằng winget (Gyan.FFmpeg, ~1–2 phút)…")
+        try:
+            import subprocess
+            subprocess.call(["winget", "install", "-e", "--id", "Gyan.FFmpeg", "--silent", "--accept-package-agreements",
+                             "--accept-source-agreements"], timeout=600)
+        except Exception as e:
+            print("   (Không cài được ffmpeg bằng winget: %s)" % e)
+        _FFMPEG.pop("p", None)
+        return ffmpeg_exe(install=False)
+    _FFMPEG["p"] = p
+    return p
+
+
+def monitor_of(hwnd=None):
+    """(left, top, width, height) – màn hình chứa cửa sổ hwnd (không có thì màn hình chính), toạ độ pixel thật."""
+    import ctypes
+    from ctypes import wintypes
+
+    class MI(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+    u = ctypes.windll.user32
+    if hwnd:
+        hm = u.MonitorFromWindow(wintypes.HWND(hwnd), 2)
+    else:
+        hm = u.MonitorFromPoint(wintypes.POINT(0, 0), 1)
+    mi = MI()
+    mi.cbSize = ctypes.sizeof(MI)
+    if not hm or not u.GetMonitorInfoW(hm, ctypes.byref(mi)):
+        return None
+    r = mi.rcMonitor
+    return r.left, r.top, r.right - r.left, r.bottom - r.top
+
+
+def exclude_from_capture(tk_root):
+    """Popup của bộ test vẫn hiện cho người test nhưng KHÔNG lọt vào video (WDA_EXCLUDEFROMCAPTURE, Windows 10 2004+)."""
+    try:
+        import ctypes
+        u = ctypes.windll.user32
+        h = int(tk_root.winfo_id())
+        for x in (u.GetParent(h), h):
+            if x:
+                u.SetWindowDisplayAffinity(x, 0x11)
+    except Exception:
+        pass
+
+
+def glide_to(el):
+    """Chế độ quay video: đưa con trỏ chuột từ từ tới giữa phần tử sắp thao tác (người xem thấy chỗ bấm / gõ)."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        r = el.rectangle()
+        tx, ty = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        pt = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+        n = 14
+        for i in range(1, n + 1):
+            k = i / n
+            k = k * k * (3 - 2 * k)
+            ctypes.windll.user32.SetCursorPos(int(pt.x + (tx - pt.x) * k), int(pt.y + (ty - pt.y) * k))
+            time.sleep(0.025)
+    except Exception:
+        pass
+
+
+def safe_name(s, n=80):
+    s = re.sub(r'[\\/:*?"<>|\r\n\t]+', " ", str(s or "")).strip(" .")
+    return re.sub(r"\s+", " ", s)[:n].strip(" .") or "video"
+
+
+def srt_time(t):
+    t = max(0.0, t)
+    ms = int(round(t * 1000))
+    return "%02d:%02d:%02d,%03d" % (ms // 3600000, ms // 60000 % 60, ms // 1000 % 60, ms % 1000)
+
+
+class Recorder:
+    """Quay màn hình bằng ffmpeg (gdigrab) trong lúc chạy kịch bản: bật lúc bắt đầu, gửi "q" để dừng. Mỗi bước ghi
+    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4."""
+
+    def __init__(self, work, out):
+        self.work, self.out = Path(work), Path(out)
+        self.raw = self.work / "quay-tho.mkv"
+        self.p = None
+        self.t0 = None
+        self.segs = []          # [bắt đầu, kết thúc, chữ]
+        self.err = ""
+
+    def start(self, hwnd=None):
+        ff = ffmpeg_exe(install=VCFG.get("autoInstall", True))
+        if not ff:
+            self.err = "chưa có ffmpeg (cài: winget install Gyan.FFmpeg, hoặc chép ffmpeg.exe vào thư mục bộ test)"
+            return False
+        import subprocess
+        fps = str(int(VCFG.get("fps", 15)))
+        area = None if VCFG.get("fullDesktop") else monitor_of(hwnd)
+        for reg in ([area, None] if area else [None]):
+            cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1"]
+            if reg:
+                l, t, w, h = reg
+                cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
+            cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(self.raw)]
+            try:
+                self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            except Exception as e:
+                self.err = "không chạy được ffmpeg: %s" % e
+                return False
+            got, tail = threading.Event(), []
+
+            def rd(p=self.p):
+                buf = b""
+                while True:
+                    c = p.stderr.read(256)
+                    if not c:
+                        break
+                    buf = (buf + c)[-4000:]
+                    if not got.is_set() and b"frame=" in buf:
+                        self.t0 = time.time()
+                        got.set()
+                tail.append(buf.decode("utf-8", "replace"))
+            threading.Thread(target=rd, daemon=True).start()
+            if got.wait(8):
+                return True
+            try:
+                self.p.kill()
+            except Exception:
+                pass
+            time.sleep(0.5)
+            self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
+        self.p = None
+        return False
+
+    def now(self):
+        return time.time() - (self.t0 or time.time())
+
+    def mark(self, text):
+        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây)."""
+        if not self.p:
+            return
+        t = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = t
+        text = re.sub(r"\s+", " ", str(text or "")).strip()
+        if text:
+            self.segs.append([t, None, text])
+
+    def stop(self, name):
+        if not self.p:
+            return None
+        end = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = end
+        try:
+            self.p.stdin.write(b"q")
+            self.p.stdin.flush()
+            self.p.wait(30)
+        except Exception:
+            try:
+                self.p.kill()
+            except Exception:
+                pass
+        self.p = None
+        if not self.raw.is_file() or self.raw.stat().st_size < 1000:
+            self.err = "ffmpeg không ghi được video"
+            return None
+        segs = [s for s in self.segs if s[1] - s[0] >= 0.3]
+        srt = self.work / "phu-de.srt"
+        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(a), srt_time(b), x) for i, (a, b, x) in enumerate(segs)), "utf-8")
+        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(a, 2), end=round(b, 2), text=x) for a, b, x in segs]),
+                                                         ensure_ascii=False, indent=1), "utf-8")
+        self.out.mkdir(parents=True, exist_ok=True)
+        dst = self.out / (safe_name(name) + ".mp4")
+        k = 2
+        while dst.exists():
+            dst = self.out / ("%s (%d).mp4" % (safe_name(name), k))
+            k += 1
+        voice = self.voice(segs) if VCFG.get("voice") else []
+        if self.finish(segs, voice, dst):
+            try:
+                shutil.copy2(srt, dst.with_suffix(".srt"))
+                self.raw.unlink()
+            except Exception:
+                pass
+            return dst
+        alt = dst.with_suffix(".mkv")
+        shutil.copy2(self.raw, alt)
+        return alt
+
+    def voice(self, segs):
+        """Đọc phụ đề bằng giọng tiếng Việt (edge-tts, cần mạng). Lỗi / thiếu thư viện → bỏ qua giọng đọc."""
+        try:
+            import asyncio
+            import edge_tts
+        except Exception:
+            print("   (Chưa có thư viện edge-tts – bỏ qua giọng đọc. Cài: pip install edge-tts)")
+            return []
+        out = []
+        for i, (a, b, x) in enumerate(segs):
+            f = self.work / ("doc-%02d.mp3" % (i + 1))
+            try:
+                asyncio.run(edge_tts.Communicate(x, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural").save(str(f)))
+                out.append((a, f))
+            except Exception as e:
+                print("   (Không tạo được giọng đọc: %s)" % e)
+                return []
+        return out
+
+    def finish(self, segs, voice, dst):
+        """Ghép phụ đề cứng (+ giọng đọc) vào video. Không được thì phụ đề mềm, cuối cùng là video thô."""
+        import subprocess
+        ff = ffmpeg_exe()
+        style = "FontName=Arial,FontSize=%d,PrimaryColour=&H00FFFFFF,BackColour=&H50000000,BorderStyle=4,Outline=0,Shadow=0,MarginV=24" % int(VCFG.get("fontSize", 20))
+        enc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
+        tries = []
+        if segs:
+            vf = "subtitles=phu-de.srt:charenc=UTF-8:force_style='%s'" % style
+            if voice:
+                ins, fc = [], ["[0:v]%s[v]" % vf]
+                for i, (a, f) in enumerate(voice):
+                    ins += ["-i", f.name]
+                    ms = int(a * 1000)
+                    fc.append("[%d:a]adelay=%d|%d[a%d]" % (i + 1, ms, ms, i))
+                fc.append("%samix=inputs=%d:normalize=0[a]" % ("".join("[a%d]" % i for i in range(len(voice))), len(voice)))
+                tries.append(["-i", self.raw.name] + ins + ["-filter_complex", ";".join(fc), "-map", "[v]", "-map", "[a]"] + enc + ["-c:a", "aac", "-b:a", "128k"])
+            tries.append(["-i", self.raw.name, "-vf", vf] + enc)
+            tries.append(["-i", self.raw.name, "-i", "phu-de.srt", "-map", "0:v", "-map", "1", "-c:v", "copy", "-c:s", "mov_text", "-movflags", "+faststart"])
+        tries.append(["-i", self.raw.name, "-c:v", "copy", "-movflags", "+faststart"])
+        for a in tries:
+            try:
+                r = subprocess.run([ff, "-hide_banner", "-loglevel", "error", "-y"] + a + [str(dst)], cwd=str(self.work), capture_output=True,
+                                   timeout=1800, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                if r.returncode == 0 and dst.is_file() and dst.stat().st_size > 1000:
+                    return True
+                self.err = (r.stderr or b"").decode("utf-8", "replace")[-300:]
+            except Exception as e:
+                self.err = str(e)
+        return False
+
+
+def video_dir(module):
+    d = VCFG.get("dir")
+    base = Path(os.path.expandvars(d)) if d else ([x for x in update_dirs() if x != BASE] or [BASE])[-1] / "AQ-Video-HDSD"
+    return base / safe_name(module or "KHAC", 40)
+
+
+def video_name(sc):
+    mod = VCFG.get("module") or sc.get("module") or "KHAC"
+    m = re.search(r"(\d+)\s*$", sc.get("code", ""))
+    leaf = (menu_segs(sc.get("menu", "")) or [""])[-1] or sc.get("title", "") or sc.get("code", "")
+    return mod, "%s_%s_%s" % (mod, m.group(1) if m else sc.get("code", ""), leaf)
+
+
+def vid_start(run):
+    global VID
+    VID = None
+    if not VIDEO_ON:
+        return
+    mod, _ = video_name(run.sc)
+    rec = Recorder(run.dir, video_dir(mod))
+    h = None
+    try:
+        h = (run.es.main or run.es.login).handle
+    except Exception:
+        pass
+    CAP.show("Đang bật quay video hướng dẫn…", "ffmpeg")
+    if rec.start(h):
+        VID = rec
+        rec.mark(run.sc.get("title") or run.sc.get("code"))
+        run.say("Bắt đầu quay video hướng dẫn")
+        time.sleep(float(VCFG.get("intro", 2.5)))           # giữ tiêu đề vài giây đầu video
+    else:
+        run.say("Không quay được video: %s" % rec.err)
+
+
+def vid_mark(text):
+    if VID:
+        VID.mark(text)
+
+
+def vid_stop(run):
+    global VID
+    rec, VID = VID, None
+    if not rec:
+        return
+    time.sleep(1.5)
+    CAP.show("Đang ghép phụ đề vào video…", "có thể mất vài phút")
+    _, name = video_name(run.sc)
+    try:
+        p = rec.stop(name)
+    except Exception as e:
+        p, rec.err = None, str(e)
+    if p:
+        run.video_file = str(p)
+        VIDEOS.append(p)
+        run.say("Video hướng dẫn: %s%s" % (p, "" if p.suffix == ".mp4" else " (chưa ghép được phụ đề: %s)" % rec.err))
+    else:
+        run.say("Không lưu được video: %s" % rec.err)
+
+
+VIDEOS = []
+
+
+def record_only():
+    """chay-test.bat --chi-quay: chỉ quay màn hình (không chạy kịch bản) – dùng cho phần web (Netweb) người dùng tự thao tác.
+    Cửa sổ nhỏ "Đang quay" (không lọt vào video) có nút Dừng; video lưu vào AQ-Video-HDSD/<MODULE>/."""
+    mod = VCFG.get("module") or "KHAC"
+    work = BASE / "results" / ("quay-%s" % time.strftime("%Y%m%d-%H%M%S"))
+    work.mkdir(parents=True, exist_ok=True)
+    rec = Recorder(work, video_dir(mod))
+    import tkinter as tk
+    r = tk.Tk()
+    r.title("AQ – quay màn hình")
+    r.attributes("-topmost", True)
+    r.geometry("+20+20")
+    lab = tk.Label(r, text="Đang bật quay…", font=("Segoe UI", 11), padx=14, pady=8)
+    lab.pack()
+    ent = tk.Entry(r, width=36)
+    ent.insert(0, "%s_%s" % (mod, time.strftime("%d%m-%H%M")))
+    ent.pack(padx=14)
+    st = {"t": None}
+
+    def tick():
+        if st["t"]:
+            s = int(time.time() - st["t"])
+            lab.config(text="● Đang quay %02d:%02d – thao tác trên màn hình, xong bấm Dừng" % (s // 60, s % 60))
+        r.after(500, tick)
+
+    def stop():
+        b.config(state="disabled")
+        lab.config(text="Đang lưu video…")
+        r.update()
+        p = rec.stop(ent.get())
+        r.destroy()
+        print("Video:", p or ("không lưu được – %s" % rec.err))
+        if p:
+            try:
+                import subprocess
+                subprocess.Popen(["explorer", "/select,", str(p)])
+            except Exception:
+                pass
+    b = tk.Button(r, text="■ Dừng quay", command=stop, padx=12)
+    b.pack(pady=8)
+    r.update()
+    exclude_from_capture(r)
+    if not rec.start(None):
+        con_show(True)
+        print("Không quay được:", rec.err)
+        r.destroy()
+        input("Nhấn Enter để đóng…")
+        return
+    st["t"] = time.time()
+    tick()
+    r.protocol("WM_DELETE_WINDOW", stop)
+    r.mainloop()
+
+
 # ---------------------------------------------------------------- bí mật
 def get_secret(kind, user, ask):
     key = "AQ-Autotest:" + kind
@@ -4277,6 +4671,8 @@ def diagnose():
     exe = CFG.get("exe") or ""
     add("ok" if exe and Path(exe).exists() else "fail", "Edusoft.NET.exe",
         exe if exe and Path(exe).exists() else (exe or "chưa khai báo") + " – không thấy file; sửa đường dẫn ở bước 1 trên console rồi bấm Lưu")
+    ff = ffmpeg_exe()
+    add("ok" if ff else "warn", "ffmpeg (quay video hướng dẫn)", ff or "chưa có – chỉ cần khi quay video; bộ test tự cài bằng winget lần đầu quay")
     add("ok" if agent_running() else "warn", "AQ Autotest Agent",
         "đang chạy" if agent_running() else "chưa chạy – chạy lại cai-dat.bat (chọn Yes khi hỏi quyền admin)")
     try:
@@ -5121,6 +5517,9 @@ def main():
     if "--chan-doan" in args:
         diagnose()
         return
+    if any(a.lower() == "--chi-quay" for a in args):            # chỉ quay màn hình (phần web người dùng tự thao tác)
+        record_only()
+        return
     if any(a.lower() == "--thu-desktop-an" for a in args):     # Agent bản cũ viết HOA mọi mã gửi kèm
         if "--ben-trong" in args:
             probe_inside(args[args.index("--ben-trong") + 1])
@@ -5206,9 +5605,14 @@ def main():
         print("Console chưa nối thẳng máy này? Vào AQ Autotest Console → Máy chạy thử → \"Nhập kết quả…\" và chọn file trên.")
     else:
         print("Vào AQ Autotest Console → Máy chạy thử → \"Nhập kết quả…\" và chọn thư mục results.")
+    for v in VIDEOS:
+        print("Video hướng dẫn:", v)
     if CFG.get("openResults", True):
         try:
-            if zp:
+            if VIDEOS:
+                import subprocess
+                subprocess.Popen(["explorer", "/select,", str(VIDEOS[-1])])
+            elif zp:
                 import subprocess
                 subprocess.Popen(["explorer", "/select,", str(zp)])
             else:

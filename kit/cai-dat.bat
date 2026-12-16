@@ -100,10 +100,10 @@ echo Dung Python: %PY%
 call :st 3 thu-vien
 if defined AUTO (
   "%PY%" -m pip install --upgrade pip >>"%K%cai-dat.log" 2>&1
-  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl >>"%K%cai-dat.log" 2>&1
+  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl edge-tts >>"%K%cai-dat.log" 2>&1
 ) else (
   "%PY%" -m pip install --upgrade pip
-  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl
+  "%PY%" -m pip install --upgrade pywinauto pillow keyboard keyring obsws-python openpyxl edge-tts
 )
 if errorlevel 1 (
   echo.
