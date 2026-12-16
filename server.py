@@ -167,7 +167,7 @@ def save_asset(body, ctype):
 
 # ------------------------------------------------------------------ nhập / xuất toàn bộ dữ liệu (.zip)
 # Dùng để chuyển dữ liệu giữa console claude.ai, app AQ Auto Test và các máy: <collection>/<id>.json + assets/<id>.<đuôi>.
-DATA_COLS = ("scenarios", "runs", "bugs", "runners", "releases", "releaseItems", "testPlans", "settings", "members")
+DATA_COLS = ("scenarios", "runs", "bugs", "runners", "releases", "releaseItems", "testPlans", "settings", "members", "videoScripts")
 
 
 def doc_time(d):

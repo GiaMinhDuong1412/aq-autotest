@@ -1,0 +1,121 @@
+{
+ "code": "DKMH_OFF_06",
+ "title": "Chỉnh định thông số học kỳ cho đăng ký",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Quản trị phân hệ/ Chỉnh định thông số học kỳ",
+ "viewer": "Quản trị phân hệ ĐKMH",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.1 (danh sách biến SM00_*)",
+ "giay": 77,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_06.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Quản trị phân hệ/ Chỉnh định thông số học kỳ",
+   "du_lieu": "",
+   "loi_thoai": "Trước khi đăng ký, chỉnh định các ràng buộc ở menu Chỉnh định thông số học kỳ.",
+   "chu_thich": "Chỉnh định thông số học kỳ",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_06.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM01_LOPDKTDCTDT",
+   "du_lieu": "",
+   "loi_thoai": "SM01_LOPDKTDCTDT: đăng ký tự động theo kế hoạch mở lớp học phần, gán Có hoặc Không theo đối tượng trên cây phân cấp.",
+   "chu_thich": "Đăng ký tự động theo kế hoạch",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_06.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM00_CAMMHMAX_DIEN, SM00_cammhmin_1, SM00_CAMMHMIN_DIEN",
+   "du_lieu": "",
+   "loi_thoai": "Nhóm biến tín chỉ: ràng buộc số tín chỉ tối đa theo bộ đã định nghĩa, số tín chỉ tối thiểu toàn trường, và cấm lưu khi nhỏ hơn tín chỉ tối thiểu.",
+   "chu_thich": "Tín chỉ tối đa / tối thiểu",
+   "giay": 14,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_06.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM00_CAMMHTQ_DIEN, SM00_CAMMHSH_DIEN, SM00_CAMMHHT_DIEN, SM00_CAMMHCT_DIEN",
+   "du_lieu": "",
+   "loi_thoai": "Nhóm biến điều kiện môn: cấm khi vi phạm tiên quyết, song hành, học trước, và ràng buộc môn cải thiện.",
+   "chu_thich": "Tiên quyết · Song hành · Học trước · Cải thiện",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_06.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM00_KHGTRGTKB_DIEN, SM00_KHGTRGLT_DIEN, SM00_QHCOSO1",
+   "du_lieu": "",
+   "loi_thoai": "Nhóm biến trùng lịch: cho phép hay không khi trùng thời khóa biểu, trùng lịch thi, và ràng buộc cơ sở học.",
+   "chu_thich": "Trùng TKB · Trùng lịch thi · Cơ sở",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "DKMH_OFF_06.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM00_RBCTDT_DIEN, SM00_RBCTDT_NHHK, SM01_RBMHDKMLANHK",
+   "du_lieu": "",
+   "loi_thoai": "Giới hạn đăng ký theo chương trình đào tạo, ràng buộc đúng lộ trình học kỳ, và cho phép đăng ký cùng môn khác nhóm trong học kỳ.",
+   "chu_thich": "Theo CTĐT · Đúng lộ trình",
+   "giay": 12,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "DKMH_OFF_06.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "SM00_QLHOCPHI, SM00_DKNGDSHK_DIEN, SM00_CAMDKMH_DIEN",
+   "du_lieu": "",
+   "loi_thoai": "Có tính học phí khi đăng ký một sinh viên, cấm sinh viên ngoài danh sách học kỳ, và không cho đăng ký trong học kỳ.",
+   "chu_thich": "Học phí · DSSV học kỳ",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 8,
+   "ma_buoc": "DKMH_OFF_06.08",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú quay",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "⚠ Chỉ quay màn hình, KHÔNG đổi giá trị thông số trên môi trường dùng chung",
+   "giay": 3,
+   "ghi_chu": "Không đổi giá trị"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

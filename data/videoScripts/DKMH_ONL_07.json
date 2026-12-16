@@ -1,0 +1,61 @@
+{
+ "code": "DKMH_ONL_07",
+ "title": "Clear cache trên trang Quản trị NetWEB",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "NetWEB quản trị: Clear cache",
+ "viewer": "Quản trị hệ thống",
+ "test": "",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục IV.5",
+ "giay": 26,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_07.01",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò quản trị",
+   "du_lieu": "(tài khoản admin test)",
+   "loi_thoai": "Dữ liệu đăng ký được lưu trên cache để tăng tốc. Đăng nhập trang Quản trị NetWEB.",
+   "chu_thich": "Trang Quản trị NetWEB",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_07.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Clear cache",
+   "du_lieu": "(3 mục cần clear thủ công)",
+   "loi_thoai": "Sau khi có Base Url, phần lớn thay đổi tự xóa cache. Chỉ còn ba mục admin cần clear thủ công.",
+   "chu_thich": "3 cache clear thủ công",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_07.03",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Lưu ý",
+   "du_lieu": "",
+   "loi_thoai": "Với các chỉnh định chính sách đăng ký, sinh viên cần đăng xuất và đăng nhập lại để có hiệu lực.",
+   "chu_thich": "SV đăng nhập lại để hiệu lực",
+   "giay": 9,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

@@ -1,0 +1,109 @@
+{
+ "code": "DKMH_OFF_09",
+ "title": "Đăng ký môn học từng sinh viên",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Đăng ký môn học từng sinh viên",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-008",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.2.3",
+ "giay": 50,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_09.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Đăng ký môn học từng sinh viên",
+   "du_lieu": "",
+   "loi_thoai": "Để đăng ký cho một sinh viên, vào menu Đăng ký môn học từng sinh viên.",
+   "chu_thich": "Đăng ký từng sinh viên",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_09.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Mã sinh viên",
+   "du_lieu": "(SV test)",
+   "loi_thoai": "Chọn sinh viên cần đăng ký.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_09.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Bộ lọc",
+   "du_lieu": "",
+   "loi_thoai": "Bộ lọc giúp tìm môn theo môn học, lớp, khoa quản lý môn học hoặc khoa quản lý sinh viên. Có thể chỉ hiện các môn trong chương trình đào tạo của sinh viên.",
+   "chu_thich": "Bộ lọc",
+   "giay": 14,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_09.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "TICK",
+   "doi_tuong": "Có tạm tính học phí khi chọn môn học đăng ký",
+   "du_lieu": "Có",
+   "loi_thoai": "Đánh dấu tạm tính học phí để xem sơ bộ học phí sinh viên phải đóng.",
+   "chu_thich": "Tạm tính học phí",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_09.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "TICK",
+   "doi_tuong": "Nhóm môn học",
+   "du_lieu": "(1 nhóm test)",
+   "loi_thoai": "Chọn nhóm môn học cần đăng ký.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "DKMH_OFF_09.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu. Nếu vi phạm ràng buộc, chương trình sẽ cảnh báo.",
+   "chu_thich": "Lưu",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "DKMH_OFF_09.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Xem thời khóa biểu",
+   "du_lieu": "",
+   "loi_thoai": "Sau khi đăng ký, bấm Xem thời khóa biểu để kiểm tra lịch học của sinh viên.",
+   "chu_thich": "Xem TKB",
+   "giay": 8,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

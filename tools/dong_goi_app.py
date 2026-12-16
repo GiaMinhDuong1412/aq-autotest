@@ -23,7 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PY_URL = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
-DATA_MAU = ("scenarios", "testPlans", "releases", "releaseItems", "members", "settings")  # không gồm runs/bugs/runners (riêng từng máy)
+DATA_MAU = ("scenarios", "testPlans", "releases", "releaseItems", "members", "settings", "videoScripts")  # không gồm runs/bugs/runners (riêng từng máy)
 
 
 def ds_ma():

@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_ONL_13",
+ "title": "Thống kê GV duyệt kết quả đăng ký online",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Thống kê GV duyệt KQDK online",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "NetWEB_GiangVienDuyetKQDK mục III.3",
+ "giay": 26,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_13.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Thống kê GV duyệt KQDK online",
+   "du_lieu": "",
+   "loi_thoai": "Để theo dõi tiến độ duyệt, vào menu Thống kê giảng viên duyệt kết quả đăng ký online.",
+   "chu_thich": "Thống kê duyệt",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_13.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Năm học / Học kỳ",
+   "du_lieu": "(HK test)",
+   "loi_thoai": "Chọn năm học, học kỳ.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_13.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Các cột thống kê",
+   "du_lieu": "",
+   "loi_thoai": "Bảng cho biết số sinh viên, số đã đăng ký, số đồng ý, không đồng ý và chưa xử lý của từng giảng viên.",
+   "chu_thich": "SL SV · Đăng ký · Đồng ý · Không đồng ý · Chưa xử lý",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_13.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "In / Xuất Excel",
+   "du_lieu": "",
+   "loi_thoai": "Có thể in hoặc xuất Excel để gửi các khoa.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

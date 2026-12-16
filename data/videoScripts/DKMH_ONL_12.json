@@ -1,0 +1,121 @@
+{
+ "code": "DKMH_ONL_12",
+ "title": "Cố vấn học tập duyệt kết quả đăng ký",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Chỉnh định chung; NetWEB giảng viên: Duyệt kết quả đăng ký sinh viên",
+ "viewer": "Phòng đào tạo, Cố vấn học tập",
+ "test": "DKMH-016",
+ "doc": "NetWEB_GiangVienDuyetKQDK mục III.1–2",
+ "giay": 69,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_12.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Chỉnh định chung",
+   "du_lieu": "",
+   "loi_thoai": "Sau đợt đăng ký của sinh viên, admin chỉnh định thời gian cho cố vấn học tập duyệt ở menu Chỉnh định chung.",
+   "chu_thich": "Chỉnh định cho CVHT",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_12.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_so_ngay_gv_duyet_sau_ngay_svdk",
+   "du_lieu": "3",
+   "loi_thoai": "Biến xl_so_ngay_gv_duyet_sau_ngay_svdk là số ngày cố vấn được duyệt, ví dụ nhập 3 là 3 ngày.",
+   "chu_thich": "Số ngày duyệt",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_12.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_cho_cvht_dk",
+   "du_lieu": "Có / Không",
+   "loi_thoai": "Biến xl_cho_cvht_dk: chọn Có thì cố vấn được đăng ký bổ sung hoặc xóa môn của sinh viên; chọn Không thì chỉ xem và đưa lời khuyên.",
+   "chu_thich": "CVHT được sửa đăng ký?",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_12.04",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò giảng viên (CVHT)",
+   "du_lieu": "(tài khoản GV test)",
+   "loi_thoai": "Cố vấn học tập đăng nhập cổng thông tin.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_ONL_12.05",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Duyệt kết quả đăng ký sinh viên",
+   "du_lieu": "",
+   "loi_thoai": "Mở menu Duyệt kết quả đăng ký sinh viên. Cột Trạng thái hiện Chưa duyệt hoặc Đồng ý.",
+   "chu_thich": "Trạng thái duyệt",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "DKMH_ONL_12.06",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Đăng nhập (dòng SV)",
+   "du_lieu": "(SV test)",
+   "loi_thoai": "Bấm Đăng nhập ở dòng sinh viên để xem kết quả đăng ký của sinh viên đó.",
+   "chu_thich": "Duyệt từng sinh viên",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "DKMH_ONL_12.07",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHON",
+   "doi_tuong": "Đồng ý / Không đồng ý + Lời khuyên",
+   "du_lieu": "Đồng ý / TEST lời khuyên",
+   "loi_thoai": "Chọn Đồng ý hoặc Không đồng ý, nhập lời khuyên, rồi bấm Duyệt. Nút Đăng nhập mã sinh viên chuyển sang sinh viên tiếp theo.",
+   "chu_thich": "Duyệt",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 8,
+   "ma_buoc": "DKMH_ONL_12.08",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Duyệt (duyệt nhanh)",
+   "du_lieu": "",
+   "loi_thoai": "Ở danh sách, nút Duyệt ở từng dòng là duyệt nhanh; nút Duyệt tất cả duyệt cho toàn bộ danh sách.",
+   "chu_thich": "Duyệt nhanh · Duyệt tất cả",
+   "giay": 9,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

@@ -1,0 +1,49 @@
+{
+ "code": "DKMH_ONL_01",
+ "title": "Tổng quan quy trình đăng ký môn học online",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "(Lưu đồ FL DKMH Online)",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục I–II; DKMH_HuongDanDangKyMonHocOnline_LuuDo",
+ "giay": 30,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_01.01",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Tiêu đề",
+   "du_lieu": "",
+   "loi_thoai": "Video này hướng dẫn tổ chức đợt đăng ký môn học online, từ chỉnh định trên Edusoft chấm Nét đến lúc sinh viên đăng ký và cố vấn học tập duyệt trên cổng thông tin.",
+   "chu_thich": "Đăng ký môn học ONLINE",
+   "giay": 14,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_01.02",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Lưu đồ",
+   "du_lieu": "",
+   "loi_thoai": "Các bước gồm: thời gian đăng ký, khai báo dữ liệu không cho đăng ký, cấm sinh viên đăng ký, cho phép nợ học phí, chỉnh định ràng buộc, sinh viên đăng ký và cố vấn học tập duyệt.",
+   "chu_thich": "Thời gian → Dữ liệu không ĐK → Cấm SV → Ràng buộc → SV đăng ký → CVHT duyệt",
+   "giay": 16,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

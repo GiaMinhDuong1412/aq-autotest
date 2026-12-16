@@ -1,0 +1,85 @@
+{
+ "code": "DKMH_ONL_08",
+ "title": "(NetWEB) Sinh viên đăng ký học phần",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "NetWEB sinh viên: Đăng ký học phần",
+ "viewer": "Sinh viên",
+ "test": "DKMH-015",
+ "doc": "Netweb_TaiLieuHuongDanSinhVien mục III.9",
+ "giay": 45,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_08.01",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò sinh viên",
+   "du_lieu": "(tài khoản SV test)",
+   "loi_thoai": "Sinh viên đăng nhập cổng thông tin đào tạo bằng mã số sinh viên.",
+   "chu_thich": "Đăng nhập",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_08.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Đăng ký học phần",
+   "du_lieu": "",
+   "loi_thoai": "Chọn chức năng Đăng ký học phần. Hệ thống đề xuất các môn theo khung chương trình đào tạo.",
+   "chu_thich": "Đăng ký học phần",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_08.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHON",
+   "doi_tuong": "Tùy chọn lọc",
+   "du_lieu": "Theo lớp sinh viên",
+   "loi_thoai": "Có nhiều tùy chọn: theo môn học, theo lớp sinh viên, môn trong chương trình đào tạo, môn chưa học, môn cần học lại, theo khoa, và các tùy chọn cho ngành 2.",
+   "chu_thich": "Tùy chọn lọc môn",
+   "giay": 14,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_08.04",
+   "man_hinh": "NetWEB",
+   "thao_tac": "TICK",
+   "doi_tuong": "Nhóm môn học",
+   "du_lieu": "(nhóm test)",
+   "loi_thoai": "Tích chọn học phần muốn đăng ký trong thời gian cho phép. Kết quả được lưu vào hệ thống.",
+   "chu_thich": "✔ Đã đăng ký",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_ONL_08.05",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Kết quả đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Kiểm tra lại danh sách đã đăng ký và tổng số tín chỉ.",
+   "chu_thich": "",
+   "giay": 6,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

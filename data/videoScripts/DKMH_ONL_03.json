@@ -1,0 +1,97 @@
+{
+ "code": "DKMH_ONL_03",
+ "title": "Thời gian đăng ký online",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Thời gian đăng ký theo lớp",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-003",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.2, III.5",
+ "giay": 54,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_03.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Thời gian đăng ký theo lớp",
+   "du_lieu": "",
+   "loi_thoai": "Thời gian đăng ký được khai báo theo lớp. Vào menu Thời gian đăng ký theo lớp.",
+   "chu_thich": "Thời gian đăng ký theo lớp",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_03.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Bộ lọc",
+   "du_lieu": "Khóa / Ngành / Bậc hệ",
+   "loi_thoai": "Lọc lớp theo khóa học, ngành học, bậc hệ.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_03.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Gán chung",
+   "du_lieu": "Từ ngày – Đến ngày",
+   "loi_thoai": "Chọn các lớp và dùng Gán chung để thiết lập thời gian cho nhiều lớp cùng lúc.",
+   "chu_thich": "Gán chung",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_03.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_ONL_03.05",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "3 cấp thời gian",
+   "du_lieu": "",
+   "loi_thoai": "Edusoft có ba cấp thời gian. Mặc định dùng thời gian theo lớp. Sinh viên đặc biệt như bệnh hay bận thi thì khai báo thêm thời gian theo sinh viên. Muốn nhiều lớp cùng đợt nhưng chia giờ thì dùng thời gian theo lớp – giờ.",
+   "chu_thich": "Theo lớp · Theo sinh viên · Theo lớp – giờ",
+   "giay": 19,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "DKMH_ONL_03.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Chỉnh định chung",
+   "du_lieu": "",
+   "loi_thoai": "Giờ đăng ký trong ngày khai báo ở Chỉnh định chung. Nếu cho đăng ký cả ngày, giờ kết thúc nhập 23:59, không nhập 24:00.",
+   "chu_thich": "Giờ kết thúc: 23:59",
+   "giay": 11,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

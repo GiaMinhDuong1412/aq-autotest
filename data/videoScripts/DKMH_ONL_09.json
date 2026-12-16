@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_ONL_09",
+ "title": "(NetWEB) Thông báo khi vi phạm ràng buộc",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "NetWEB sinh viên: Đăng ký học phần",
+ "viewer": "Sinh viên",
+ "test": "DKMH-015 (luồng thay thế)",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.7",
+ "giay": 31,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_09.01",
+   "man_hinh": "NetWEB",
+   "thao_tac": "TICK",
+   "doi_tuong": "Nhóm môn học vi phạm tiên quyết",
+   "du_lieu": "(môn có tiên quyết chưa đạt)",
+   "loi_thoai": "Khi sinh viên chọn môn vi phạm tiên quyết, song hành hoặc học trước, chương trình hiện cảnh báo.",
+   "chu_thich": "Cảnh báo tiên quyết",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_09.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "TICK",
+   "doi_tuong": "Nhóm môn học ngoài lộ trình",
+   "du_lieu": "(môn mở sai học kỳ CTĐT)",
+   "loi_thoai": "Nếu bật ràng buộc đúng lộ trình, môn mở sai học kỳ so với chương trình sẽ không đăng ký được.",
+   "chu_thich": "Cảnh báo lộ trình",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_09.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Thông báo chính sách đăng ký",
+   "du_lieu": "",
+   "loi_thoai": "Tùy chính sách đăng ký, sinh viên chỉ được thêm mới, chỉ được xóa, hoặc được đổi nhóm, và trang sẽ báo tương ứng.",
+   "chu_thich": "Chính sách đăng ký",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_09.04",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú quay",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "Cần dữ liệu test vi phạm sẵn (môn tiên quyết, môn sai lộ trình) – chuẩn bị trước khi quay",
+   "giay": 3,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

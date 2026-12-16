@@ -1,0 +1,85 @@
+{
+ "code": "KSDG_08",
+ "title": "Danh sách đáp viên",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Danh sách đánh giá/ Tạo và cập nhật danh sách/ Tạo và cập nhật danh sách đáp viên",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-005",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.9.2–9.3",
+ "giay": 34,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_08.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Danh sách đánh giá/ Tạo và cập nhật danh sách/ Tạo và cập nhật danh sách đáp viên",
+   "du_lieu": "",
+   "loi_thoai": "Danh sách đáp viên là những người sẽ trả lời phiếu. Vào menu Tạo và cập nhật danh sách đáp viên.",
+   "chu_thich": "Bước 7: Danh sách đáp viên",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_08.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Kỳ đánh giá",
+   "du_lieu": "TEST_KDG01",
+   "loi_thoai": "Chọn kỳ đánh giá. Phần mềm hiện đối tượng đáp viên theo loại phiếu.",
+   "chu_thich": "",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_08.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "(SV test)",
+   "loi_thoai": "Thêm hoặc loại bỏ đáp viên giống như màn hình danh sách được đánh giá.",
+   "chu_thich": "Thêm / Loại bỏ",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_08.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_08.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "Xem danh sách đánh giá đã tạo",
+   "du_lieu": "",
+   "loi_thoai": "Có thể xem lại danh sách đánh giá đã tạo để kiểm tra trước khi mở khảo sát.",
+   "chu_thich": "Kiểm tra lại danh sách",
+   "giay": 8,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

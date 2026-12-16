@@ -1,0 +1,85 @@
+{
+ "code": "DKMH_OFF_10",
+ "title": "Thống kê rảnh bận chung",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Thống kê rảnh bận chung/ Thống kê DSSV rảnh (bận, theo tập tin)",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.3",
+ "giay": 37,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_10.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Thống kê rảnh bận chung/ Thống kê DSSV rảnh",
+   "du_lieu": "",
+   "loi_thoai": "Để tìm thời gian sinh viên rảnh, vào menu Thống kê danh sách sinh viên rảnh.",
+   "chu_thich": "Thống kê DSSV rảnh",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_10.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Click here to add a new row",
+   "du_lieu": "Thứ 7, tiết 1–5",
+   "loi_thoai": "Bấm dòng Click here to add a new row để nhập khoảng thời gian cần thống kê.",
+   "chu_thich": "",
+   "giay": 8,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_10.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "TICK",
+   "doi_tuong": "Danh sách nhóm môn học",
+   "du_lieu": "(nhóm test)",
+   "loi_thoai": "Chọn các nhóm môn học cần thống kê.",
+   "chu_thich": "",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_OFF_10.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "In",
+   "du_lieu": "",
+   "loi_thoai": "Bấm In để xem danh sách. Thống kê danh sách sinh viên bận làm tương tự.",
+   "chu_thich": "In",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_OFF_10.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Thống kê rảnh bận chung/ Thống kê DSSV rảnh theo tập tin",
+   "du_lieu": "",
+   "loi_thoai": "Với một danh sách sinh viên cụ thể, dùng menu theo tập tin: chọn file có cột MaSV, nhập khoảng thời gian rồi bấm In.",
+   "chu_thich": "Theo tập tin (cột MaSV)",
+   "giay": 11,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

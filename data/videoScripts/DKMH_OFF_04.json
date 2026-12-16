@@ -1,0 +1,61 @@
+{
+ "code": "DKMH_OFF_04",
+ "title": "Điều kiện đăng ký cải thiện",
+ "part": "DKMH_OFF",
+ "partNo": 3,
+ "folder": "DKMH_OFF",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Điều kiện đăng ký cải thiện",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_DangKyMonHocOFFLINE mục III.1",
+ "giay": 20,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_OFF_04.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Tài nguyên và ràng buộc/ Điều kiện đăng ký cải thiện",
+   "du_lieu": "",
+   "loi_thoai": "Vào menu Điều kiện đăng ký cải thiện để định nghĩa các bộ điều kiện cho môn học cải thiện điểm.",
+   "chu_thich": "Điều kiện cải thiện",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_OFF_04.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Thêm bộ điều kiện, nhập các điều kiện cần thiết.",
+   "chu_thich": "",
+   "giay": 5,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_OFF_04.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu. Bộ điều kiện được gán cho đối tượng ở biến SM00_CAMMHCT_DIEN.",
+   "chu_thich": "→ gán ở SM00_CAMMHCT_DIEN",
+   "giay": 6,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

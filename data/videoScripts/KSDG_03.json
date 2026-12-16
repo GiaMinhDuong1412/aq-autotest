@@ -1,0 +1,109 @@
+{
+ "code": "KSDG_03",
+ "title": "Danh mục thang đo đánh giá",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Chuẩn bị form/ Định nghĩa form và câu hỏi/ Danh mục thang đo đánh giá",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-002",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.5",
+ "giay": 49,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_03.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Chuẩn bị form/ Định nghĩa form và câu hỏi/ Danh mục thang đo đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Nhiều câu hỏi dùng chung một bộ đáp án, nên ta khai báo thang đo một lần để dùng lại. Vào menu Danh mục thang đo đánh giá.",
+   "chu_thich": "Bước 2: Thang đo đánh giá",
+   "giay": 12,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_03.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Thêm.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_03.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Mã thang đo đánh giá",
+   "du_lieu": "TEST_TD5",
+   "loi_thoai": "Nhập mã thang đo ngắn gọn, không trùng.",
+   "chu_thich": "Mã thang đo (*)",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_03.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Tên thang đo đánh giá",
+   "du_lieu": "TEST Thang đo 5 bậc",
+   "loi_thoai": "Nhập tên thang đo.",
+   "chu_thich": "Tên thang đo (*)",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_03.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Click here to add a new row",
+   "du_lieu": "",
+   "loi_thoai": "Ở phần Danh sách câu trả lời chi tiết, bấm dòng Click here to add a new row để thêm từng câu trả lời.",
+   "chu_thich": "Danh sách câu trả lời",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "KSDG_03.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Thứ tự / Câu trả lời / Viết tắt / Hệ số",
+   "du_lieu": "1 Rất không đồng ý 0; 2 Không đồng ý 1; 3 Không chắc lắm 2; 4 Đồng ý 3; 5 Rất đồng ý 4",
+   "loi_thoai": "Nhập thứ tự, câu trả lời, viết tắt và hệ số tính điểm cho năm bậc. Hệ số dùng để tính điểm trung bình cho giảng viên được đánh giá.",
+   "chu_thich": "Hệ số tính điểm",
+   "giay": 13,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "KSDG_03.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu để hoàn tất thang đo.",
+   "chu_thich": "Lưu",
+   "giay": 4,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

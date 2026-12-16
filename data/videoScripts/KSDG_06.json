@@ -1,0 +1,109 @@
+{
+ "code": "KSDG_06",
+ "title": "Tạo kỳ đánh giá",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "Khảo sát đánh giá/ Đánh giá học kỳ/ Form đánh giá học kỳ/ Tạo kỳ đánh giá",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "KSDG-004",
+ "doc": "KSDG_QuyTrinhKhaoSat mục III.8",
+ "giay": 45,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_06.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Khảo sát đánh giá/ Đánh giá học kỳ/ Form đánh giá học kỳ/ Tạo kỳ đánh giá",
+   "du_lieu": "",
+   "loi_thoai": "Kỳ đánh giá quy định form được khảo sát trong khoảng thời gian nào. Vào menu Tạo kỳ đánh giá.",
+   "chu_thich": "Bước 5: Kỳ đánh giá",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_06.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Thêm",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Thêm.",
+   "chu_thich": "",
+   "giay": 3,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_06.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Mã kỳ đánh giá",
+   "du_lieu": "TEST_KDG01",
+   "loi_thoai": "Nhập mã kỳ đánh giá, không trùng.",
+   "chu_thich": "Mã kỳ (*)",
+   "giay": 4,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_06.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHON",
+   "doi_tuong": "Mã form đánh giá",
+   "du_lieu": "TEST_FORM01",
+   "loi_thoai": "Chọn form cho kỳ này. Mỗi kỳ đánh giá xử lý một form.",
+   "chu_thich": "1 kỳ = 1 form",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "KSDG_06.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "NHAP",
+   "doi_tuong": "Ngày bắt đầu / Ngày kết thúc đánh giá",
+   "du_lieu": "(hôm nay) / (hôm nay + 7 ngày)",
+   "loi_thoai": "Nhập ngày bắt đầu và ngày kết thúc để đáp viên đánh giá.",
+   "chu_thich": "Thời gian đánh giá",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "KSDG_06.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "TICK",
+   "doi_tuong": "Trả lời hết các câu hỏi",
+   "du_lieu": "Có",
+   "loi_thoai": "Đánh dấu Trả lời hết các câu hỏi nếu phiếu chỉ hợp lệ khi trả lời đủ. Có kiểm tra học phí thì hệ thống kiểm tra học phí trước khi sinh viên đánh giá.",
+   "chu_thich": "Tùy chọn của kỳ",
+   "giay": 14,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "KSDG_06.07",
+   "man_hinh": "Edusoft",
+   "thao_tac": "BAM",
+   "doi_tuong": "Lưu",
+   "du_lieu": "",
+   "loi_thoai": "Bấm Lưu.",
+   "chu_thich": "Lưu",
+   "giay": 3,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

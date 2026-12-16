@@ -1,0 +1,73 @@
+{
+ "code": "KSDG_01",
+ "title": "Tổng quan quy trình khảo sát đánh giá",
+ "part": "KSDG_menu",
+ "partNo": 1,
+ "folder": "KSDG",
+ "product": "edusoft",
+ "menu": "(Lưu đồ KSDG_menu)",
+ "viewer": "Cán bộ phụ trách khảo sát",
+ "test": "",
+ "doc": "KSDG_QuyTrinhKhaoSat mục I–II; KSDG_menu.pdf",
+ "giay": 53,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "KSDG_01.01",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Tiêu đề",
+   "du_lieu": "",
+   "loi_thoai": "Video này giới thiệu quy trình khảo sát đánh giá trên phần mềm Edusoft chấm Nét.",
+   "chu_thich": "Quy trình Khảo sát đánh giá – Edusoft.NET",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "KSDG_01.02",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Lưu đồ KSDG",
+   "du_lieu": "",
+   "loi_thoai": "Quy trình gồm ba phần. Chuẩn bị form: danh mục form, thang đo, nhóm câu hỏi và danh sách câu hỏi. Tạo kỳ đánh giá và danh sách được đánh giá, danh sách đáp viên. Cuối cùng là thực hiện đánh giá và in kết quả.",
+   "chu_thich": "Chuẩn bị form → Kỳ đánh giá → Danh sách → Đánh giá → Kết quả",
+   "giay": 19,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "KSDG_01.03",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Thuật ngữ",
+   "du_lieu": "",
+   "loi_thoai": "Form đánh giá là phiếu khảo sát. Thang đo là bộ câu trả lời kèm hệ số điểm. Đáp viên là người trả lời phiếu. Kỳ đánh giá quy định thời gian khảo sát của từng form.",
+   "chu_thich": "Form · Thang đo · Nhóm câu hỏi · Câu hỏi · Kỳ đánh giá · Đáp viên",
+   "giay": 15,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "KSDG_01.04",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Lưu ý",
+   "du_lieu": "",
+   "loi_thoai": "Lưu ý: nên khóa form khi đã tạo danh sách đáp viên. Sửa form khi đã có người trả lời sẽ xóa toàn bộ kết quả đánh giá.",
+   "chu_thich": "Khóa form trước khi khảo sát",
+   "giay": 12,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

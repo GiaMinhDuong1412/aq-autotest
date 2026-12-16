@@ -1,0 +1,73 @@
+{
+ "code": "DKMH_ONL_10",
+ "title": "Rút môn học online",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "netweb",
+ "menu": "Đăng ký MH/ Rút môn học online/ Thời gian rút môn học theo lớp; NetWEB sinh viên: Rút môn học",
+ "viewer": "Phòng đào tạo, Sinh viên",
+ "test": "DKMH-005, DKMH-017",
+ "doc": "DKMH_RutMonHoc (cần đọc chi tiết trước khi quay)",
+ "giay": 25,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_10.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Rút môn học online/ Thời gian rút môn học theo lớp",
+   "du_lieu": "",
+   "loi_thoai": "Phòng đào tạo khai báo thời gian rút môn theo lớp ở menu Thời gian rút môn học theo lớp.",
+   "chu_thich": "Thời gian rút môn",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_10.02",
+   "man_hinh": "NetWEB",
+   "thao_tac": "DANG_NHAP_WEB",
+   "doi_tuong": "Vai trò sinh viên",
+   "du_lieu": "(tài khoản SV test)",
+   "loi_thoai": "Trong thời gian cho phép, sinh viên đăng nhập cổng thông tin.",
+   "chu_thich": "",
+   "giay": 6,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_10.03",
+   "man_hinh": "NetWEB",
+   "thao_tac": "BAM",
+   "doi_tuong": "Menu Rút môn học",
+   "du_lieu": "",
+   "loi_thoai": "Chọn chức năng rút môn học, chọn môn đã đăng ký cần rút và xác nhận.",
+   "chu_thich": "Rút môn",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_10.04",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "Cần xác nhận các bước theo tài liệu DKMH_RutMonHoc trước khi quay",
+   "giay": 3,
+   "ghi_chu": "Cần xác nhận"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

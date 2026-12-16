@@ -12,10 +12,13 @@ Cách chạy:  chay-test.bat              (chạy tất cả kịch bản trong 
             do-giao-dien.bat           (ghi cây giao diện Edusoft đang mở ra file dump-*.txt)
 Quay video hướng dẫn: config.json "video": {"enabled": true, "module": "DKMH_OFF"} – ffmpeg quay màn hình chứa
 Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong Tải về\\AQ-Video-HDSD\\<MODULE>\\.
+Kịch bản video (trang Video HDSD của console, "kind": "video"): mỗi bước có chú thích (caps), lời thoại (voice – đọc
+bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (secs); lệnh slide: / point: / rec_pause / rec_resume;
+"noEdusoft": true = video chỉ trên web / slide, không mở Edusoft.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.16-01"
+KIT_VERSION = "2026.12.16-02"
 from pathlib import Path
 
 
@@ -225,6 +228,10 @@ class Caption:
                         r.attributes("-alpha", 0.0 if a == "__hide__" else 1.0)
                     elif a in ("__step__", "__bug__", "__err__"):
                         getattr(self, "_act" + a[1:-2])(*b)
+                    elif a == "__slide__":
+                        self._slide_show(*b)
+                    elif a == "__unslide__":
+                        self._slide_hide()
                     else:
                         self._pending = (a, b)
             except queue.Empty:
@@ -294,6 +301,49 @@ class Caption:
         self.st.update(cur=(kind, idx), text=str(text or ""), status="")
         self._pending = None
         self.q.put(("__state__", None))
+
+    def slide(self, title, body="", rect=None):
+        """Video hướng dẫn: cảnh tĩnh (tiêu đề / lưu đồ / lưu ý) phủ kín màn hình đang quay – nằm dưới popup bộ test."""
+        if self.root is not None:
+            self.q.put(("__slide__", (title, body, rect)))
+            time.sleep(0.4)
+            return True
+        return False
+
+    def unslide(self):
+        if self.root is not None and getattr(self, "_slide", None) is not None:
+            self.q.put(("__unslide__", None))
+            time.sleep(0.3)
+
+    def _slide_show(self, title, body, rect):
+        tk = self.tk
+        w = getattr(self, "_slide", None)
+        if w is None:
+            w = self._slide = tk.Toplevel(self.root)
+            w.overrideredirect(True)
+            w.attributes("-topmost", True)
+            w.configure(bg="#14305c")
+            self._slide_t = tk.Label(w, fg="#ffffff", bg="#14305c", font=("Segoe UI", 34, "bold"), justify="center")
+            self._slide_b = tk.Label(w, fg="#dce7f7", bg="#14305c", font=("Segoe UI", 22), justify="center")
+            self._slide_f = tk.Label(w, text="AQTech · Edusoft.NET – Video hướng dẫn sử dụng", fg="#8fa9d1", bg="#14305c", font=("Segoe UI", 12))
+            self._slide_t.place(relx=0.5, rely=0.40, anchor="center")
+            self._slide_b.place(relx=0.5, rely=0.56, anchor="center")
+            self._slide_f.place(relx=0.5, rely=0.93, anchor="center")
+        l, t, ww, hh = rect or (0, 0, w.winfo_screenwidth(), w.winfo_screenheight())
+        w.geometry("%dx%d+%d+%d" % (ww, hh, l, t))
+        self._slide_t.config(text=title or "", wraplength=int(ww * 0.8))
+        self._slide_b.config(text=(body or "").replace(" → ", "  →  "), wraplength=int(ww * 0.8))
+        w.deiconify()
+        w.lift()
+        self.root.lift()
+
+    def _slide_hide(self):
+        w, self._slide = getattr(self, "_slide", None), None
+        if w is not None:
+            try:
+                w.destroy()
+            except Exception:
+                pass
 
     def hidden(self, on):
         """Ẩn popup trong lúc chụp ảnh màn hình để ảnh Edusoft không bị che."""
@@ -750,7 +800,7 @@ def console_handles():
 # ---------------------------------------------------------------- Edusoft
 class Edusoft:
     def __init__(self):
-        self.exe = CFG["exe"]
+        self.exe = CFG.get("exe", "")
         self.app = None
         self.main = None
         self.login = None
@@ -2302,6 +2352,9 @@ class Run:
           row_base: mã @ Cột khoá => Cột A; …   như row: nhưng GHI ĐÈ giá trị đầu vào (đọc lại ngay trước thao tác sắp kiểm)
           tay: lời nhắc                  giữa bước: chờ người test tự thao tác trên Edusoft (Lưu, Đồng bộ, Cập nhật theo file…) rồi bấm
                                          Đạt / Lỗi trên popup – Lỗi thì dừng bước; các lệnh sau (row_check…) tự kiểm dữ liệu
+          slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
+          point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
+          rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
@@ -2580,6 +2633,21 @@ class Run:
                 notes.append(("Bỏ qua thao tác tay: " if res == "skip" else "Người test đã làm: ") + arg[:120])
                 if res == "skip":
                     break
+            elif verb == "slide":                       # video hướng dẫn: cảnh tĩnh "Tiêu đề | nội dung" (giữ tới bước sau)
+                t, _, b = arg.partition("|")
+                if CAP.slide(t.strip(), b.strip(), VID.area if VID and VID.area else monitor_of(None)):
+                    notes.append("Slide: " + t.strip())
+            elif verb == "point":                       # video hướng dẫn: chỉ vào phần tử (đưa chuột + viền đỏ), không thao tác
+                for nm in [x.strip() for x in re.split(r"[,;]", arg) if x.strip()][:4]:
+                    try:
+                        es.mark(es.find_any(nm, timeout=4))
+                        time.sleep(0.8)
+                    except Exception:
+                        notes.append("(không thấy \"%s\" để chỉ vào)" % nm[:60])
+            elif verb in ("rec_pause", "rec_resume"):   # tạm dừng / quay tiếp video (vd lúc gõ mật khẩu đăng nhập web)
+                if VID:
+                    (VID.pause if verb == "rec_pause" else VID.resume)()
+                    notes.append("Tạm dừng quay" if verb == "rec_pause" else "Quay tiếp")
             elif verb == "shot":
                 self.shot_into(notes, arg or (label or "anh").lower().replace(" ", "-"))
             elif verb == "note":
@@ -3550,9 +3618,21 @@ class Run:
         t_start = time.time()
         CAP.at(kind, idx, self.expand(text))      # popup đổi "Thao tác" khi bước trước đã xong
         sub = re.sub(r"\s*\(luồng con, rẽ từ bước \d+\)\s*$", "", self.expand(text))
-        vid_mark(sub)                             # phụ đề video hướng dẫn: mô tả bước
-        time.sleep(STEP_DELAY)
-        self.es.keep_open()
+        vs = self.sc.get("kind") == "video" and kind == "step"
+        need = 0.0                                # kịch bản video: bước giữ ít nhất "giây" của kịch bản / hết lời đọc
+        if vs:
+            caps, secs = self.sc.get("caps") or [], self.sc.get("secs") or []
+            sub = self.expand(caps[idx]) if idx < len(caps) and caps[idx] is not None else sub
+            aud = VOICES[idx] if idx < len(VOICES) else None
+            need = max(float(secs[idx] or 0) if idx < len(secs) else 0.0, (aud[1] + 0.6) if aud else 0.0)
+            if not any(str(a).strip().lower().startswith("slide") for a in actions):
+                CAP.unslide()
+            vid_mark(sub, aud[0] if aud else None)
+        else:
+            vid_mark(sub)                         # phụ đề video hướng dẫn: mô tả bước
+        time.sleep(STEP_DELAY if not vs else 0.6)
+        if not self.sc.get("noEdusoft"):
+            self.es.keep_open()
         try:
             if text.lower().startswith("điều kiện đầu vào") and not actions:
                 rec["res"] = "ok"
@@ -3600,7 +3680,9 @@ class Run:
             s = self.shot(label.lower().replace(" ", "-"))
             if s:
                 rec["shots"].append(s)
-        if VID and VCFG.get("voice"):            # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
+        if vs and VID:
+            time.sleep(max(0.0, need - (time.time() - t_start)))
+        elif VID and VCFG.get("voice"):          # có giọng đọc: giữ bước đủ lâu để đọc hết phụ đề
             time.sleep(max(0.0, len(sub) / 13.0 + 0.8 - (time.time() - t_start)))
         rec["at"] = now_iso()
         rec["sec"] = round(time.time() - t_start, 1)      # thời gian thực hiện bước (giây)
@@ -3678,6 +3760,7 @@ class Run:
                 else:
                     self.alts[j].update(res="skip", note="Chưa tự động – kiểm tra tay khi cần", at=now_iso())
         finally:
+            CAP.unslide()
             vid_stop(self)
             obs_stop(self)
         res = [s["res"] for s in self.steps + self.alts]
@@ -4272,14 +4355,19 @@ def srt_time(t):
 
 class Recorder:
     """Quay màn hình bằng ffmpeg (gdigrab) trong lúc chạy kịch bản: bật lúc bắt đầu, gửi "q" để dừng. Mỗi bước ghi
-    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4."""
+    giờ bắt đầu + mô tả → phụ đề .srt; dừng xong ghép phụ đề (và giọng đọc tiếng Việt nếu bật) → <MODULE>_<STT>_<tên>.mp4.
+    pause()/resume(): tạm dừng (vd lúc gõ mật khẩu web) – mỗi lần quay tiếp là một đoạn, cuối cùng nối lại."""
 
     def __init__(self, work, out):
         self.work, self.out = Path(work), Path(out)
         self.raw = self.work / "quay-tho.mkv"
         self.p = None
         self.t0 = None
-        self.segs = []          # [bắt đầu, kết thúc, chữ]
+        self.base = 0.0         # số giây đã quay ở các đoạn trước
+        self.parts = []
+        self.area = None
+        self.on = False
+        self.segs = []          # [bắt đầu, kết thúc, chữ, file giọng đọc]
         self.err = ""
 
     def start(self, hwnd=None):
@@ -4287,66 +4375,59 @@ class Recorder:
         if not ff:
             self.err = "chưa có ffmpeg (cài: winget install Gyan.FFmpeg, hoặc chép ffmpeg.exe vào thư mục bộ test)"
             return False
-        import subprocess
-        fps = str(int(VCFG.get("fps", 15)))
         area = None if VCFG.get("fullDesktop") else monitor_of(hwnd)
         for reg in ([area, None] if area else [None]):
-            cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", fps, "-draw_mouse", "1"]
-            if reg:
-                l, t, w, h = reg
-                cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
-            cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(self.raw)]
-            try:
-                self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            except Exception as e:
-                self.err = "không chạy được ffmpeg: %s" % e
-                return False
-            got, tail = threading.Event(), []
-
-            def rd(p=self.p):
-                buf = b""
-                while True:
-                    c = p.stderr.read(256)
-                    if not c:
-                        break
-                    buf = (buf + c)[-4000:]
-                    if not got.is_set() and b"frame=" in buf:
-                        self.t0 = time.time()
-                        got.set()
-                tail.append(buf.decode("utf-8", "replace"))
-            threading.Thread(target=rd, daemon=True).start()
-            if got.wait(8):
+            if self._spawn(reg):
+                self.area, self.on = reg, True
                 return True
-            try:
-                self.p.kill()
-            except Exception:
-                pass
-            time.sleep(0.5)
-            self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
-        self.p = None
         return False
 
-    def now(self):
-        return time.time() - (self.t0 or time.time())
+    def _spawn(self, reg):
+        import subprocess
+        ff = ffmpeg_exe()
+        out = self.work / ("quay-tho-%d.mkv" % (len(self.parts) + 1))
+        cmd = [ff, "-hide_banner", "-y", "-f", "gdigrab", "-framerate", str(int(VCFG.get("fps", 15))), "-draw_mouse", "1"]
+        if reg:
+            l, t, w, h = reg
+            cmd += ["-offset_x", str(l), "-offset_y", str(t), "-video_size", "%dx%d" % (w - w % 2, h - h % 2)]
+        cmd += ["-i", "desktop", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(out)]
+        try:
+            self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception as e:
+            self.err = "không chạy được ffmpeg: %s" % e
+            self.p = None
+            return False
+        got, tail = threading.Event(), []
 
-    def mark(self, text):
-        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây)."""
+        def rd(p=self.p):
+            buf = b""
+            while True:
+                c = p.stderr.read(256)
+                if not c:
+                    break
+                buf = (buf + c)[-4000:]
+                if not got.is_set() and b"frame=" in buf:
+                    self.t0 = time.time()
+                    got.set()
+            tail.append(buf.decode("utf-8", "replace"))
+        threading.Thread(target=rd, daemon=True).start()
+        if got.wait(8):
+            self.parts.append(out)
+            return True
+        try:
+            self.p.kill()
+        except Exception:
+            pass
+        time.sleep(0.5)
+        self.p = None
+        self.err = "ffmpeg không quay được%s: %s" % (" vùng màn hình %s" % (reg,) if reg else "", (tail[-1] if tail else "")[-300:])
+        return False
+
+    def _end_part(self):
         if not self.p:
             return
-        t = self.now()
-        if self.segs and self.segs[-1][1] is None:
-            self.segs[-1][1] = t
-        text = re.sub(r"\s+", " ", str(text or "")).strip()
-        if text:
-            self.segs.append([t, None, text])
-
-    def stop(self, name):
-        if not self.p:
-            return None
-        end = self.now()
-        if self.segs and self.segs[-1][1] is None:
-            self.segs[-1][1] = end
+        self.base += time.time() - (self.t0 or time.time())
         try:
             self.p.stdin.write(b"q")
             self.p.stdin.flush()
@@ -4357,13 +4438,66 @@ class Recorder:
             except Exception:
                 pass
         self.p = None
-        if not self.raw.is_file() or self.raw.stat().st_size < 1000:
+
+    def pause(self):
+        self._end_part()
+
+    def resume(self):
+        if self.on and not self.p:
+            self._spawn(self.area)
+
+    def now(self):
+        return self.base + ((time.time() - (self.t0 or time.time())) if self.p else 0.0)
+
+    def mark(self, text, audio=None):
+        """Bắt đầu đoạn phụ đề mới (đoạn trước kết thúc tại đây). audio = file giọng đọc của đoạn (đã tạo sẵn)."""
+        if not self.on:
+            return
+        t = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = t
+        text = re.sub(r"\s+", " ", str(text or "")).strip()
+        if text or audio:
+            self.segs.append([t, None, text, audio])
+
+    def _join(self):
+        """Nối các đoạn quay (tạm dừng / quay tiếp) thành quay-tho.mkv."""
+        parts = [x for x in self.parts if x.is_file() and x.stat().st_size > 1000]
+        if not parts:
+            return False
+        if len(parts) == 1:
+            shutil.move(str(parts[0]), str(self.raw))
+            return True
+        import subprocess
+        (self.work / "doan.txt").write_text("".join("file '%s'\n" % x.name for x in parts), "utf-8")
+        r = subprocess.run([ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", "doan.txt", "-c", "copy",
+                            self.raw.name], cwd=str(self.work), capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if r.returncode == 0 and self.raw.is_file():
+            for x in parts:
+                try:
+                    x.unlink()
+                except Exception:
+                    pass
+            return True
+        shutil.move(str(parts[0]), str(self.raw))
+        return True
+
+    def stop(self, name):
+        if not self.on:
+            return None
+        end = self.now()
+        if self.segs and self.segs[-1][1] is None:
+            self.segs[-1][1] = end
+        self._end_part()
+        self.on = False
+        if not self._join() or self.raw.stat().st_size < 1000:
             self.err = "ffmpeg không ghi được video"
             return None
         segs = [s for s in self.segs if s[1] - s[0] >= 0.3]
         srt = self.work / "phu-de.srt"
-        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(a), srt_time(b), x) for i, (a, b, x) in enumerate(segs)), "utf-8")
-        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(a, 2), end=round(b, 2), text=x) for a, b, x in segs]),
+        txt = [s for s in segs if s[2]]
+        srt.write_text("".join("%d\n%s --> %s\n%s\n\n" % (i + 1, srt_time(s[0]), srt_time(s[1]), s[2]) for i, s in enumerate(txt)), "utf-8")
+        (self.work / "video.json").write_text(json.dumps(dict(segments=[dict(start=round(s[0], 2), end=round(s[1], 2), text=s[2]) for s in segs]),
                                                          ensure_ascii=False, indent=1), "utf-8")
         self.out.mkdir(parents=True, exist_ok=True)
         dst = self.out / (safe_name(name) + ".mp4")
@@ -4371,10 +4505,14 @@ class Recorder:
         while dst.exists():
             dst = self.out / ("%s (%d).mp4" % (safe_name(name), k))
             k += 1
-        voice = self.voice(segs) if VCFG.get("voice") else []
-        if self.finish(segs, voice, dst):
+        if any(s[3] for s in segs):
+            voice = [(s[0], Path(s[3])) for s in segs if s[3]]
+        else:
+            voice = self.voice([s for s in txt]) if VCFG.get("voice") else []
+        if self.finish(txt, voice, dst):
             try:
-                shutil.copy2(srt, dst.with_suffix(".srt"))
+                if txt:
+                    shutil.copy2(srt, dst.with_suffix(".srt"))
                 self.raw.unlink()
             except Exception:
                 pass
@@ -4392,7 +4530,8 @@ class Recorder:
             print("   (Chưa có thư viện edge-tts – bỏ qua giọng đọc. Cài: pip install edge-tts)")
             return []
         out = []
-        for i, (a, b, x) in enumerate(segs):
+        for i, sg in enumerate(segs):
+            a, x = sg[0], sg[2]
             f = self.work / ("doc-%02d.mp3" % (i + 1))
             try:
                 asyncio.run(edge_tts.Communicate(x, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural").save(str(f)))
@@ -4414,7 +4553,7 @@ class Recorder:
             if voice:
                 ins, fc = [], ["[0:v]%s[v]" % vf]
                 for i, (a, f) in enumerate(voice):
-                    ins += ["-i", f.name]
+                    ins += ["-i", str(f)]
                     ms = int(a * 1000)
                     fc.append("[%d:a]adelay=%d|%d[a%d]" % (i + 1, ms, ms, i))
                 fc.append("%samix=inputs=%d:normalize=0[a]" % ("".join("[a%d]" % i for i in range(len(voice))), len(voice)))
@@ -4441,15 +4580,70 @@ def video_dir(module):
 
 
 def video_name(sc):
+    v = sc.get("video") or {}
+    if v.get("name"):                                  # kịch bản video (trang Video HDSD): thư mục + tên file có sẵn
+        return v.get("module") or sc.get("module") or "KHAC", v["name"]
     mod = VCFG.get("module") or sc.get("module") or "KHAC"
     m = re.search(r"(\d+)\s*$", sc.get("code", ""))
     leaf = (menu_segs(sc.get("menu", "")) or [""])[-1] or sc.get("title", "") or sc.get("code", "")
     return mod, "%s_%s_%s" % (mod, m.group(1) if m else sc.get("code", ""), leaf)
 
 
+def speak_all(texts, work):
+    """Kịch bản video: tạo trước giọng đọc từng bước (edge-tts) + đo độ dài – bước giữ đủ lâu, không chồng tiếng."""
+    out = [None] * len(texts)
+    if not any(str(t or "").strip() for t in texts):
+        return out
+    try:
+        import asyncio
+        import edge_tts
+    except Exception:
+        print("   (Chưa có thư viện edge-tts – video không có giọng đọc. Cài: pip install edge-tts)")
+        return out
+    import subprocess
+    ff = ffmpeg_exe()
+    for i, t in enumerate(texts):
+        t = re.sub(r"\s+", " ", str(t or "")).strip()
+        if not t:
+            continue
+        f = Path(work) / ("loi-%02d.mp3" % (i + 1))
+        CAP.show("Đang tạo giọng đọc %d/%d…" % (i + 1, len(texts)), t[:80])
+        try:
+            asyncio.run(edge_tts.Communicate(t, VCFG.get("voiceName") or "vi-VN-HoaiMyNeural", rate=VCFG.get("voiceRate") or "+0%").save(str(f)))
+        except Exception as e:
+            print("   (Không tạo được giọng đọc: %s)" % e)
+            return [None] * len(texts)
+        dur = len(t) / 14.0
+        try:
+            r = subprocess.run([ff, "-hide_banner", "-i", str(f)], capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            m = re.search(rb"Duration:\s*(\d+):(\d+):([\d.]+)", r.stderr or b"")
+            if m:
+                dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+        except Exception:
+            pass
+        out[i] = (str(f), dur)
+    return out
+
+
+VOICES = []         # giọng đọc tạo sẵn cho từng bước của kịch bản video đang quay: (file, giây) | None
+
+
+def cursor_window():
+    """Cửa sổ dưới con trỏ chuột – kịch bản video không dùng Edusoft (web) quay màn hình người test đang để chuột."""
+    try:
+        import ctypes
+        from ctypes import wintypes
+        pt = wintypes.POINT()
+        ctypes.windll.user32.GetCursorPos(ctypes.byref(pt))
+        return ctypes.windll.user32.WindowFromPoint(pt)
+    except Exception:
+        return None
+
+
 def vid_start(run):
-    global VID
+    global VID, VOICES
     VID = None
+    VOICES = []
     if not VIDEO_ON:
         return
     mod, _ = video_name(run.sc)
@@ -4459,19 +4653,24 @@ def vid_start(run):
         h = (run.es.main or run.es.login).handle
     except Exception:
         pass
+    if run.sc.get("kind") == "video":
+        if not h:
+            h = cursor_window()
+        if VCFG.get("voice"):
+            VOICES = speak_all(run.sc.get("voice") or [], run.dir)
     CAP.show("Đang bật quay video hướng dẫn…", "ffmpeg")
     if rec.start(h):
         VID = rec
-        rec.mark(run.sc.get("title") or run.sc.get("code"))
+        rec.mark((run.sc.get("video") or {}).get("intro") or run.sc.get("title") or run.sc.get("code"))
         run.say("Bắt đầu quay video hướng dẫn")
         time.sleep(float(VCFG.get("intro", 2.5)))           # giữ tiêu đề vài giây đầu video
     else:
         run.say("Không quay được video: %s" % rec.err)
 
 
-def vid_mark(text):
+def vid_mark(text, audio=None):
     if VID:
-        VID.mark(text)
+        VID.mark(text, audio)
 
 
 def vid_stop(run):
@@ -5550,6 +5749,23 @@ def main():
     scs = [s for s in scs if not want or s["code"].upper() in want]
     if not scs:
         stop_run("Không có kịch bản nào để chạy (thư mục scenarios trống) – bấm Chạy trên console để gửi kịch bản.")
+    if all(s.get("noEdusoft") for s in scs):     # kịch bản video chỉ trên web / slide: không mở Edusoft
+        con_show(False)
+        summary = []
+        t0 = time.time()
+
+        def web_worker():
+            es = Edusoft()
+            for sc in scs:
+                try:
+                    summary.append((sc["code"], Run(sc, es).execute()))
+                except Exception as e:
+                    traceback.print_exc()
+                    summary.append((sc["code"], "error: %s" % e))
+            CAP.show("Xong %d kịch bản" % len(summary), " · ".join("%s %s" % x for x in summary)[:180])
+            time.sleep(3)
+        CAP.start(web_worker)
+        return finish_main(summary, t0)
     if not CFG.get("exe") or not CFG.get("account"):
         stop_run("Chưa có cấu hình Edusoft (đường dẫn Edusoft.NET.exe, tài khoản test) – khai báo ở Máy chạy thử → bước 1,"
                  " bấm Lưu rồi Chạy lại.")
@@ -5577,7 +5793,7 @@ def main():
             traceback.print_exc()
             summary.append(("CHUNG-001", "error: %s" % e))
         for sc in others:
-            if not logged:
+            if not logged and not sc.get("noEdusoft"):
                 summary.append((sc["code"], "bỏ qua – chưa đăng nhập được"))
                 continue
             try:
@@ -5591,6 +5807,10 @@ def main():
         time.sleep(4)
 
     CAP.start(worker)
+    finish_main(summary, t0)
+
+
+def finish_main(summary, t0):
     print("\nKẾT QUẢ:")
     for c, s in summary:
         print("  %-10s %s" % (c, s))

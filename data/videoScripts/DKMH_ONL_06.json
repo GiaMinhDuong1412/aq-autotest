@@ -1,0 +1,109 @@
+{
+ "code": "DKMH_ONL_06",
+ "title": "Chỉnh định chung đăng ký online",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Chỉnh định chung đăng ký online",
+ "viewer": "Phòng đào tạo",
+ "test": "DKMH-002",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.7",
+ "giay": 63,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_06.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Chỉnh định chung đăng ký online",
+   "du_lieu": "",
+   "loi_thoai": "Các ràng buộc khi đăng ký nằm ở menu Chỉnh định chung đăng ký online.",
+   "chu_thich": "Chỉnh định chung",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_06.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_nghiep_vu_dang_ky",
+   "du_lieu": "",
+   "loi_thoai": "Biến chính sách đăng ký: chỉ cho đăng ký mới, chỉ cho xóa, hoặc cho thêm, xóa và đổi nhóm.",
+   "chu_thich": "Chính sách đăng ký",
+   "giay": 9,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_06.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "vw_ds_mac_dinh_trang_dkmh",
+   "du_lieu": "",
+   "loi_thoai": "Danh sách môn gợi ý mặc định khi sinh viên vào trang đăng ký, ví dụ môn học mở theo lớp sinh viên.",
+   "chu_thich": "Danh sách mặc định",
+   "giay": 10,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 4,
+   "ma_buoc": "DKMH_ONL_06.04",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_cho_sv_tam_dung_dk, xl_dk_neu_no_hp",
+   "du_lieu": "",
+   "loi_thoai": "Sinh viên khác trạng thái đang học, ví dụ tạm dừng, có được đăng ký không; và sinh viên còn nợ học phí có được đăng ký không.",
+   "chu_thich": "Tạm dừng · Nợ học phí",
+   "giay": 12,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 5,
+   "ma_buoc": "DKMH_ONL_06.05",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_gioi_han_mon_duoc_dang_ky, xl_rang_buoc_dung_lo_trinh",
+   "du_lieu": "",
+   "loi_thoai": "Giới hạn môn được đăng ký, ví dụ theo chương trình đào tạo hoặc theo môn mở cho lớp; và ràng buộc đúng lộ trình học kỳ.",
+   "chu_thich": "Giới hạn môn · Đúng lộ trình",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 6,
+   "ma_buoc": "DKMH_ONL_06.06",
+   "man_hinh": "Edusoft",
+   "thao_tac": "CHI_VAO",
+   "doi_tuong": "xl_xet_tien_quyet, xl_xet_song_hanh, xl_xet_hoc_truoc, xl_xem_dat_mon_hk_lien_truoc",
+   "du_lieu": "",
+   "loi_thoai": "Kiểm tra tiên quyết, song hành, học trước. Biến cuối cho phép xem môn ở học kỳ liền trước như đã đạt khi điểm chưa nhập đủ.",
+   "chu_thich": "Tiên quyết · Song hành · Học trước",
+   "giay": 11,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 7,
+   "ma_buoc": "DKMH_ONL_06.07",
+   "man_hinh": "Slide",
+   "thao_tac": "SLIDE",
+   "doi_tuong": "Ghi chú quay",
+   "du_lieu": "",
+   "loi_thoai": "",
+   "chu_thich": "⚠ Chỉ quay màn hình, KHÔNG đổi giá trị trên môi trường dùng chung",
+   "giay": 3,
+   "ghi_chu": "Không đổi giá trị"
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}

@@ -1,0 +1,61 @@
+{
+ "code": "DKMH_ONL_05",
+ "title": "Cấm sinh viên đăng ký và ngoại lệ nợ học phí",
+ "part": "DKMH_ONL",
+ "partNo": 2,
+ "folder": "DKMH_ONL",
+ "product": "edusoft",
+ "menu": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Cấm SV đăng ký vì các lý do khác; Cấm sinh viên đăng ký một số môn học; Sinh viên không kiểm tra nợ học phí",
+ "viewer": "Phòng đào tạo",
+ "test": "",
+ "doc": "DKMH_HuongDanDangKyMonHocOnline mục III.4, III.6",
+ "giay": 33,
+ "status": "chua",
+ "steps": [
+  {
+   "buoc": 1,
+   "ma_buoc": "DKMH_ONL_05.01",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Cấm SV đăng ký vì các lý do khác",
+   "du_lieu": "",
+   "loi_thoai": "Cấm sinh viên đăng ký tất cả môn: thêm sinh viên và lý do ở menu Cấm sinh viên đăng ký vì các lý do khác. Lý do sẽ hiện khi sinh viên vào trang đăng ký môn học.",
+   "chu_thich": "Lý do hiện cho sinh viên",
+   "giay": 16,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 2,
+   "ma_buoc": "DKMH_ONL_05.02",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Cấm sinh viên đăng ký một số môn học",
+   "du_lieu": "",
+   "loi_thoai": "Cấm một số môn cụ thể: thêm sinh viên và môn học không được đăng ký.",
+   "chu_thich": "Cấm một số môn",
+   "giay": 7,
+   "ghi_chu": ""
+  },
+  {
+   "buoc": 3,
+   "ma_buoc": "DKMH_ONL_05.03",
+   "man_hinh": "Edusoft",
+   "thao_tac": "MO_MENU",
+   "doi_tuong": "Đăng ký MH/ Đăng ký môn học/ Ràng buộc đăng ký online/ Sinh viên không kiểm tra nợ học phí",
+   "du_lieu": "",
+   "loi_thoai": "Sinh viên còn nợ học phí nhưng vẫn cho đăng ký thì khai báo ở menu Sinh viên không kiểm tra nợ học phí.",
+   "chu_thich": "Ngoại lệ nợ học phí",
+   "giay": 10,
+   "ghi_chu": ""
+  }
+ ],
+ "source": {
+  "file": "KichBan_VideoHDSD_KSDG_DKMH.xlsx",
+  "version": "2026-12-16",
+  "at": "2026-12-16T12:00:00.000Z"
+ },
+ "createdAt": "2026-12-16T12:00:00.000Z",
+ "updatedAt": "2026-12-16T12:00:00.000Z",
+ "createdBy": null,
+ "updatedBy": null
+}
