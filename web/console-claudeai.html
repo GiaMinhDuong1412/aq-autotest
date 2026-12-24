@@ -1082,6 +1082,10 @@ a.casetag:hover,.caselink:hover{text-decoration:underline}
 .rt2-chk2 li.ok .ic{background:color-mix(in srgb,var(--pass) 16%,transparent);color:var(--pass)}.rt2-chk2 li.no .ic{background:color-mix(in srgb,var(--run) 18%,transparent);color:var(--run)}.rt2-chk2 li span:last-child{color:var(--fg-dim)}
 .rt2-out{border:1px solid color-mix(in srgb,var(--hi,var(--accent)) 50%,var(--line));background:color-mix(in srgb,var(--hi,var(--accent)) 7%,var(--bg-2));border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
 .rt2-outr{display:flex;gap:10px;align-items:baseline;font-size:.86rem;flex-wrap:wrap}.rt2-outr.top{align-items:flex-start}.rt2-outr .k{flex:0 0 112px;font:600 .66rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.rt2-code{border:1px solid var(--line);background:var(--bg-2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}.rt2-code p{margin:0}
+.rt2-cw{font-size:.86rem;padding:7px 10px;border-radius:8px;background:color-mix(in srgb,var(--ok,#1a7f4b) 10%,transparent)}.rt2-cw.warn{background:color-mix(in srgb,var(--warn,#b7791f) 14%,transparent)}
+.rt2-pr{font-size:.86rem}.rt2-pr summary{cursor:pointer;line-height:1.5}.rt2-pr ul{margin:4px 0 0;padding-left:18px;overflow-wrap:anywhere}.rt2-pr p{overflow-wrap:anywhere}
+.rt2-prs,.rt2-src{display:inline-block;font-size:.72rem;font-weight:600;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}.rt2-prs.active{background:color-mix(in srgb,var(--warn,#b7791f) 18%,transparent);color:inherit}
 .rt2-outr ul{margin:0;padding-left:18px;flex:1 1 300px;display:flex;flex-direction:column;gap:3px;line-height:1.5}.rt2-out>.hint{margin:0}.rt2-out .rt2-foot{padding-top:0}
 .rt2-envbar input{flex:1 1 240px;min-width:0;height:34px;padding:0 10px;border:1px solid var(--line-2);border-radius:8px;background:var(--bg);color:var(--fg);font-size:.82rem}
 .rt2-sec>.hint,.rt2-sec>p.hint{margin:6px 0 0;font-size:.76rem}.rt2-sec .rt2-ingrid{margin-top:2px}
@@ -2333,7 +2337,7 @@ a.nav-item{text-decoration:none}
           <p>Danh mục gốc dùng chung cho mọi trường (từ dữ liệu hệ thống AQ): menu → lưới → cột, ô nhập, nút. Bấm vào tên để chép lệnh <span class="mono">auto</span> đúng chữ. Trường có chỉnh riêng thì tin cây giao diện <span class="mono">ui-*.txt</span> và tra case ACS.</p>
         </div></div>
         <div class="sc-toolbar">
-          <div class="seg" id="mhTab"><button type="button" class="on" data-v="tra">Tra màn hình</button><button type="button" data-v="kt">Kiểm tra lệnh auto</button></div>
+          <div class="seg" id="mhTab"><button type="button" class="on" data-v="tra">Tra màn hình</button><button type="button" data-v="web">Trang web</button><button type="button" data-v="kt">Kiểm tra lệnh auto</button></div>
           <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="mhSearch" placeholder="tìm menu, mã chức năng, tên lưới, cột, ô (#MaField)…"></div>
         </div>
         <div class="sc-body">
@@ -3085,7 +3089,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.16-02"
+KIT_VERSION = "2026.12.24-02"
 from pathlib import Path
 
 
@@ -3183,6 +3187,41 @@ def norm(s):
 def norm_label(s):
     """Chuẩn hoá nhãn giao diện: bỏ &, dấu * bắt buộc, dấu : cuối, khoảng trắng thừa."""
     return norm(str(s or "").replace("&", "").replace("*", "")).rstrip(":").strip()
+
+
+def fold(s):
+    """Bỏ dấu tiếng Việt để so khớp mềm ("Xoa" ~ "Xóa"); chỉ dùng khi không có tên khớp đúng."""
+    x = unicodedata.normalize("NFD", norm_label(s).replace("đ", "d"))
+    return "".join(c for c in x if unicodedata.category(c) != "Mn")
+
+
+# Chữ viết tắt hay gặp trên nhãn Edusoft ("Lý do QĐ", "Mã SV") – so nhãn kịch bản với nhãn danh mục màn hình sau khi viết đủ
+ABBR = {"qđ": "quyết định", "qd": "quyết định", "sv": "sinh viên", "gv": "giảng viên", "hk": "học kỳ", "nh": "năm học",
+        "đv": "đơn vị", "dv": "đơn vị", "cb": "cán bộ", "hp": "học phần", "mh": "môn học", "sl": "số lượng"}
+
+
+def expand_abbr(s):
+    """norm_label rồi viết đủ chữ viết tắt từng từ ("lý do qđ" → "lý do quyết định")."""
+    return " ".join(ABBR.get(w, w) for w in norm_label(s).replace(".", " ").split())
+
+
+def match_q(names, wants):
+    """Mức khớp tốt nhất giữa tên phần tử và tên cần tìm (đã norm_label):
+    (3 = đúng nguyên văn · 2 = đúng khi bỏ dấu · 1 = tên bắt đầu bằng chữ cần tìm (≥ 3 ký tự) · 0 = không khớp, số ký tự thừa)."""
+    best = (0, 999)
+    for n in names:
+        for w in wants:
+            if n == w:
+                q = (3, 0)
+            elif fold(n) == fold(w):
+                q = (2, 0)
+            elif len(w) >= 3 and n.startswith(w):
+                q = (1, len(n) - len(w))
+            else:
+                continue
+            if q[0] > best[0] or (q[0] == best[0] and q[1] < best[1]):
+                best = q
+    return best
 
 
 def split_col(arg):
@@ -3778,10 +3817,11 @@ class Node:
     """Phần tử UIA đọc sẵn bằng MỘT lần gọi (CacheRequest): loại, tên, id, lớp, toạ độ, ẩn/hiện, giá trị.
     Duyệt cây kiểu cũ (descendants(control_type=…) nhiều lần + hỏi từng thuộc tính) tốn hàng nghìn lần gọi chéo tiến trình
     – mỗi lần tìm vài giây; bản này một lần quét cả cây. `wrap()` mới tạo wrapper pywinauto khi cần bấm/gõ."""
-    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "_e", "_w")
+    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "en", "_e", "_w")
 
-    def __init__(self, e, ct, name, aid, cls, rect, off, val):
+    def __init__(self, e, ct, name, aid, cls, rect, off, val, en=True):
         self._e, self.ct, self.name, self.aid, self.cls, self.rect, self.off, self.val, self._w = e, ct, name, aid, cls, rect, off, val, None
+        self.en = en                # IsEnabled – nút đang mờ thì không ưu tiên
 
     @property
     def visible(self):
@@ -3811,8 +3851,8 @@ def uia_scan(root):
             from pywinauto.uia_defines import IUIA
             u = IUIA()
             cr = u.iuia.CreateCacheRequest()
-            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045):   # Name, ControlType, AutomationId, ClassName,
-                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value
+            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045, 30010):   # Name, ControlType, AutomationId, ClassName,
+                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value, IsEnabled
             _SCAN.update(u=u, cr=cr, ids=dict(u.known_control_type_ids))
         u, cr, ids = _SCAN["u"], _SCAN["cr"], _SCAN["ids"]
         arr = root.element_info.element.FindAllBuildCache(4, u.true_condition, cr)     # 4 = TreeScope_Descendants
@@ -3830,8 +3870,12 @@ def uia_scan(root):
             except Exception:
                 val = ""
             try:
+                en = bool(e.CachedIsEnabled)
+            except Exception:
+                en = True
+            try:
                 out.append(Node(e, ids.get(e.CachedControlType, ""), nfc(e.CachedName or ""), e.CachedAutomationId or "",
-                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val)))
+                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val), en))
             except Exception:
                 continue
         return out
@@ -3875,6 +3919,10 @@ class Edusoft:
         self.cons_before = set()
         self.say_cb = None          # Run gắn hàm ghi nhật ký của lượt chạy
         self.updated = ""           # bản Edusoft vừa tự cập nhật lên (nếu có)
+        self.last_pick = ""         # cảnh báo của lần tìm gần nhất (nhiều chỗ ngang nhau / nút đang mờ)
+        self.ui_map = {}            # bảng nhãn → AutomationId theo menu (console tra từ edusoft-catalog.json, gửi kèm kịch bản)
+        self.map_notes = []         # nhãn đã đổi sang #Id theo bảng – Run ghi vào ghi chú bước
+        self.last_menu = ""
 
     def _say(self, msg):
         try:
@@ -4006,9 +4054,90 @@ class Edusoft:
             pass
         time.sleep(ACTION_DELAY)
 
+    @staticmethod
+    def _win_at(x, y):
+        """Cửa sổ cấp cao nằm TRÊN CÙNG tại điểm (x, y): (handle, pid, tiêu đề, trong suốt với chuột?). Lỗi → None."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u = ctypes.windll.user32
+            u.WindowFromPoint.restype = wintypes.HWND
+            u.WindowFromPoint.argtypes = [wintypes.POINT]
+            u.GetAncestor.restype = wintypes.HWND
+            u.GetAncestor.argtypes = [wintypes.HWND, ctypes.c_uint]
+            h = u.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+            if not h:
+                return None
+            root = u.GetAncestor(h, 2) or h
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(wintypes.HWND(root), ctypes.byref(pid))
+            buf = ctypes.create_unicode_buffer(200)
+            u.GetWindowTextW(wintypes.HWND(root), buf, 200)
+            u.GetWindowLongW.restype = ctypes.c_long
+            exs = u.GetWindowLongW(wintypes.HWND(root), -20)          # GWL_EXSTYLE
+            return int(root), pid.value, buf.value, bool(exs & 0x20)  # WS_EX_TRANSPARENT: chuột đi xuyên qua
+        except Exception:
+            return None
+
+    def blocker(self, el):
+        """Điểm bấm (tâm phần tử) có thuộc đúng cửa sổ chứa phần tử không. Đúng / không kiểm được → None;
+        bị che → (handle, pid, tiêu đề) của cửa sổ đang nằm trên."""
+        try:
+            r = el.rectangle()
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        except Exception:
+            return None
+        own = self.root_handle(el)
+        hit = self._win_at(x, y)
+        if not own or hit is None:
+            return None
+        h, pid, title, transparent = hit
+        if h == own or transparent:
+            return None
+        return h, pid, title
+
+    def clear_point(self, el, wait=3.0):
+        """Bảo đảm điểm bấm không bị che (popup tiến trình của bộ test ở góc phải dưới, cửa sổ app khác, hộp thoại Edusoft
+        khác đang nằm trên). → True nếu đã ẩn popup của bộ test (gọi CAP.hidden(False) sau khi bấm). Vẫn bị che → LookupError
+        (trước đây bấm luôn theo toạ độ nên trúng phần tử khác)."""
+        hid = False
+        end = time.time() + wait
+        while True:
+            b = self.blocker(el)
+            if b is None:
+                return hid
+            h, pid, title = b
+            if pid == os.getpid() and not hid:          # popup tiến trình / cửa sổ xem của chính bộ test
+                CAP.hidden(True)
+                hid = True
+                continue
+            if pid != self.pid():                       # cửa sổ app khác (console, trình duyệt…) đè lên Edusoft
+                try:
+                    oh = self.root_handle(el)
+                    if oh:
+                        self.uia(oh).set_focus()
+                        time.sleep(0.3)
+                except Exception:
+                    pass
+            if time.time() > end:                       # hộp thoại / form Edusoft khác đang nằm trên (hoặc vẫn bị che)
+                if hid:
+                    CAP.hidden(False)
+                try:
+                    nm = el.window_text()
+                except Exception:
+                    nm = "?"
+                raise LookupError("Không bấm được \"%s\": điểm bấm đang bị cửa sổ \"%s\" che%s" % (
+                    nm, title or "(không tên)", "" if pid == self.pid() else " (không phải Edusoft)"))
+            time.sleep(0.5)
+
     def click(self, el, double=False):
         self.mark(el)
-        (el.double_click_input if double else el.click_input)()
+        hid = self.clear_point(el)
+        try:
+            (el.double_click_input if double else el.click_input)()
+        finally:
+            if hid:
+                CAP.hidden(False)
         time.sleep(ACTION_DELAY)
 
     def type_into(self, el, value):
@@ -4497,7 +4626,7 @@ class Edusoft:
         self.last_menu = path
         for i, s in enumerate(segs):
             last = i == len(segs) - 1
-            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12,
+            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
             if ct == "TabItem":
@@ -4749,39 +4878,102 @@ class Edusoft:
 
     MENU_TYPES = ("MenuItem", "TabItem", "Button", "SplitButton", "TreeItem", "ListItem", "Hyperlink", "Text", "Custom", "DataItem")
 
-    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None):
+    @staticmethod
+    def mdi_rect(nodes):
+        """Vùng màn hình chức năng (Tab tabForm → Pane lớp MDICLIENT) của cửa sổ chính; không có → None."""
+        for nd in nodes:
+            if "MDICLIENT" in (nd.cls or "").upper() and nd.visible:
+                return nd.rect
+        return None
+
+    def candidates(self, text, types=None, roots=None, exclude=None, mdi_pref=1, first_root=False):
+        """MỌI phần tử khớp `text` (nhiều tên cách nhau |) trên các cửa sổ, xếp tốt nhất trước. Mỗi mục (khoá, Node, thứ tự cửa sổ).
+        Khoá so theo thứ tự: cửa sổ (hộp thoại / form con trước cửa sổ chính) → mức khớp tên (đúng > bỏ dấu > đầu tên) → nút đang bật
+        → loại phần tử theo `types` → vị trí so với màn hình chức năng đang mở → ít ký tự thừa.
+        Khớp tên đứng TRƯỚC bật/mờ: "Xóa" đúng tên mà đang mờ (chưa chọn dòng) không được nhường cho "Xóa sinh viên" đang bật.
+        mdi_pref: 1 = ưu tiên phần tử trong màn hình đang mở (thao tác trên form), -1 = ưu tiên ngoài (mở menu: ribbon / cây chức năng
+        – màn hình đang mở có thể có tab / chữ trùng tên mục menu), 0 = không xét. first_root: dừng ở cửa sổ đầu tiên có ứng viên
+        (cửa sổ đứng đầu khoá nên kết quả như nhau, đỡ quét cửa sổ chính có lưới lớn). Trả None nếu không quét nhanh được (dùng cách cũ)."""
+        wants = [norm_label(x) for x in alts_of(text)]
+        types = tuple(types or self.MENU_TYPES)
+        rank = {t: i for i, t in enumerate(types)}
+        ex = [getattr(x, "element_info", None) for x in (exclude or [])]
+        main_h = getattr(self.main, "handle", None)
+        out = []
+        for ri, root in enumerate(roots or self.roots()):
+            nodes = uia_scan(root)
+            if nodes is None:
+                return None
+            mdi = self.mdi_rect(nodes) if getattr(root, "handle", None) == main_h else None
+            for nd in nodes:
+                if nd.ct not in rank or not nd.visible:
+                    continue
+                names = [norm_label(nd.name)]
+                if nd.ct in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
+                    names.append(norm_label(nd.val))       # cây chức năng / ô lưới: chữ nằm ở Value
+                names = [n for n in names if n]
+                q, extra = match_q(names, wants)
+                if not q:
+                    continue
+                if ex and nd.wrap().element_info in ex:
+                    continue
+                in_mdi = 1 if mdi is None or nd.inside(mdi) else 0
+                pos = 0 if not mdi_pref or mdi is None else (1 - in_mdi if mdi_pref > 0 else in_mdi)
+                out.append(((ri, -q, 0 if nd.en else 1, rank[nd.ct], pos, extra), nd, ri))
+            if first_root and out:
+                break
+        out.sort(key=lambda x: x[0])
+        return out
+
+    def find_all(self, text, types=None, roots=None):
+        """Mọi phần tử khớp (wrapper), tốt nhất trước – dùng để thử lần lượt (vd nhiều vùng cùng tên)."""
+        cs = self.candidates(text, types, roots)
+        if cs is None:
+            try:
+                return [self.find_any(text, types=types, timeout=0, roots=roots)]
+            except LookupError:
+                return []
+        return [nd.wrap() for _, nd, _ in cs]
+
+    def _pick(self, text, cs, loud=False):
+        """Ứng viên tốt nhất; ghi cảnh báo khi ứng viên kế tiếp ngang điểm mà ở chỗ khác (dễ bấm nhầm)."""
+        key, nd, _ = cs[0]
+        self.last_pick = ""
+        if len(cs) > 1 and cs[1][0][:5] == key[:5] and cs[1][1].rect != nd.rect:
+            same = [c for c in cs if c[0][:5] == key[:5]]
+            desc = "; ".join("%s \"%s\"%s @%s" % (c[1].ct, c[1].name or c[1].val, (" #" + c[1].aid) if c[1].aid else "",
+                                                  "(%d,%d)" % c[1].rect[:2]) for c in same[:4])
+            self.last_pick = "\"%s\" có %d chỗ ngang nhau (%s) – đã chọn chỗ đầu; ghi #AutomationId hoặc \"@ Vùng\" để chắc chắn" % (
+                alts_of(text)[0] if alts_of(text) else text, len(same), desc)
+            if loud:
+                self._say("⚠ " + self.last_pick)
+        return nd.wrap()
+
+    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None, need_enabled=False, mdi_pref=1):
+        """Phần tử khớp `text` tốt nhất (xem `candidates`). need_enabled: nút đang mờ thì chờ (tối đa 5 giây) cho bật;
+        vẫn mờ thì vẫn trả về và ghi cảnh báo."""
         wants = [norm_label(x) for x in alts_of(text)]
         types = types or self.MENU_TYPES
-        end = time.time() + timeout
+        self.last_pick = ""
+        t0 = time.time()
+        end = t0 + timeout
         while True:
-            for root in (roots or self.roots()):
-                nodes = uia_scan(root)
-                if nodes is not None:                   # nhanh: một lần quét, so tên/giá trị trên dữ liệu đọc sẵn
-                    best = None
-                    ex = [getattr(x, "element_info", None) for x in (exclude or [])]
-                    for t in types:
-                        for nd in nodes:
-                            if nd.ct != t or not nd.visible:
-                                continue
-                            names = [norm_label(nd.name)]
-                            if t in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
-                                names.append(norm_label(nd.val))
-                            names = [n for n in names if n]
-                            if not names:
-                                continue
-                            hit = any(n == w for n in names for w in wants)
-                            near = any(n.startswith(w) and len(w) >= 3 for n in names for w in wants)
-                            if not (hit or near):
-                                continue
-                            w_ = nd.wrap()
-                            if ex and w_.element_info in ex:
-                                continue
-                            if hit:
-                                return w_
-                            best = best or w_
-                    if best is not None:
-                        return best
+            cs = self.candidates(text, types, roots, exclude, mdi_pref=mdi_pref, first_root=True)
+            if cs:
+                if need_enabled and not cs[0][1].en and time.time() < min(end, t0 + 5):
+                    time.sleep(0.5)
                     continue
+                el = self._pick(text, cs, loud=need_enabled)
+                if need_enabled and not cs[0][1].en:
+                    self.last_pick = ("\"%s\" đang mờ (không bật) – vẫn bấm thử. " % text) + self.last_pick
+                    self._say("⚠ " + self.last_pick)
+                return el
+            if cs is not None:
+                if time.time() > end:
+                    raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
+                time.sleep(0.5)
+                continue
+            for root in (roots or self.roots()):     # cách cũ (không quét nhanh được)
                 best = None
                 for t in types:
                     try:
@@ -4813,13 +5005,56 @@ class Edusoft:
                 raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
             time.sleep(0.5)
 
+    def map_ids(self, label, kind="o"):
+        """AutomationId cho nhãn `label` (nhiều tên cách nhau |, bỏ qua tên #…) theo bảng `ui_map` của kịch bản:
+        {đường dẫn menu: [[nhãn, id, "o" (ô nhập) | "nut" (nút)], …]}. Menu vừa mở xét trước. Khớp đúng (sau khi viết đủ
+        chữ viết tắt) / bỏ dấu → mọi id khớp (màn hình quyết định id nào đang hiện); chỉ khớp đầu nhãn → chỉ nhận khi ra đúng
+        một id (tránh "Ngày" khớp cả Ngày lập / Ngày hiệu lực). Không có → []."""
+        wants = [expand_abbr(x) for x in alts_of(label) if not x.strip().startswith("#")]
+        wants = [w for w in wants if w]
+        if not wants or not self.ui_map:
+            return []
+        def pick(rows_list):
+            best, out = 0, []
+            for rows in rows_list:
+                for row in rows or []:
+                    try:
+                        lb, aid, k = row[0], row[1], (row[2] if len(row) > 2 else "o")
+                    except Exception:
+                        continue
+                    if k != kind or not aid:
+                        continue
+                    q, _ = match_q([expand_abbr(lb)], wants)
+                    if q > best:
+                        best, out = q, []
+                    if q and q == best and aid not in out:
+                        out.append(aid)
+            return [] if best == 1 and len(out) > 1 else out
+
+        key = lambda m: re.sub(r"\s*/\s*", "/", norm(m))
+        cur = [rows for m, rows in self.ui_map.items() if key(m) == key(self.last_menu)]
+        return (pick(cur) if cur else []) or pick(self.ui_map.values())
+
     def field_for(self, label, timeout=8):
         """Ô nhập cho nhãn `label` (có thể nhiều tên cách nhau bằng |). Trả về (ô, nhãn); ô = None nếu
-        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn."""
+        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn.
+        Nhãn có trong bảng nhãn → AutomationId của kịch bản (`ui_map`) thì tìm ô theo id trước (nhãn ô Edusoft thường
+        không có trong cây UIA nên đoán theo vị trí hay trúng ô bên cạnh); không thấy id trên màn hình thì tìm theo nhãn như cũ."""
         ids = [x[1:].strip() for x in alts_of(label) if x.strip().startswith("#")]
         if ids:                                   # "#SoQDSV": tên control (automationId) – nhãn Edusoft không có trong UIA
             el = self.by_id(ids, timeout=timeout)
             return el, el
+        mids = self.map_ids(label)
+        if mids:
+            try:
+                el = self.by_id(mids, timeout=min(timeout, 5))
+                got = getattr(self, "last_id", "") or mids[0]
+                self.map_notes.append("%s → #%s (danh mục màn hình%s)" % (
+                    alts_of(label)[0], got, "; cùng nhãn: " + ", ".join("#" + x for x in mids if x != got) if len(mids) > 1 else ""))
+                return el, el
+            except LookupError:
+                self.map_notes.append("%s: danh mục ghi #%s nhưng màn hình không có – tìm theo nhãn" % (
+                    alts_of(label)[0], "|#".join(mids)))
         lab = self.find_any(label, types=("Text", "Custom", "Pane", "Group", "TreeItem", "ListItem", "DataItem"), timeout=timeout)
         lr = lab.rectangle()
         lm = (lr.top + lr.bottom) / 2
@@ -4861,6 +5096,7 @@ class Edusoft:
                         k = next((n for n, nd in enumerate(nodes) if nd.aid == i and nd.visible), None)
                         if k is None:
                             continue
+                        self.last_id = i
                         self.last_outer = el = nodes[k].wrap()
                         ol, ot, or_, ob = nodes[k].rect
                         for nd in nodes[k + 1:k + 12]:      # ô soạn thảo thật nằm ngay sau trong cây, trong khung ô
@@ -4874,6 +5110,7 @@ class Edusoft:
                     if not hits:
                         continue
                     el = hits[0]
+                    self.last_id = i
                     self.last_outer = el                  # ô ngoài (có nút mở danh sách "Open" của ô tra cứu)
                     try:
                         inner = [e for e in el.descendants() if ".EDIT." in (e.element_info.class_name or "") and e.is_visible()]
@@ -4975,40 +5212,60 @@ class Edusoft:
             how += " · danh sách vẫn mở"
         return self.field_value(inner), how
 
+    AREA_TYPES = ("Table", "Group", "Pane", "Custom", "Tree", "List", "Text")
+
     def area_el(self, area, timeout=6):
-        return self.find_any(area, types=("Table", "Group", "Pane", "Custom", "Tree", "List", "Text"), timeout=timeout)
+        return self.find_any(area, types=self.AREA_TYPES, timeout=timeout)
+
+    def _button_up_from(self, base, wants):
+        """Từ vùng `base` lên dần các khung cha tới cửa sổ chứa nó, tầng gần nhất có nút khớp thắng; cùng tầng thì
+        nút đang bật + khớp đúng tên trước. Không có → None."""
+        top = self.root_handle(base)
+        for _ in range(30):
+            try:
+                hits = []
+                for t in ("Button", "MenuItem", "SplitButton"):
+                    for el in base.descendants(control_type=t):
+                        try:
+                            q, extra = match_q([norm_label(el.window_text())], wants)
+                            if q >= 2 and el.is_visible():
+                                hits.append(((0 if el.is_enabled() else 1, -q, extra), el))
+                        except Exception:
+                            continue
+                if hits:
+                    hits.sort(key=lambda x: x[0])
+                    return hits[0][1]
+                try:
+                    if top and base.element_info.handle == top:
+                        return None
+                except Exception:
+                    pass
+                base = base.parent()
+                if base is None:
+                    return None
+            except Exception:
+                return None
+        return None
 
     def find_in_area(self, text, area, timeout=10):
         """Nút `text` thuộc vùng `area` (tên lưới/khung, vd "Danh sách sinh viên"): tìm trong vùng rồi lên dần các
-        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con)."""
+        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con).
+        Nhiều chỗ cùng tên vùng (vd mục cây menu "Danh sách lớp" và form popup "Danh sách lớp") → thử lần lượt, chỗ tốt nhất
+        trước (hộp thoại / form con, khớp đúng tên, lưới / khung trước chữ) – trước đây chỉ lấy chỗ đầu tiên nên báo không thấy nút."""
         wants = [norm_label(x) for x in alts_of(text)]
         end = time.time() + timeout
+        self.last_pick = ""
         while True:
-            try:
-                base = self.area_el(area, timeout=2)
-            except LookupError:
-                base = None
             # Lên dần tới tận cửa sổ chứa vùng (form popup "Danh sách lớp": lưới nằm sâu 8 tầng, thanh nút Export/Chọn/Đóng
             # là con trực tiếp của cửa sổ – lượt 03/11 01:14 chỉ lên 4 tầng nên không thấy nút "Chọn"). Tầng gần nhất thắng.
-            top = self.root_handle(base) if base is not None else None
-            for _ in range(30):
-                if base is None:
-                    break
-                try:
-                    for t in ("Button", "MenuItem", "SplitButton"):
-                        for el in base.descendants(control_type=t):
-                            if norm_label(el.window_text()) in wants and el.is_visible():
-                                return el
-                    try:
-                        if top and base.element_info.handle == top:
-                            break
-                    except Exception:
-                        pass
-                    base = base.parent()
-                except Exception:
-                    break
+            bases = self.find_all(area, types=self.AREA_TYPES)
+            for base in bases[:6]:
+                el = self._button_up_from(base, wants)
+                if el is not None:
+                    return el
             if time.time() > end:
-                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"" % (text, area))
+                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"%s" % (
+                    text, area, "" if bases else " (không thấy vùng \"%s\")" % area))
             time.sleep(0.5)
 
     def grid_cell(self, col, area="", timeout=6):
@@ -5268,11 +5525,236 @@ EX_PAT = re.compile(r"exception|object reference|stack ?trace|lỗi hệ thống
 
 
 # ---------------------------------------------------------------- lượt chạy
+# ------------------------------------------------------------------ test web (Netweb, app web mới)
+WEB_SCAN = r"""() => {
+  const T=t=>String(t||'').replace(/\s+/g,' ').trim(), vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0.05;};
+  const S='button,a[href],a.btn,[role=button],input:not([type=hidden]),select,textarea,ng-select,mat-select,p-dropdown,[role=combobox],[role=tab],[role=menuitem],[role=option],.ng-option,[role=checkbox],[role=switch],th,[role=columnheader],[contenteditable=true]';
+  document.querySelectorAll('[data-aqid]').forEach(e=>e.removeAttribute('data-aqid'));
+  const own=e=>{const c=e.cloneNode(true);c.querySelectorAll('input,select,textarea,button,svg,i,[data-aqid]').forEach(x=>x.remove());return T(c.textContent);};
+  const nhan=e=>{let a=T(e.getAttribute('aria-label'));if(a)return a;
+    const by=e.getAttribute('aria-labelledby');if(by){a=T(by.split(/\s+/).map(i=>{const x=document.getElementById(i);return x?x.textContent:'';}).join(' '));if(a)return a;}
+    if(e.id){const l=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(l&&T(l.textContent))return T(l.textContent);}
+    const l=e.closest('label');if(l&&own(l))return own(l);
+    let p=e.parentElement;for(let i=0;i<4&&p;i++,p=p.parentElement){if(p.querySelectorAll('input:not([type=hidden]),select,textarea,ng-select,mat-select').length>(e.matches('ng-select,mat-select,[role=combobox]')?2:1))break;
+      const q=p.querySelector('label,legend,[class*=label i]');if(q&&!q.contains(e)&&own(q))return own(q);}
+    a=T(e.getAttribute('placeholder')||(e.querySelector&&(e.querySelector('[placeholder],.ng-placeholder')||{}).placeholder)||T((e.querySelector('.ng-placeholder')||{}).textContent)||e.getAttribute('title'));if(a)return a;
+    const pr=e.previousElementSibling||(e.parentElement&&e.parentElement.previousElementSibling);const t=pr&&!pr.querySelector('input,select,button')?T(pr.textContent):'';return t.length<=60?t:'';};
+  const out=[];let n=0;
+  document.querySelectorAll(S).forEach(e=>{if(!vis(e))return;const tg=e.tagName.toLowerCase(),ro=e.getAttribute('role')||'',ty=(e.type||'').toLowerCase();
+    if(e.parentElement&&e.parentElement.closest('ng-select,mat-select,p-dropdown'))return;
+    let k='nut',t='';if(tg==='th'||ro==='columnheader')k='cot';else if(ro==='tab')k='tab';else if(ro==='option'||e.classList.contains('ng-option')||ro==='menuitem')k='muc';
+    else if(ty==='checkbox'||ty==='radio'||ro==='checkbox'||ro==='switch')k='tick';else if(tg==='select'||tg==='ng-select'||tg==='mat-select'||tg==='p-dropdown'||ro==='combobox'||e.getAttribute('aria-haspopup')==='listbox')k='chon';
+    else if((tg==='input'&&!/^(button|submit|reset|image)$/.test(ty))||tg==='textarea'||e.isContentEditable)k='o';else if(tg==='a')k='link';
+    t=(k==='o'||k==='chon'||k==='tick')?nhan(e):T(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title'));
+    const id='a'+(++n);e.setAttribute('data-aqid',id);const b=e.getBoundingClientRect(),dl=e.closest('[role=dialog],.modal.show,.modal.in,mat-dialog-container,[aria-modal=true]');
+    let vg='',q=e.parentElement;for(let i=0;i<9&&q&&!vg;i++,q=q.parentElement){const h=q.querySelector(':scope > .card-header,:scope > .modal-header,:scope > header h1,:scope > h1,:scope > h2,:scope > h3,:scope > h4,:scope > h5,:scope > legend');if(h&&!h.contains(e))vg=T(h.textContent).slice(0,90);}
+    out.push({id,k,t:t.slice(0,140),khoa:e.getAttribute('formcontrolname')||e.name||e.id||'',mat:ty==='password',tat:!!(e.disabled||e.getAttribute('aria-disabled')==='true'),dl:!!dl,vg,x:Math.round(b.x),y:Math.round(b.y),gt:ty==='password'?'':(k==='o'?String(e.value||'').slice(0,80):k==='tick'?String(!!e.checked):'')});});
+  return out;}"""
+WEB_DOI = re.compile(r"^(lưu|ghi|cập nhật|xóa|xoá|gửi|nộp|đăng ký|hủy|huỷ|duyệt|xác nhận|thanh toán|đóng học phí|thu |khóa|khoá|mở khóa|gia hạn|từ chối|đồng ý|"
+                     r"thêm|tạo|import|tải lên|save|delete|submit|confirm|pay|approve|register)", re.I)
+WEB_CAM = re.compile(r"xóa|xoá|thanh toán|đóng học phí|delete|\bpay\b", re.I)
+
+
+class Web:
+    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so: người test TỰ đăng nhập
+    một lần, bộ test không đọc / không lưu mật khẩu. Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
+
+    def __init__(self, goc):
+        self.goc = str(goc or "").strip()
+        self.host = self.host_of(self.goc)
+        self.pw = self.ctx = self.page = None
+
+    @staticmethod
+    def host_of(u):
+        m = re.match(r"^https?://([^/?#]+)", str(u or ""), re.I)
+        return m.group(1).lower() if m else ""
+
+    def start(self):
+        if self.page:
+            return
+        if not self.host:
+            raise RuntimeError("Kịch bản chưa có địa chỉ trang web test (webUrl)")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            import subprocess
+            CAP.show("Cài thư viện test web", "Lần đầu chạy web: đang cài Playwright (khoảng 1 phút)…")
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "playwright"], check=False, timeout=600)
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError:
+                raise RuntimeError("Chưa cài được thư viện test web – mở cmd chạy: python -m pip install playwright")
+        self.pw = sync_playwright().start()
+        opt = dict(headless=bool(os.environ.get("AQ_WEB_AN")), viewport=None if not os.environ.get("AQ_WEB_AN") else {"width": 1366, "height": 850},
+                   args=["--start-maximized"], locale="vi-VN")
+        loi = []
+        cach = [{"executable_path": os.environ["AQ_BROWSER"]}] if os.environ.get("AQ_BROWSER") else [{"channel": "msedge"}, {"channel": "chrome"}]
+        for c in cach:
+            try:
+                self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                break
+            except Exception as e:
+                loi.append(str(e).splitlines()[0][:120])
+        if not self.ctx:
+            raise RuntimeError("Không mở được Edge / Chrome để test web: " + " · ".join(loi))
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(15000)
+
+    def cho_yen(self, giay=12):
+        """Chờ trang tải xong: hết yêu cầu mạng (tối đa 5 giây), hết vòng xoay chờ."""
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=5000)
+        except Exception:
+            pass
+        han = time.time() + giay
+        while time.time() < han:
+            try:
+                if not self.page.evaluate("()=>[...document.querySelectorAll('ngx-spinner .ngx-spinner-overlay,.spinner-border,[class*=Loader-root],[class*=LoadingOverlay],[aria-busy=true]')].some(e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1&&getComputedStyle(e).visibility!=='hidden';})"):
+                    return
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+    def mo(self, u):
+        self.start()
+        u = str(u or "").strip()
+        if re.match(r"^https?://", u, re.I):
+            if self.host_of(u) != self.host:
+                raise RuntimeError("Không mở %s – chỉ test trên %s (địa chỉ trang test của plan)" % (self.host_of(u), self.host))
+        elif u.startswith("#"):
+            u = self.goc.split("#")[0].rstrip("/") + "/" + u
+        elif u.startswith("/"):
+            u = re.match(r"^https?://[^/?#]+", self.goc, re.I).group(0) + u
+        else:
+            u = self.goc
+        self.page.goto(u, wait_until="domcontentloaded", timeout=60000)
+        self.cho_yen()
+        if self.host_of(self.page.url) != self.host and not self.can_dang_nhap():
+            raise RuntimeError("Trang tự chuyển sang " + self.host_of(self.page.url) + " – không test tiếp")
+        return u
+
+    def can_dang_nhap(self):
+        """Đang ở trang đăng nhập (có ô mật khẩu, hoặc đã sang máy chủ đăng nhập)."""
+        try:
+            return self.host_of(self.page.url) != self.host or self.page.locator("input[type=password]:visible").count() > 0
+        except Exception:
+            return False
+
+    def quet(self):
+        """Component đang hiện trên trang: [{id, k: nut|link|o|chon|tick|tab|cot|muc, t: nhãn, khoa, vg: vùng, dl: trong hộp thoại, tat}]"""
+        return self.page.evaluate(WEB_SCAN)
+
+    def tim(self, ten, loai=None, vung="", timeout=12):
+        """Tìm component theo nhãn: hộp thoại trước → khớp đúng > bỏ dấu > đầu tên > chứa → đang bật → vị trí."""
+        han, vet = time.time() + timeout, []
+        while True:
+            ds = [c for c in self.quet() if not loai or c["k"] in loai]
+            if any(c["dl"] for c in ds):
+                trong = [c for c in ds if c["dl"]]
+            else:
+                trong = ds
+            for nhom in ([trong, ds] if trong is not ds else [ds]):
+                if vung:
+                    nhom = [c for c in nhom if any(fold(v) in fold(c["vg"]) for v in alts_of(vung))]
+                diem = []
+                for c in nhom:
+                    for i, n in enumerate(alts_of(ten)):
+                        if n.startswith("#"):
+                            d = 0 if c["khoa"] == n[1:] else None
+                        else:
+                            a, b = norm_label(c["t"]), norm_label(n)
+                            fa, fb = fold(a), fold(b)
+                            d = None if not a else 0 if a == b else 1 if fa == fb else 2 if fa.startswith(fb) else 3 if len(fb) >= 3 and fb in fa else None
+                        if d is not None:
+                            diem.append(((d, i, c["tat"], c["y"], c["x"]), c))
+                if diem:
+                    diem.sort(key=lambda x: x[0])
+                    top = diem[0]
+                    trung = [c for k, c in diem if k[:3] == top[0][:3] and c["id"] != top[1]["id"]]
+                    c = dict(top[1])
+                    c["ghi"] = "⚠ \"%s\" có %d chỗ ngang nhau – lấy chỗ đầu (vùng %s)" % (ten, len(trung) + 1, c["vg"] or "?") if trung else ""
+                    return c
+                vet = ds
+            if time.time() > han:
+                co = ", ".join(dict.fromkeys(c["t"][:40] for c in vet if c["t"]))[:400]
+                raise LookupError("Không thấy \"%s\"%s trên trang. Đang có: %s" % (ten, " @ " + vung if vung else "", co or "(trống)"))
+            time.sleep(0.4)
+
+    def el(self, c):
+        return self.page.locator('[data-aqid="%s"]' % c["id"]).first
+
+    def bam(self, c):
+        if c["tat"]:
+            raise RuntimeError("Nút \"%s\" đang mờ, không bấm được" % c["t"])
+        self.el(c).scroll_into_view_if_needed()
+        self.el(c).click()
+        self.cho_yen()
+
+    def go(self, c, v):
+        if c["mat"]:
+            raise RuntimeError("Bộ test không gõ mật khẩu – người test tự đăng nhập")
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        e.fill(v)
+        e.press("Tab")
+        self.cho_yen(3)
+
+    def chon(self, c, v):
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        if e.evaluate("e=>e.tagName") == "SELECT":
+            ds = e.evaluate("e=>[...e.options].map(o=>o.text.trim())")
+            k = [x for x in ds if norm(x) == norm(v)] or [x for x in ds if fold(v) in fold(x)]
+            if not k:
+                raise LookupError("Danh sách \"%s\" không có \"%s\". Có: %s" % (c["t"], v, ", ".join(ds)[:200]))
+            e.select_option(label=k[0])
+        else:
+            e.click()
+            time.sleep(0.4)
+            try:
+                m = self.tim(v, ("muc",), timeout=2.5)
+            except LookupError:                        # danh sách dài / nạp dần: gõ để lọc
+                self.page.keyboard.type(v, delay=30)
+                m = self.tim(v, ("muc",), timeout=6)
+            self.el(m).click()
+        self.cho_yen(5)
+
+    def chu(self):
+        return self.page.evaluate("()=>document.body.innerText+'\\n'+[...document.querySelectorAll('input,textarea')].filter(e=>e.type!=='password').map(e=>(e.value||'')+' '+(e.placeholder||'')).join('\\n')")
+
+    def co_chu(self, t, timeout=10):
+        han = time.time() + timeout
+        while True:
+            b = norm(self.chu())
+            if any(norm(x) in b for x in alts_of(t)):
+                return True
+            if time.time() > han:
+                return False
+            time.sleep(0.4)
+
+    def dong_bang(self, ma):
+        """Dòng của bảng có ô bằng / chứa mã → {cột: giá trị}."""
+        return self.page.evaluate(r"""(ma)=>{const T=e=>e.innerText.replace(/\s+/g,' ').trim();for(const tb of document.querySelectorAll('table')){
+          const rs=[...tb.querySelectorAll('tbody tr')];for(const r of rs){const o=[...r.children].map(T);if(!o.some(x=>x===ma)&&!o.some(x=>x.includes(ma)))continue;
+            const g=[];[...tb.querySelectorAll('thead tr')].forEach((h,i)=>{let c=0;g[i]=g[i]||[];[...h.children].forEach(x=>{while(g[i][c])c++;const w=x.colSpan||1,k=x.rowSpan||1;for(let a=0;a<k;a++){g[i+a]=g[i+a]||[];for(let b=0;b<w;b++)g[i+a][c+b]=T(x);}c+=w;});});
+            const hd=g.length?g[g.length-1]:[];const out={};let c=0;[...r.children].forEach(x=>{out[hd[c]||('Cột '+(c+1))]=T(x);c+=x.colSpan||1;});return out;}}return null;}""", ma)
+
+    def dong(self):
+        for f in (lambda: self.ctx.close(), lambda: self.pw.stop()):
+            try:
+                f()
+            except Exception:
+                pass
+        self.pw = self.ctx = self.page = None
+
+
 class Run:
     def __init__(self, sc, es):
         self.sc = sc
         self.es = es
         es.say_cb = self.say
+        es.ui_map = sc.get("uiMap") if isinstance(sc.get("uiMap"), dict) else {}
+        es.map_notes = []
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.id = "sc-%s-%s" % (sc["code"].lower(), ts)
         self.dir = BASE / "results" / self.id
@@ -5316,9 +5798,104 @@ class Run:
         self.log.append(stamp() + "  " + line)
         print("  ", line)
 
+    # ---------- lệnh web_… (test Netweb / app web, xem class Web) ----------
+    def web_verb(self, verb, arg):
+        w = getattr(self, "web", None)
+        if not w:
+            w = self.web = Web(self.sc.get("webUrl") or CFG.get("webUrl"))
+        notes = []
+        if verb == "web":
+            u = w.mo(arg)
+            if w.can_dang_nhap():
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở (bộ test không đọc mật khẩu), "
+                                   "vào được trang chính rồi bấm Đạt.") != "ok":
+                    raise RuntimeError("Chưa đăng nhập được trang web test")
+                w.page = [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1:] and [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1] or w.page
+                u = w.mo(arg)
+                if w.can_dang_nhap():
+                    raise RuntimeError("Mở lại trang vẫn đòi đăng nhập – tài khoản không có quyền trang này hoặc phiên chưa lưu")
+            return ["Mở trang " + u]
+        if not w.page:
+            raise RuntimeError("Chưa mở trang web nào – thêm lệnh web: <đường dẫn> trước")
+        if verb in ("web_click", "web_save"):
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("nut", "link", "tab", "muc"), vung)
+            if WEB_CAM.search(c["t"]) or (verb == "web_click" and WEB_DOI.search(c["t"]) and c["k"] == "nut"):
+                res = self.ask_manual("%s · nút đổi dữ liệu" % self.sc.get("code", ""), "Nút \"%s\" có thể đổi dữ liệu. Kiểm lại đúng dữ liệu test rồi TỰ BẤM nút này, xong chọn Đạt." % c["t"])
+                if res == "bad":
+                    raise RuntimeError("Người test báo lỗi khi bấm " + c["t"])
+                w.cho_yen()
+                return [("Bỏ qua nút " if res == "skip" else "Người test đã bấm ") + c["t"]]
+            w.bam(c)
+            notes.append("Bấm " + c["t"])
+        elif verb in ("web_type", "web_choose"):
+            ten, _, v = arg.partition("=")
+            ten, vung = split_col(ten.strip())
+            c = w.tim(ten, ("o", "chon") if verb == "web_type" else ("chon", "o"), vung)
+            (w.go if verb == "web_type" else w.chon)(c, v.strip())
+            notes.append("%s = %s" % (c["t"] or ten, v.strip()))
+        elif verb == "web_tick":
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("tick",), vung)
+            w.el(c).check(force=True)
+            notes.append("Tick " + c["t"])
+        elif verb == "web_expect":
+            if not w.co_chu(arg):
+                raise RuntimeError("Trang không có chữ \"%s\"" % arg)
+            notes.append("Thấy \"%s\"" % alts_of(arg)[0])
+        elif verb == "web_absent":
+            time.sleep(1)
+            if w.co_chu(arg, 0):
+                raise RuntimeError("Trang vẫn còn chữ \"%s\"" % arg)
+            notes.append("Không còn \"%s\"" % arg)
+        elif verb == "web_has":                                    # component phải có: nút / ô / cột (cách nhau ;)
+            for x in [y.strip() for y in arg.split(";") if y.strip()]:
+                ten, vung = split_col(x)
+                c = w.tim(ten, None, vung)
+                notes.append("Có %s \"%s\"%s" % ({"nut": "nút", "link": "liên kết", "o": "ô", "chon": "ô chọn", "tick": "ô tick", "tab": "tab", "cot": "cột", "muc": "mục"}[c["k"]], c["t"], " (đang mờ)" if c["tat"] else ""))
+        elif verb == "web_row":                                    # mã => Cột = giá trị; Cột != trống
+            ma, _, dk = arg.partition("=>")
+            d = w.dong_bang(ma.strip())
+            if d is None:
+                raise RuntimeError("Bảng không có dòng \"%s\"" % ma.strip())
+            cot = {fold(k): (k, v) for k, v in d.items()}
+            sai = []
+            for x in [y.strip() for y in dk.split(";") if y.strip()]:
+                m = re.match(r"^(.+?)\s*(!=|=)\s*(.*)$", x)
+                ten, ss, mong = (m.group(1), m.group(2), m.group(3).strip()) if m else (x, "", "")
+                k = cot.get(fold(ten)) or next((v for q, v in cot.items() if fold(ten) in q), None)
+                if not k:
+                    sai.append("không có cột " + ten)
+                    continue
+                gt = "" if fold(mong) == "trong" else mong
+                if ss and ((norm(k[1]) == norm(gt)) != (ss == "=")):
+                    sai.append("%s = \"%s\", cần %s \"%s\"" % (k[0], k[1], ss, mong))
+                notes.append("%s: %s" % k)
+            if sai:
+                raise RuntimeError("Dòng %s sai: %s" % (ma.strip(), "; ".join(sai)))
+        elif verb == "web_scan":                                   # đọc component của trang → web-<tên>.json (để viết kịch bản / cập nhật danh mục)
+            ds = w.quet()
+            slug = re.sub(r"[^a-z0-9]+", "-", fold(arg or "trang")).strip("-") or "trang"
+            (self.dir / ("web-%s.json" % slug)).write_text(json.dumps({"url": w.page.url.split("?")[0], "tieu_de": w.page.title(),
+                                                                       "component": [{k: v for k, v in c.items() if k not in ("id", "gt", "mat")} for c in ds]}, ensure_ascii=False, indent=1), "utf-8")
+            dem = {}
+            for c in ds:
+                dem[c["k"]] = dem.get(c["k"], 0) + 1
+            notes.append("Đọc %d component: %s → web-%s.json" % (len(ds), ", ".join("%d %s" % (v, k) for k, v in dem.items()), slug))
+        elif verb == "web_shot":
+            self.shot_into(notes, arg or "web")
+        else:
+            raise RuntimeError("Không hiểu lệnh " + verb)
+        return notes + ([c["ghi"]] if verb in ("web_click", "web_save", "web_type", "web_choose", "web_tick") and c.get("ghi") else [])
+
     def shot(self, name):
         try:
             box = None
+            w = getattr(self, "web", None)
+            if w and w.page:                                       # đang test web: chụp đúng trang, không chụp cả màn hình
+                slug = re.sub(r"[^a-z0-9-]+", "-", fold(name)).strip("-") or "anh"
+                w.page.screenshot(path=str(self.dir / (slug + ".png")))
+                return slug + ".png"
             target = self.es.main if self.es.main is not None else self.es.login
             if target is not None:
                 r = target.rectangle()
@@ -5384,7 +5961,10 @@ class Run:
           type: #TenControl = giá trị     gõ vào ô theo tên control (automationId trong ui-*.txt, vd #SoQDSV) –
                                          dùng cho màn hình Edusoft vì nhãn ô không có trong cây giao diện
           select: Nhãn|#Ten = giá trị     ô tra cứu/danh sách: gõ giá trị rồi CHỌN dòng khớp trong danh sách thả xuống
-                                         (ô theo #Ten; ô theo nhãn thì gõ rồi Enter như cũ)
+                                         (ô theo #Ten, hoặc nhãn có trong bảng nhãn → id; còn lại gõ rồi Enter như cũ)
+          · Nhãn ô / nút ghi bằng chữ: console gửi kèm kịch bản bảng `uiMap` (nhãn → AutomationId, tra edusoft-catalog.json theo
+            các menu kịch bản mở) – bộ test tìm ô / nút theo id trước ("Lý do quyết định" → #IDLDQDSV, viết tắt QĐ/SV… được hiểu),
+            ghi "Ô … → #Id" vào ghi chú bước; không có id trên màn hình thì tìm theo nhãn như cũ
           choose: #Ten = giá trị         mở danh sách của ô (nút ▾) rồi bấm chọn dòng khớp, không gõ trước
           cell: Cột = giá trị @ Lưới     gõ vào ô của cột ở dòng đang nhập (dòng dưới cùng) của lưới "Lưới"
           cellbtn: Cột @ Lưới            bấm nút "…" của ô (dòng dưới cùng) – mở cửa sổ chọn (vd Danh sách lớp → find_row → Chọn)
@@ -5422,11 +6002,22 @@ class Run:
           slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
           point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
           rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
+          web: #/home/hocphi             (test web) mở trang của trang web test (webUrl của kịch bản); đòi đăng nhập thì người test tự đăng nhập
+          web_click: Nút @ Vùng          bấm nút / link / tab theo nhãn; nút đổi dữ liệu (Lưu, Đăng ký…) → nhắc người test tự bấm
+          web_save: Lưu                  bấm nút Lưu của DỮ LIỆU TEST (Xóa / Thanh toán vẫn do người test bấm)
+          web_type: Nhãn = giá trị       · web_choose: Nhãn = mục · web_tick: Nhãn
+          web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
+          web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
+          web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
         n = 0
+        es.map_notes = []                               # ghi chú nhãn → #Id còn sót từ bước lỗi trước không sang bước này
         for a in actions:
+            if es.map_notes:                            # nhãn → #Id của lệnh trước (ghi để người viết kịch bản biết id thật)
+                notes += ["Ô " + x for x in es.map_notes]
+                es.map_notes = []
             a = self.expand(a).strip()
             if not a:
                 continue
@@ -5441,7 +6032,9 @@ class Run:
                 except LookupError as e:
                     notes.append("(bỏ qua: %s)" % e)
                 continue
-            if verb == "menu":
+            if verb == "web" or verb.startswith("web_"):  # test web: Netweb / app web
+                notes += self.web_verb(verb, arg)
+            elif verb == "menu":
                 es.open_menu(arg)
             elif verb == "menu_time":                   # mở menu + đo thời gian tới khi màn hình hiện xong (case "mở menu lâu")
                 name = (menu_segs(arg) or [arg])[-1]
@@ -5462,7 +6055,9 @@ class Run:
                              "Mở menu %s: %.1f giây (bộ test đo; Edusoft chưa hiện thời gian sau Ctrl+Shift+T)" % (name, secs))
             elif verb == "time_click":                  # bấm nút rồi đo tới khi dữ liệu hiện xong (vd Chọn ở Danh sách sinh viên)
                 arg2, area = split_col(arg)
-                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15)
+                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15, need_enabled=True)
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 if not self.ctrl_t:                     # Ctrl+Shift+T bật hiện thời gian – chỉ nhấn một lần mỗi lượt
                     self.press_ctrl_t()
                 before = es.handles()
@@ -5501,10 +6096,24 @@ class Run:
             elif verb in ("click", "dclick"):
                 es.snap = es.handles()
                 arg, area = split_col(arg)
-                el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15)
+                bids = [] if area else es.map_ids(arg, kind="nut")
+                el = None
+                es.last_pick = ""
+                if bids:                                # nút có tên control trong danh mục form → theo id trước (chữ trên nút có thể khác)
+                    try:
+                        el = es.by_id(bids, timeout=0)
+                        notes.append("Nút %s → #%s (danh mục màn hình)" % (alts_of(arg)[0], getattr(es, "last_id", bids[0])))
+                    except LookupError:
+                        el = None
+                if el is None:
+                    el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15, need_enabled=True)
+                warn = es.last_pick
                 es.click(el, double=(verb == "dclick"))
+                if warn:
+                    notes.append("⚠ " + warn)
                 time.sleep(1)
-            elif verb in ("select", "choose") and arg.lstrip().startswith("#") or verb == "choose":
+            elif verb == "choose" or verb == "select" and (arg.lstrip().startswith("#") or es.map_ids(arg.partition("=")[0])):
+                # ô tra cứu theo #Tên, hoặc theo nhãn mà bảng nhãn → AutomationId có id: mở/gõ rồi CHỌN dòng khớp
                 lab, _, val = arg.partition("=")
                 lab, val = lab.strip(), val.strip()
                 es.last_outer = None
@@ -5580,7 +6189,10 @@ class Run:
             elif verb == "save":
                 es.snap = es.handles()
                 st0 = es.status_msg()
-                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10))
+                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10,
+                                     need_enabled=True))
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 time.sleep(2.5)
                 ds = es.new_windows(es.snap)
                 for d in ds:
@@ -5721,6 +6333,9 @@ class Run:
                 notes.append(arg)
             else:
                 raise ValueError("Lệnh không hiểu: " + a)
+        if es.map_notes:
+            notes += ["Ô " + x for x in es.map_notes]
+            es.map_notes = []
         return notes
 
     SAFE_NAMES = ["Mot", "Hai", "Ba", "Bon", "Nam", "Sau", "Bay", "Tam", "Chin", "Muoi"]   # không dính tổ hợp Telex
@@ -6830,6 +7445,9 @@ class Run:
             CAP.unslide()
             vid_stop(self)
             obs_stop(self)
+            if getattr(self, "web", None):
+                self.web.dong()
+                self.web = None
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")
@@ -11171,13 +11789,24 @@ QUAY VIDEO (TÙY CHỌN)
     if(x.g==='check'&&/có cột/i.test(t))return ['row: '+c0+K+D.ycols.join('; '),'tay: Xuất Excel (cả 2 kiểu) – mở file kiểm có cột '+D.ycols.join(', ')+' đúng giá trị',sh];
     if(x.g==='reg'&&/^Hồ sơ cũ/i.test(t)&&D.codes.length>1&&!D.mt)return chk(D.codes.slice(1),zKeep).concat([sh]);
     return null;}
-  function rtDoers(items,pf,vals,base){if(pf!=='edusoft')return items.map(function(){return 'n';});
+  function rtDoers(items,pf,vals,base){if(pf!=='edusoft'&&pf!=='web')return items.map(function(){return 'n';});
     var its=items.map(function(x){return {g:x.g,t:vals?rtSub(x.t,vals):String(x.t||'')};}),A;
     try{A=rtAdhoc(Object.assign({},base||{},{plan:{items:its},platform:pf,inputs:vals||{}})).auto;}catch(e){return items.map(function(){return '';});}
     return its.map(function(x,i){var a=A[i]||[];if(!a.length)return /^Dòng\s+\w+\s+–\s+hồ sơ\s+\[/.test(x.t)?'m':'n';return a.some(function(c){return /^tay:/.test(c);})?'mn':'m';});}
   var RT_DOER={m:['Máy','Bộ test tự làm và tự kiểm (đọc ô trên lưới, chụp ảnh)'],mn:['Máy + bạn','Bộ test ghi giá trị trước / kiểm sau; phần thao tác bạn tự làm khi bộ test hiện hộp nhắc'],n:['Bạn','Bạn tự làm rồi chọn Đạt / Lỗi khi bộ test hỏi']};
   function rtDoerChip(k){var d=RT_DOER[k];return d?'<span class="rt3-who '+k+'" title="'+esc(d[1])+'">'+d[0]+'</span>':'';}
-  function rtAdhoc(rt){var items=rtItemsOf(rt),perf=items.some(function(x){return /bấm giờ|đo thời gian|ctrl\+shift\+t/i.test(x.t);}),steps=[],auto=[],vars={},D=perf?{codes:[]}:rtDataOf(items);
+  /* test web: mục plan → lệnh web_… của bộ test (mở trang, component phải có, chữ phải thấy); mục khác → người test nhìn rồi chọn Đạt / Lỗi, bộ test chụp trang */
+  function rtAdhocWeb(rt){var items=rtItemsOf(rt),url=rtEnvOfDoc(rt).url||rt.envUrl||'',cd=rtCodeOf(String(rt.caseId)),tm=(cd&&cd.phan_tich&&cd.phan_tich.trang_mo)||[],mo=false,steps=[],auto=[];
+    var h=(url.match(/^https?:\/\/([^\/]+)/i)||[])[1]||'',pg=tm.filter(function(p){return !/[:\[]/.test(p.url);})[0],
+      open=function(t){var m=t.match(/(#?\/[\w\-\/#]+)\s*\)?/);return 'web: '+(m?m[1]:pg&&(/^web-/.test(pg.sp)===/^#/.test(pg.url))?pg.url:'');};
+    items.forEach(function(x,i){var t=String(x.t||''),a=[],q=t.match(/[“"]([^”"]{2,90})[”"]/g)||[];steps.push((x.g==='check'?'Đầu ra: ':'')+t);
+      if(x.g!=='check'&&x.g!=='reg'&&/^(mở|vào)\s+(trang|chỗ|menu)/i.test(t)){a=[open(t),'web_scan: buoc-'+(i+1),'web_shot: buoc-'+(i+1)];mo=true;}
+      else if(x.g==='check'&&q.length&&/^(Màn hình có|Trang có|Có (nút|cột|ô|chữ)|Thấy)/i.test(t)){a=(mo?[]:[open('')]).concat(q.map(function(s){return 'web_expect: '+s.slice(1,-1);}),['web_shot: buoc-'+(i+1)]);mo=true;}
+      auto.push(a);});
+    if(!mo&&auto.length)auto[0]=[open(''),'web_scan: buoc-1','web_shot: buoc-1'].concat(auto[0]).concat(['tay: '+items[0].t]);
+    return {id:'acs-'+rt.caseId+'-'+(rt.round||1),code:'ACS-'+rt.caseId,title:'Test web case ACS #'+rt.caseId+' – '+(rt.title||''),product:'netweb',module:rt.module||'',menu:'',version:DEFAULT_VERSION,noEdusoft:true,webUrl:url,webHost:h,
+      steps:steps,auto:auto,expected:'',vars:{},altFlows:[],release:null};}
+  function rtAdhoc(rt){if(rt.platform==='web')return rtAdhocWeb(rt);var items=rtItemsOf(rt),perf=items.some(function(x){return /bấm giờ|đo thời gian|ctrl\+shift\+t/i.test(x.t);}),steps=[],auto=[],vars={},D=perf?{codes:[]}:rtDataOf(items);
     var hasSv=items.some(function(x){return /nút\s*(?:…|\.\.\.)\s*(?:cạnh|của)\s*(?:ô\s*)?mã\s*sv/i.test(x.t);}),svDone=false,
       svOld=perf&&!hasSv&&rt.platform!=='web'&&RT_SVPICK.test((rt.title||'')+'\n'+items.map(function(x){return x.t;}).join('\n')),
       svAct=function(raw){var v=String(raw||'').replace(/^[\[{].*[\]}]$/,'').trim()||String((rt.inputs||{})['Mã SV']||'').trim(); /* thao tác như người dùng: nút … → chọn SV → Chọn, đo tới khi dữ liệu hiện */
@@ -11197,19 +11826,20 @@ QUAY VIDEO (TÙY CHỌN)
   async function rtRunPlan(id){var rt=rtById(id);if(!rt)return;RT.err='';
     var ed=rtEnvOfDoc(rt);
     if(rt.platform==='web'){var u=ed.url;if(!/^https?:\/\//i.test(u)){RT.err='Plan chưa có địa chỉ trang web test – bấm Sửa plan để nhập.';renderRetest();return;}
-      window.open(u,'_blank','noopener');RT.flash='Đã mở trang web test – làm theo thao tác, đánh dấu Đạt / Lỗi từng mục và dán ảnh (Ctrl+V).';RT.step[rt.caseId]=3;renderRetest();return;}
-    if(rt.platform!=='edusoft'){RT.step[rt.caseId]=3;renderRetest();return;}
+      if(window.AQ_LOCAL&&!RT.webTay){}else{window.open(u,'_blank','noopener');RT.flash='Đã mở trang web test – làm theo thao tác, đánh dấu Đạt / Lỗi từng mục và dán ảnh (Ctrl+V).';RT.webTay=false;RT.step[rt.caseId]=3;renderRetest();return;}}
+    if(rt.platform!=='edusoft'&&rt.platform!=='web'){RT.step[rt.caseId]=3;renderRetest();return;}
     var sc=rtAdhoc(rt),f={};f['scenarios/'+sc.code+'.json']=JSON.stringify(sc,null,1);
     await rtSave(id,{state:'running',startedAt:new Date().toISOString(),runId:null,scenarioId:sc.id,scenarioCode:sc.code,adhoc:true}).catch(function(){});
     try{await brTry();}catch(e){}
     KIT.sent=null;RT.direct=null;
     await kitRunReq([sc.code],{files:f,runner:Object.assign({},ed.path?{path:ed.path}:{},ed.acct?{account:ed.acct}:{})});
     if(KIT.sent&&KIT.sent.agent===false)RT.direct={id:id,codes:[sc.code]};
-    if(!ed.path)KIT.msg=(KIT.msg||'')+' (Plan chưa ghi file Edusoft – đã dùng file ở Máy chạy thử: '+((myRunner()||{}).path||'?')+'.)';
+    if(rt.platform==='web')KIT.msg=(KIT.msg||'')+' Test web trên '+ed.url+' – lần đầu bạn tự đăng nhập ở cửa sổ trình duyệt, bộ test không đọc mật khẩu.';
+    else if(!ed.path)KIT.msg=(KIT.msg||'')+' (Plan chưa ghi file Edusoft – đã dùng file ở Máy chạy thử: '+((myRunner()||{}).path||'?')+'.)';
     else KIT.msg=(KIT.msg||'')+' Edusoft chạy: '+ed.path+(ed.acct?' · tài khoản '+ed.acct:'')+'.';
     RT.step[rt.caseId]=3;if(KIT.err)RT.err=KIT.err;else RT.flash=KIT.msg+' Mục tự động (mở menu, đo thời gian, chụp ảnh) tự có kết quả; mục cần nhìn bằng mắt thì bộ test hiện hộp hỏi Đạt / Lỗi.';renderRetest();}
   function rtRunBtn(rt){if(!rt||rt.state==='pass'||rt.state==='fail')return '';var es=rt.platform==='edusoft',web=rt.platform==='web';if(!es&&!web)return '';
-    return '<button type="button" class="btn primary" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):'▶ Mở trang web test')+'</button>';}
+    return '<button type="button" class="btn primary" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):window.AQ_LOCAL?(rt.state==='running'?'↻ Chạy lại trên web':'▶ Chạy test trên web'):'▶ Mở trang web test')+'</button>'+(web&&window.AQ_LOCAL?'<button type="button" class="btn" data-rt="webtay" data-id="'+esc(rt.id)+'">Tự mở trang</button>':'');}
 
   /* ---------- duyệt & kết luận ---------- */
   function rtRunOf(rt){if(!rt||!rt.runId)return null;for(var i=0;i<SC.runs.length;i++)if(SC.runs[i].id===rt.runId)return SC.runs[i];return null;}
@@ -11453,8 +12083,10 @@ QUAY VIDEO (TÙY CHỌN)
     var map=rtMap({c:c,T:T,menu:mp}),G=kbG(); /* logic kb: dữ liệu tính / lưu ở phân hệ Edusoft mà KH không nhắc web → test trên Edusoft */
     if(map&&map.focus.length&&!map.guess&&(kind==='data'||kinds.indexOf('data')>=0)&&!sc.app&&!sc.api){var fe=map.focus.filter(function(e){var m=G.mods[G.data[e.fn].src];return m&&m[1][0]==='edusoft';})[0];
       if(fe&&sc.web<6){sc.edusoft+=5;why.edusoft.unshift(kbT(fe.fn)+' tính / lưu ở '+G.data[fe.fn].src+' trên Edusoft (kb)');}}
+    var cd=rtCodeOf(String(caseId)),cl=cd&&cd.phan_tich&&cd.phan_tich.loai||[],nw=0,nk=0;cl.forEach(function(l){nk+=l.so_file;if(l.ma==='web'||l.ma==='api')nw+=l.so_file;});  /* code thật đã sửa = căn cứ mạnh nhất về nơi test */
+    if(nk){var ck=nw/nk>=0.6?'web':cl.some(function(l){return l.ma==='mau-in';})&&nw===0&&cl[0].ma==='mau-in'?'report':nw===0?'edusoft':'';if(ck){sc[ck]+=8;why[ck].unshift('code sửa '+nk+' file ở '+cl.map(function(l){return l.ten.toLowerCase();}).join(', '));}}
     var best=Object.keys(sc).sort(function(a,b){return sc[b]-sc[a];})[0];if(!sc[best])best=ed?'edusoft':'web';
-    return {c:c,T:T,pf:best,score:sc,why:why,kind:kind,kinds:kinds,build:bm?bm[1]:'',need:need.slice(0,8),repro:repro.slice(0,10),codes:codes,menu:mp};}
+    return {id:String(caseId),c:c,T:T,pf:best,score:sc,why:why,kind:kind,kinds:kinds,build:bm?bm[1]:'',need:need.slice(0,8),repro:repro.slice(0,10),codes:codes,menu:mp};}
   var RT_WRX={};function rtWordRx(r){var k=r.source;if(!RT_WRX[k]){try{RT_WRX[k]=new RegExp('(?<![\\p{L}\\p{N}])(?:'+k.replace(/\\b/g,'')+')(?![\\p{L}\\p{N}])','iu');}catch(e){RT_WRX[k]=r;}}return RT_WRX[k];}
   function rtCheckOf(s){s=String(s).replace(/^(kính |xin )?(nhờ|vui lòng|đề nghị|mong|mong muốn|yêu cầu|cần)\s+((anh|chị|em|bên|aq|công ty|các bạn)\s*)*(\/\s*(anh|chị|em)\s*)?/i,'').replace(/[.;]+$/,'');
     s=s.replace(/^(chỉnh sửa lại|sửa lại|điều chỉnh lại|đề xuất|mong muốn)\s*[:\-–]\s*/i,'');
@@ -11708,7 +12340,15 @@ QUAY VIDEO (TÙY CHỌN)
     if(fx.keep&&!items.some(function(x){return /^Hồ sơ cũ/i.test(x.t);}))add('reg','Hồ sơ lưu trước bản sửa: mở lại, dữ liệu giữ nguyên.');
     var sc=String(a.c.school||'');if(sc.length>4&&fx.menu)add('reg','Case theo phân cấp '+sc+': mở cùng menu ở trường gốc '+sc.slice(0,4)+' – không lỗi.');
     var cap=MT?{prep:9,repro:16,check:16,reg:6}:{prep:3,repro:16,check:10,reg:5},cnt={};return items.filter(function(x){cnt[x.g]=(cnt[x.g]||0)+1;return cnt[x.g]<=cap[x.g];});}
-  function rtGenPlan(a,pf,kind){var c=a.c,b=a.build,items=[],add=function(g,t){items.push({g:g,t:t});};
+  /* plan = plan từ lời KH / Dev / KB + đầu ra của phiếu Claude hoặc suy từ code */
+  function rtGenPlan(a,pf,kind){var p=rtGenPlan0(a,pf,kind),x=(RT.can||{})[a.id],cl=x&&(x.dau_ra||[]).length;if(!a.id)return p;
+    if(cl)p.items=p.items.filter(function(i){return i.g!=='check';});
+    var add=cl?rtOutRows(a.id,null):rtCodeOut(a.id);add.forEach(function(r){var t=r.t+(r.how&&cl?' (cách kiểm: '+r.how+')':'');if(!p.items.some(function(i){return i.t===t;}))p.items.push({g:!cl&&/dùng chung|mở được/.test(t)?'reg':'check',t:t});});
+    var cd=rtCodeOf(a.id),cp=cd&&cd.phan_tich||{},mm=(cp.menu||[]).filter(function(m){return !m.qua;})[0],wt=(cp.trang_web||[])[0];  /* chỗ vào: code đã chỉ rõ màn hình thì không ghi "chỗ KH phản ánh" */
+    if(mm||wt)p.items=p.items.map(function(i){return i.g==='repro'&&/^Vào chỗ KH phản ánh/.test(i.t)?{g:'repro',t:mm&&pf!=='web'?'Mở menu '+String(mm.duong_dan).trim()+'.':wt?'Mở trang web '+(cp.trang_mo&&cp.trang_mo[0]?(cp.trang_mo[0].tieu_de||wt)+' ('+cp.trang_mo[0].url+')':wt)+', làm đúng thao tác KH nêu.':i.t}:i;});
+    var G=['prep','repro','check','reg'];p.items=p.items.map(function(i,n){return {i:i,n:n};}).sort(function(m,n){return G.indexOf(m.i.g)-G.indexOf(n.i.g)||m.n-n.n;}).map(function(m){return m.i;});return p;}
+  function rtPlanSig(a){var x=(RT.can||{})[a.id],d=rtCodeOf(a.id);return a.T.req.length+'|'+a.T.dev.length+'|'+(a.T.tests||[]).length+'|'+(x&&x.dau_ra?x.at:'')+'|'+(d?d.pr.length:'');}
+  function rtGenPlan0(a,pf,kind){var c=a.c,b=a.build,items=[],add=function(g,t){items.push({g:g,t:t});};
     var fl=rtFlow(a),ins=rtInputsFor(a,pf,fl),o=rtOutcome(a);
     var env={web:'Trang web test của trường '+(c.school||''),edusoft:'Edusoft bản test',app:'App trên điện thoại test',api:'Môi trường API test',report:'Bản test (mẫu in)'}[pf]+(b?' – bản sửa '+b:'');
     if(fl){fl.buoc.forEach(function(t){add('repro',t);});a.need.forEach(function(t){add('check',rtCheckOf(t));});(fl.kt||[]).forEach(function(t){add('check',t);});
@@ -11752,8 +12392,8 @@ QUAY VIDEO (TÙY CHỌN)
         inputs:rtKeepIn((cd.inputs||[]).map(function(x){return {k:String(x.k||x.ten||''),why:String(x.why||x.vi_sao||'')};}).filter(function(x){return x.k;}),dr&&dr.inputs)};
       return dr;}
     if(dr&&dr.cd&&cd&&RT.cdSkip[caseId]!==cd.updatedAt)return dr;
-    if(!dr||(!dr.edited&&dr.sig!==a.T.req.length+'|'+a.T.dev.length+'|'+(a.T.tests||[]).length)){var pf=(dr&&dr.pfSet)?dr.pf:a.pf,kind=(dr&&dr.kindSet)?dr.kind:a.kind,p=rtGenPlan(a,pf,kind);
-      dr=RT.draft[caseId]={pf:pf,kind:kind,pfSet:!!(dr&&dr.pfSet),kindSet:!!(dr&&dr.kindSet),env:p.env,items:p.items,scen:dr?dr.scen:'',sig:a.T.req.length+'|'+a.T.dev.length+'|'+(a.T.tests||[]).length,edited:false,
+    if(!dr||(!dr.edited&&dr.sig!==rtPlanSig(a))){var pf=(dr&&dr.pfSet)?dr.pf:a.pf,kind=(dr&&dr.kindSet)?dr.kind:a.kind,p=rtGenPlan(a,pf,kind);
+      dr=RT.draft[caseId]={pf:pf,kind:kind,pfSet:!!(dr&&dr.pfSet),kindSet:!!(dr&&dr.kindSet),env:p.env,items:p.items,scen:dr?dr.scen:'',sig:rtPlanSig(a),edited:false,
         inputs:rtKeepIn(p.inputs,dr&&dr.inputs),flow:p.flow};}
     return dr;}
   function rtRegen(caseId){var a=rtAnalyze(caseId),dr=RT.draft[caseId];if(!a||!dr)return;var p=rtGenPlan(a,dr.pf,dr.kind);dr.env=p.env;dr.items=p.items;dr.edited=false;}
@@ -11813,7 +12453,7 @@ QUAY VIDEO (TÙY CHỌN)
     RT.kind=bad?'fail':'pass';RT.note=rtDraft2(rt,RT.kind);RT.noteEdited=false;RT.seen=false;RT.vfor=rt.id;}
 
   /* ---------- LUỒNG KIỂM TRA (26/11, học Chatbot ACS): Chụp case → Định tuyến bằng luật → Soạn bảng → Chấm → Duyệt → Chạy → Kết luận ----------
-     Sổ nguồn S1.. từ bản chụp case; bảng kiểm tra Cho / Trong file / Thì có nguồn; Chấm C1–C8 bằng code; chặng = điều hướng (RT.step[id] = khoá chặng). */
+     Sổ nguồn S1.. từ bản chụp case; bảng kiểm tra Cho / Trong file / Thì có nguồn; Chấm C1–C9 bằng code; chặng = điều hướng (RT.step[id] = khoá chặng). */
   var RT_STG=[['cap','Chụp case'],['tuyen','Định tuyến'],['soan','Soạn bảng'],['cham','Chấm'],['duyet','Duyệt'],['chay','Chạy'],['ket','Kết luận']];
   function rtStg(id){var s=RT.step[id],rt=rtCurDoc();if(typeof s==='string')return s;if(s)return {1:'cap',2:'soan',3:'chay',4:'ket'}[s]||'soan';
     if(!rt)return RT.det[id]||!rtA()?'soan':'cap';return rt.state==='review'||rt.state==='pass'||rt.state==='fail'?'ket':'chay';}
@@ -11827,6 +12467,9 @@ QUAY VIDEO (TÙY CHỌN)
     if(T.resp)add('Trả lời khách hàng','ACS › Trả lời KH',T.resp,'resp');
     (T.tests||[]).forEach(function(x){add('Trao đổi test'+(x.at?' · '+rtWhen(x.at):''),'ACS › Trao đổi · '+rtShort(x.by),x.txt,'test',(x.txt.match(/\b\d{6,}[A-Z0-9]*\b/g)||[]));});
     if(T.req)add('Khách hàng yêu cầu','ACS › Nội dung KH',T.req,'kh');
+    var cd=rtCodeOf(id);if(cd)cd.pr.forEach(function(p){add('Code '+p.repo+' #'+p.so+' · '+({active:'chưa merge',completed:'đã merge',abandoned:'đã bỏ'}[p.trang_thai]||p.trang_thai),'TFS › '+p.nhanh,
+      [p.tieu_de].concat(p.file.slice(0,20).map(function(f){return f.file.split('/').slice(-2).join('/')+((f.ham||[]).length?': '+f.ham.join(', '):'');})).join('\n'),'code');});
+    if(cd&&cd.phan_tich){var cp=cd.phan_tich;add('Màn hình / chữ code đổi','TFS › '+cd.pr.length+' PR',[].concat((cp.menu||[]).map(function(m){return 'Menu '+m.ma+' '+m.duong_dan;}),(cp.trang_web||[]).map(function(t){return 'Trang web '+t;}),(cp.chu_moi||[]).map(function(t){return 'Thêm chữ: '+t;}),(cp.chu_bo||[]).map(function(t){return 'Bỏ chữ: '+t;})).join('\n'),'code');}
     ((fx&&fx.tests)||[]).slice(0,2).forEach(function(t){var x=t.x;add('Cách test: '+(x.ten||t.fn),'kb/Cach-test',[].concat(x.buoc||[],x.kt||[],(x.mt||[]).map(function(l){return 'Dòng '+l;})).join('\n'),'kb');});
     var mn=fx&&fx.menu?rtFindMenu(fx.menu,a&&a.c.module):null;if(mn&&mn.path)add('Màn hình '+mn.path,'Danh mục màn hình Edusoft',(mn.cols||mn.grid||[]).join?((mn.cols||[]).slice(0,30).join(', ')):String(mn.path),'cat');
     return out;}
@@ -11840,7 +12483,8 @@ QUAY VIDEO (TÙY CHỌN)
       ['L4','Khớp cách test trong KB',fx.tests.length?fx.tests.map(function(t){return t.x.ten||t.fn;}).join(' · '):'–',fx.tests.length>0],
       ['L5','Luồng test (kb/Luong-test)',dr&&dr.flow?dr.flow:'–',!!(dr&&dr.flow)],
       ['L6','Case chậm / mở lâu',o.perf?'đo thời gian mở form':'–',!!o.perf],
-      ['L7','Nơi test',RT_PF[pf]||pf,true]];
+      ['L7','Nơi test',RT_PF[pf]||pf,true],
+      ['L8','Code đã sửa (TFS)',rtCodeOf(a.id)?rtCodeOf(a.id).ket_luan:'–',!!(rtCodeOf(a.id)&&rtCodeOf(a.id).pr.length)]];
     var flow=dr&&dr.claude?['agent','Agent (Claude Desktop)']:dr&&dr.flow?['khuon','Luồng test: '+dr.flow]:fx.tests.length?['khuon','Khuôn: '+(fx.tests[0].x.ten||fx.tests[0].fn).replace(/^Test\s*-\s*/,'')]:fx.ok?['dev','Từ ghi chú dev']:o.perf?['khuon','Khuôn: đo thời gian']:['hoi','Chưa có khuôn'];
     return {rules:R,flow:flow,build:b};}
   /* bảng kiểm tra: ma trận "Dòng X – hồ sơ …" (Chuẩn bị = Cho, Đầu ra = Thì, bảng file trong bước) + mục Đầu ra / Không ảnh hưởng thường */
@@ -11866,6 +12510,8 @@ QUAY VIDEO (TÙY CHỌN)
     var ns=items.filter(function(x){return x.g!=='prep'&&rtRowSrc(x.t,S).length;}).length,nn=items.filter(function(x){return x.g!=='prep';}).length;
     add('C7','Dòng trỏ được nguồn',ns+'/'+nn,nn&&ns<nn?(ns>=nn/2?'r':'f'):'p');
     var sc=String(a.c.school||'');add('C8','Đúng nơi test và phân cấp',(RT_PF[pf]||pf)+(sc.length>4?' · chỉ '+sc:''),'p');
+    var cd=rtCodeOf(a.id);if(cd&&cd.pr.length){var scr=((cd.phan_tich||{}).menu||[]).filter(function(m){return !m.qua;}),low=txt.toLowerCase(),cv=scr.filter(function(m){return low.indexOf(m.ma.toLowerCase())>=0||low.indexOf(rtMenuLeaf(m.duong_dan).toLowerCase())>=0;}).length,act=cd.pr.filter(function(p){return p.trang_thai==='active';}).length;
+      add('C9','Màn hình code sửa đều có dòng test',(scr.length?cv+'/'+scr.length+' màn hình Edusoft':cd.pr.length+' PR, không đụng form Edusoft')+(act?' · '+act+' PR chưa merge – kiểm bản test đã có sửa chưa':''),scr.length&&!cv?'f':act||cv<scr.length?'r':'p');}
     return out;}
   function rtStages(id,c,a,dr,rt,chk,rtu,nS){var det=RT.det[id],app=!!rtA(),f=chk.filter(function(x){return x.st==='f';}).length,w=chk.filter(function(x){return x.st==='r';}).length,items=rt?rtItemsOf(rt):(dr?dr.items:[]);
     var left=rt?items.filter(function(x){return !x.res;}).length:0,bad=rt?items.filter(function(x){return x.res==='bad';}).length:0;
@@ -11891,7 +12537,7 @@ QUAY VIDEO (TÙY CHỌN)
       ids.map(function(i,n){var x=rt?rtItemsOf(rt)[i]:null;return '<tr class="'+(x&&x.res==='bad'?'bad':'')+'"><td class="k mono">'+(n+1)+'</td><td>'+rtPTxt(items[i].t,vals)+'<div class="rt3-sl">'+rtDoerChip(dz[i])+rtSrcChips(rtRowSrc(items[i].t,S))+'</div></td>'+rtResCell(rt,i,done)+'</tr>';}).join('')+'</tbody></table></div>':'';};
     h+=rows(tb.rows,tb.mx.length?'Kiểm thêm':'Kết quả phải đúng')+rows(tb.reg,'Không ảnh hưởng');
     return h||'<p class="hint">Chưa có dòng nào – mở chặng Duyệt để thêm.</p>';}
-  function rtSrcHtml(S,id,c,a,dr,rt){return '<div class="rt3-srcs">'+(S.length?S.map(function(s){var long=s.p.length>420;return '<div class="rt3-si'+(RT.srcHi===s.id?' hi':'')+'" id="rt3-'+esc(s.id)+'"><span class="sid mono">'+esc(s.id)+'</span><div><b>'+esc(s.t)+'</b><span class="from">'+esc(s.from)+'</span>'+
+  function rtSrcHtml(S,id,c,a,dr,rt){return rtCodeHtml(id)+'<div class="rt3-srcs">'+(S.length?S.map(function(s){var long=s.p.length>420;return '<div class="rt3-si'+(RT.srcHi===s.id?' hi':'')+'" id="rt3-'+esc(s.id)+'"><span class="sid mono">'+esc(s.id)+'</span><div><b>'+esc(s.t)+'</b><span class="from">'+esc(s.from)+'</span>'+
       (long?'<details><summary>'+esc(s.p.slice(0,380))+'…</summary><p>'+esc(s.p)+'</p></details>':'<p>'+esc(s.p)+'</p>')+'</div></div>';}).join(''):'<p class="hint">Chưa đọc được nội dung case.</p>')+'</div>'+
       '<details class="rt3-more"><summary>Phiếu case ACS, nơi test, ảnh, case liên quan</summary>'+rtW1(id,c,a,dr,rt)+'</details>';}
   function rtRouteHtml(rtu,chk){return '<div class="rt3-flow"><span class="hint">Luồng</span><b>'+esc(rtu.flow[1])+'</b>'+(rtu.flow[0]==='hoi'?'<span class="hint">– chưa có cách test trong KB: nhờ Claude Desktop "Phân tích case #'+esc(RT.cur)+' theo KB và soạn bảng kiểm tra", hoặc tự thêm dòng ở Duyệt.</span>':'')+'</div>'+
@@ -11915,6 +12561,7 @@ QUAY VIDEO (TÙY CHỌN)
   function rtWork(){var id=RT.cur;if(!id)return '<section class="rt2-work card rt2-empty"><b>Chọn một case ở danh sách bên trái</b><span class="hint">App đọc yêu cầu của khách hàng và ghi chú coder, xác định cần test ở đâu (web, Edusoft, app…), soạn plan test từ chính yêu cầu đó – bạn chỉnh rồi bấm Nhận test.</span></section>';
     var c=rtCase(id);if(!c){RT.cur=null;return rtWork();}
     var app=!!rtA();if(app&&RT.acs.st==='ok'&&!RT.det[id]&&!RT.detBusy[id]&&!RT.detErr[id])setTimeout(function(){rtDetail(id);},0);
+    if(RT.det[id])setTimeout(function(){rtCodeLoad(id);},0);
     rtCatLoad();var rt=rtCurDoc(),a=rtAnalyze(id),dr=rtDraftOf(id),pf=rt&&rt.platform?rt.platform:dr.pf;
     var due=rtTime(c.due),late=due&&due<Date.now();
     var head='<div class="rt2-wh"><div class="rt2-wt"><span class="id mono">#'+esc(id)+'</span><h3>'+esc(c.title||'(không tiêu đề)')+'</h3></div>'+
@@ -12029,6 +12676,37 @@ QUAY VIDEO (TÙY CHỌN)
       rtAnHtml(id)+und+rtOutHtml(id,a,pf);}
   var RT_PERF_MAX=10; /* case chậm: đạt khi thời gian mở form (Edusoft báo) ≤ 10 giây */
   var RT_PERF=/chậm|lâu|treo|bị đơ|time ?out|quá thời gian|hết thời gian|xoay mãi|load mãi|tải mãi|hiệu năng|tốc độ/i;
+  /* ---------- code đã sửa của case (api/kit/case_code → code_case.py): nhánh / PR TFS mang mã case, chỉ đọc ---------- */
+  function rtCodeLoad(id,force){RT.code=RT.code||{};if(!window.AQ_LOCAL||(RT.code[id]&&!force))return;RT.code[id]={busy:true};
+    rtKit('case_code',{caseId:String(id),links:rtPrLinks(id)}).then(function(j){RT.code[id]=j.loi_doc?{err:j.loi_doc}:{d:j};},function(e){RT.code[id]={err:errMsg(e)};}).then(function(){renderRetest();});}
+  function rtCodeOf(id){var x=(RT.code||{})[id];return x&&x.d||null;}
+  function rtMenuLeaf(p){return String(p||'').split('/').pop().trim();}
+  /* đầu ra suy từ code: chữ mới / chữ bỏ trên màn hình, màn hình bị sửa, mẫu in */
+  function rtCodeOut(id){var d=rtCodeOf(id),o=[];if(!d||!d.phan_tich)return o;var p=d.phan_tich,add=function(t,how){o.push({t:t,how:how||'',src:'Code'});};
+    (p.chu_moi||[]).filter(function(x){return x.length<=60;}).slice(0,4).forEach(function(x){add('Màn hình có “'+x+'”','Mở màn hình / trang vừa sửa, tìm đúng chữ này');});
+    (p.menu||[]).filter(function(m){return !m.qua;}).slice(0,4).forEach(function(m){add('Menu '+m.ma+' '+rtMenuLeaf(m.duong_dan)+' mở được, thao tác chính vẫn chạy','Mở menu '+String(m.duong_dan).trim());});
+    var q=(p.menu||[]).filter(function(m){return m.qua;});if(q.length)add('Màn hình dùng chung phần vừa sửa vẫn đúng: '+q.slice(0,3).map(function(m){return m.ma+' '+rtMenuLeaf(m.duong_dan);}).join('; ')+(q.length>3?' (và '+(q.length-3)+' menu khác)':''),'Mở thử từng menu, làm thao tác chính');
+    if((p.loai||[]).some(function(x){return x.ma==='mau-in';}))add('Mẫu in ra đúng tiêu đề, cột, tổng cộng, ngắt trang','In lại mẫu với hồ sơ thật của bản test');
+    return o;}
+  /* ĐẦU RA của case = phiếu Claude (dau_ra) nếu có, không thì yêu cầu KH / BA / chi tiết xử lý; cộng phần suy từ code */
+  function rtOutRows(id,o){var x=(RT.can||{})[id],out=[];
+    if(x&&Array.isArray(x.dau_ra)&&x.dau_ra.length)out=x.dau_ra.map(function(y){return {t:String(y.noi_dung||''),how:String(y.cach_kiem||''),src:String(y.nguon||'KH')};}).filter(function(y){return y.t;});
+    else out=(o?o.expect:[]).map(function(t){return {t:t,how:'',src:o.fix?'Dev':'KH'};});
+    if(!(x&&(x.dau_ra||[]).some(function(y){return y.nguon==='Code';})))rtCodeOut(id).forEach(function(c){if(!out.some(function(y){return y.t===c.t;}))out.push(c);});
+    return out;}
+  function rtCodeHtml(id){if(!window.AQ_LOCAL)return '';var x=(RT.code||{})[id]||{},h='<div class="rt2-code"><div class="rt2-uh">Code đã sửa <span class="hint">nhánh / PR trên TFS mang mã case – chỉ đọc</span>'+
+      (x.busy?'':'<button type="button" class="linkbtn" data-rt="codereload">đọc lại</button>')+'</div>';
+    if(x.busy)return h+'<p class="hint">Đang tìm nhánh merge của case…</p></div>';
+    if(x.err)return h+'<p class="hint">'+esc(x.err)+'</p>'+(window.aqDesktop&&aqDesktop.tfs&&aqDesktop.tfs.login?'<div><button type="button" class="btn" data-rt="tfslogin">Đăng nhập TFS</button></div>':'')+'</div>';
+    var d=x.d;if(!d)return h+'<p class="hint">Chưa đọc.</p></div>';
+    var ST={active:'chưa merge',completed:'đã merge',abandoned:'đã bỏ'};
+    h+='<p class="rt2-cw'+(d.pr.some(function(p){return p.trang_thai==='active';})||!d.pr.length?' warn':'')+'">'+esc(d.ket_luan)+'</p>';
+    d.pr.forEach(function(p){var n=p.file.length;h+='<details class="rt2-pr"><summary><span class="rt2-prs '+esc(p.trang_thai)+'">'+esc(ST[p.trang_thai]||p.trang_thai)+'</span> <b>'+esc(p.repo)+' #'+esc(p.so)+'</b> '+esc(p.tieu_de)+' <span class="hint">'+n+' file</span></summary>'+
+      '<p class="hint mono">'+esc(p.nhanh)+' → '+esc(p.vao)+' · '+esc(p.nguoi)+'</p><ul>'+p.file.slice(0,30).map(function(f){return '<li><span class="mono">'+esc(f.file.split('/').slice(-2).join('/'))+'</span> <span class="hint">'+(f.them===undefined?'':'+'+f.them+' −'+f.bot)+((f.ham||[]).length?' · '+esc(f.ham.slice(0,4).join(', ')):'')+'</span></li>';}).join('')+(n>30?'<li class="hint">… còn '+(n-30)+' file</li>':'')+'</ul></details>';});
+    var a=d.phan_tich||{};if((a.loai||[]).length)h+='<div class="rt2-outr"><span class="k">Sửa ở phần</span>'+esc(a.loai.map(function(l){return l.ten+' ('+l.so_file+' file)';}).join(' · '))+'</div>';
+    if((a.menu||[]).length)h+='<div class="rt2-outr top"><span class="k">Màn hình</span><ul>'+a.menu.slice(0,8).map(function(m){return '<li><span class="mono">'+esc(m.ma)+'</span> '+esc(String(m.duong_dan).trim())+(m.qua?' <span class="hint">qua '+esc(m.qua)+'</span>':'')+'</li>';}).join('')+(a.menu.length>8?'<li class="hint">và '+(a.menu.length-8)+' menu khác</li>':'')+'</ul></div>';
+    if((a.trang_web||[]).length)h+='<div class="rt2-outr top"><span class="k">Trang web</span><span class="mono">'+esc(a.trang_web.slice(0,5).join(' · '))+'</span></div>';
+    return h+'</div>';}
   function rtOutcome(a){if(!a)return null;var t=(a.c.title||'')+'\n'+a.T.req,mp=a.menu?null:rtMap(a),menu=a.menu||(mp&&mp.menu?mp.menu.path:'');
     var ttl=String(a.c.title||'').replace(/^\[\d+\]\s*:?\s*/,''),where=menu?'menu '+menu:'chỗ KH phản ánh ('+(ttl.length>70?ttl.slice(0,68)+'…':ttl)+')',perf=RT_PERF.test(t),ex=[];
     if(perf)ex.push((RT_SVPICK.test(t+'\n'+menu)?'Ở '+where+' chọn SV (nút … → Chọn): dữ liệu hiện ra nhanh':'Ở '+where+' thao tác ra dữ liệu nhanh')+' – "Thời gian mở form" ở thanh dưới đáy Edusoft (bật bằng Ctrl+Shift+T) ghi số giây nhỏ, dữ liệu đủ, không treo / không báo hết thời gian.');
@@ -12036,10 +12714,10 @@ QUAY VIDEO (TÙY CHỌN)
     if(fx&&fx.ok){if(fx.menu){menu=fx.menu;where='menu '+menu;}rtFixPlan(a,'',fx).forEach(function(x){if(x.g==='check'&&ex.indexOf(x.t)<0)ex.push(x.t);});}
     else a.need.forEach(function(s){if(perf&&RT_PERF.test(s))return;var x=rtCheckOf(s);if(ex.indexOf(x)<0)ex.push(x);});
     return {perf:perf,menu:menu,where:where,expect:ex.slice(0,fx&&fx.ok?6:4),fix:!!(fx&&fx.ok)};}
-  function rtOutHtml(id,a,pf){var o=rtOutcome(a);if(!o)return '';
+  function rtOutHtml(id,a,pf){var o=rtOutcome(a);if(!o)return '';var rows=rtOutRows(id,o);
     return '<div class="rt2-out"><div class="rt2-uh">Đọc xong case → cần kiểm gì</div>'+
       '<div class="rt2-outr"><span class="k">Kiểm ở</span><b>'+esc(RT_PFS[pf]||pf)+'</b> · '+esc(o.where)+'</div>'+
-      '<div class="rt2-outr top"><span class="k">Đầu ra cần đạt</span><ul>'+(o.expect.length?o.expect.map(function(x){return '<li>'+esc(x)+'</li>';}).join(''):'<li class="hint">chưa xác định – đọc lại yêu cầu KH / ảnh</li>')+'</ul></div>'+
+      '<div class="rt2-outr top"><span class="k">Đầu ra cần đạt</span><ul>'+(rows.length?rows.map(function(x){return '<li>'+esc(x.t)+' <span class="rt2-src">'+esc(x.src)+'</span>'+(x.how?'<div class="hint">Cách kiểm: '+esc(x.how)+'</div>':'')+'</li>';}).join(''):'<li class="hint">chưa xác định – đọc lại yêu cầu KH / ảnh</li>')+'</ul></div>'+
       '<p class="hint">'+(o.fix?'Đầu ra lấy từ <b>Chi tiết xử lý</b>, <b>Trả lời KH</b>, <b>các lần test trước</b> và cách test trong KB. ':'')+'Tiếp theo: plan test = <b>môi trường</b> + <b>tài khoản</b> → <b>các bước thao tác</b> cụ thể → so với đầu ra trên.</p>'+
       '<div class="rt2-foot"><button type="button" class="btn primary" data-rtstep="soan">Tiếp: Bảng kiểm tra →</button></div></div>';}
   var RT_GV={prep:['Chuẩn bị thêm',''],repro:['Thao tác','bước người test / bộ test làm'],check:['Đầu ra cần đạt','so với kết quả sau khi dev xử lý'],reg:['Kiểm thêm','']};
@@ -12368,6 +13046,9 @@ QUAY VIDEO (TÙY CHỌN)
           var ta=document.querySelector('#rtMain textarea[data-rtpi="'+(at+1)+'"]');if(ta)ta.focus();}return;}
       if(act==='verdict'){rtVerdict();return;}
       if(act==='reqfull'){if(RT.cur){RT.reqFull[RT.cur]=!RT.reqFull[RT.cur];renderRetest();}return;}
+      if(act==='webtay'){RT.webTay=true;rtRunPlan(b.getAttribute('data-id'));return;}
+      if(act==='codereload'){if(RT.cur){rtCodeLoad(RT.cur,true);renderRetest();}return;}
+      if(act==='tfslogin'){var tl=window.aqDesktop&&aqDesktop.tfs;if(tl&&tl.login){var ic=RT.cur;tl.login().then(function(q){if(q&&q.ok){rtCodeLoad(ic,true);renderRetest();}});}return;}
       if(act==='detreload'){if(RT.cur)rtDetail(RT.cur,true);return;}
       if(act==='saveq'){var v=(document.getElementById('rtQPath')||{}).value||'',cp=(document.getElementById('rtCPath')||{}).value||'';v=v.trim();cp=cp.trim();
         if((v&&!/^\/cs\//.test(v))||(cp&&(!/^\/cs\//.test(cp)||cp.indexOf('{id}')<0))){RT.wErr='Đường dẫn phải bắt đầu bằng /cs/ (chi tiết case phải có {id}).';renderRetest();return;}
@@ -13561,7 +14242,7 @@ QUAY VIDEO (TÙY CHỌN)
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.16-02';
+  var KITVER='2026.12.24-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
@@ -13570,6 +14251,29 @@ QUAY VIDEO (TÙY CHỌN)
   function kitScenFiles(codes){var o={},l=kitScens();SC.items.forEach(function(x){if(x.product==='edusoft'&&codes&&codes.indexOf(x.code)>=0&&l.indexOf(x)<0)l.push(x);});l.forEach(function(it){o['scenarios/'+it.code+'.json']=JSON.stringify({id:it.id,code:it.code,title:it.title||'',product:'edusoft',module:modOf(it),menu:it.menu||'',version:it.version||DEFAULT_VERSION,
       steps:(it.steps||[]).slice(),auto:(it.auto||[]).slice(),expected:it.expected||'',vars:it.vars||{},
       altFlows:(it.altFlows||[]).map(function(a){var o={name:a.name||'',condition:a.condition||'',steps:a.steps||[],expected:a.expected||'',auto:a.auto||[]};['needs','always','after'].forEach(function(k){if(a[k]!==undefined)o[k]=a[k];});return o;}),release:kitRelFor(it)},null,1);});return o;}
+  /* Bảng nhãn → AutomationId gửi kèm kịch bản (uiMap): tra edusoft-catalog.json theo các menu kịch bản mở (menu:/menu_time:, it.menu).
+     Mỗi menu: [nhãn, id, 'o' = ô khung nhập (views.luoi.o + nhãn cột cùng MaField; forms.o) | 'nut' = nút form vẽ tay (forms.nut)].
+     Bộ test dùng khi lệnh ghi nhãn (type: Lý do quyết định = …) – nhãn ô Edusoft không có trong cây UIA, id thì có. */
+  async function kitCatGet(){if(typeof MH!=='undefined'&&MH.cat)return MH.cat;
+    try{var r=await fetch('edusoft-catalog.json');if(!r.ok)return null;var j=await r.json();
+      if(typeof MH!=='undefined'&&!MH.cat){MH.cat=j;try{mhIndex();}catch(e){}}return j;}catch(e){return null;}}
+  function kitUiMap(cat,sc){var kn=function(x){return String(x==null?'':x).normalize('NFC').toLowerCase().replace(/\s+/g,' ').trim();},
+      kp=function(x){return String(x||'').split('/').map(kn).filter(Boolean).join('/');},paths=[],byPath={},byLeaf={},out={};
+    if(sc.menu)paths.push(sc.menu);
+    var scan=function(list){(list||[]).forEach(function(a){(Array.isArray(a)?a:[a]).forEach(function(c){var m=/^\s*(menu|menu_time)\??\s*:\s*(.+)$/i.exec(String(c||''));if(m)paths.push(m[2].trim());});});};
+    scan(sc.auto);(sc.altFlows||[]).forEach(function(a){scan(a.auto);});
+    (cat.menus||[]).forEach(function(m){byPath[kp(m.path)]=m;var lf=kn(m.path.split('/').pop());(byLeaf[lf]=byLeaf[lf]||[]).push(m);});
+    paths.forEach(function(p){if(out[p]||/\{/.test(p))return;var m=byPath[kp(p)];if(!m){var c=byLeaf[kn(p.split('/').pop())]||[];if(c.length===1)m=c[0];}
+      if(!m)return;var rows=[],seen={},add=function(lb,id,k){lb=String(lb||'').trim();id=String(id||'').trim();
+        if(!lb||!/^[A-Za-z_][\w.]*$/.test(id)||seen[k+'|'+kn(lb)+'|'+id])return;seen[k+'|'+kn(lb)+'|'+id]=1;rows.push([lb,id,k]);};
+      (m.views||[]).forEach(function(vk){var v=cat.views&&cat.views[vk];if(!v)return;(v.luoi||[]).forEach(function(g){var lab={};
+        (g.cot||[]).forEach(function(c){if(c&&!lab[c[1]])lab[c[1]]=c[0];});(g.o||[]).forEach(function(f){add(lab[f],f,'o');});});});
+      var f=m.fm&&cat.forms?cat.forms[m.fm]:null;if(f){(f.o||[]).forEach(function(o){add(o[2],o[0],'o');});(f.nut||[]).forEach(function(n){add(n[1],n[0],'nut');});}
+      if(rows.length)out[p]=rows;});
+    return out;}
+  async function kitAddUiMap(files){var cat=await kitCatGet();if(!cat)return;
+    Object.keys(files).forEach(function(k){if(!/^scenarios\/[^\/]+\.json$/.test(k))return;
+      try{var s=JSON.parse(files[k]),mp=kitUiMap(cat,s);if(Object.keys(mp).length){s.uiMap=mp;files[k]=JSON.stringify(s,null,1);}}catch(e){}});}
   function kitCodeFiles(){return {'aqrun.py':kitText('kit-aqrun'),'aq-agent.py':kitText('kit-agent'),'cai-dat.bat':kitText('kit-caidat'),'chay-test.bat':kitText('kit-chaytest'),'quen-mat-khau.bat':kitText('kit-quenmk'),'aq-mcp.py':kitText('kit-mcp'),'HUONG-DAN.txt':kitText('kit-huongdan')};}
   var TOAST={t:null};
   function toast(msg,kind,ms){var el=document.getElementById('aqToast');if(!el||!msg)return;el.querySelector('span').textContent=msg;el.className='aq-toast '+(kind||'');
@@ -13580,10 +14284,12 @@ QUAY VIDEO (TÙY CHỌN)
   function withTimeout(p,ms){return Promise.race([Promise.resolve(p).catch(function(){}),new Promise(function(res){setTimeout(res,ms);})]);}
   async function brTry(){if(!MCP||BR.state==='ok'||BR.state==='off'||BR.state==='checking')return;await withTimeout(brCheck(false),5000);}
   async function kitRunReq(codes,opts){codes=codes&&codes.length?codes:['CHUNG-001'];opts=opts||{};KIT.err='';KIT.msg='';var hd=codes[0]==='--thu-desktop-an',cq=codes[0]==='--chi-quay';
-    var r=Object.assign({},myRunner()||{},opts.runner||{});if(!r.path){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
+    var r=Object.assign({},myRunner()||{},opts.runner||{}),chiWeb=opts.files&&Object.keys(opts.files).every(function(k){return /"noEdusoft": ?true/.test(opts.files[k]);});if(!r.path&&!chiWeb){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
     if(!kitScens().length&&!opts.files){KIT.err='Không tìm thấy kịch bản CHUNG-001 (đăng nhập).';renderRunner();return;}
     var cfg=kitCfg(r);delete cfg.generatedAt;if(opts.cfg)Object.keys(opts.cfg).forEach(function(k){cfg[k]=opts.cfg[k];});var now=new Date().toISOString();
-    var body={format:'aq-autotest-update/1',kitVersion:KITVER,generatedAt:now,replaceScenarios:true,files:Object.assign({},kitCodeFiles(),kitScenFiles(codes),opts.files||{}),config:cfg,
+    var files=Object.assign({},kitCodeFiles(),kitScenFiles(codes),opts.files||{});
+    try{await kitAddUiMap(files);}catch(e){}                       /* không tải được danh mục → chạy như cũ (tìm theo nhãn) */
+    var body={format:'aq-autotest-update/1',kitVersion:KITVER,generatedAt:now,replaceScenarios:true,files:files,config:cfg,
       run:{codes:codes,requestedAt:now,requestedBy:SC.me||null}};
     if(BR.state==='ok'){KIT.busy=true;KIT.prog='Đang gửi lệnh tới máy chạy test…';renderRunner();
       try{var sr=(await MCP.callTool(BRS,'send',{payload:body},{cache:false})).payload||{};
@@ -14059,17 +14765,34 @@ QUAY VIDEO (TÙY CHỌN)
         (r.length?'<table class="mh-tbl"><tbody>'+r.map(function(x){return '<tr><td><span class="mh-lv '+x.lv+'">'+lvName[x.lv]+'</span></td><td class="hint">'+esc(x.where)+'</td><td><div class="mh-cmd">'+esc(x.cmd)+'</div><div class="hint">'+esc(x.msg)+'</div></td></tr>';}).join('')+'</tbody></table>':'')+'</div>';}).join('');
     return '<div class="card"><div class="list-head"><div><h3>Kiểm tra lệnh auto ('+list.length+' kịch bản Edusoft có lệnh)</h3><p>Đối chiếu menu:, tên lưới sau @, tên cột, ô #MaField với danh mục gốc. “Lỗi” = menu không có; “cảnh báo” = tên lưới/cột không thấy hoặc lưới tắt nút; “lưu ý” = ô riêng của form, cần xem ui-*.txt.</p></div></div>'+
       '<div class="mh-sum"><span>lỗi <b>'+tot.loi+'</b></span><span>cảnh báo <b>'+tot.canh+'</b></span><span>lưu ý <b>'+tot.luuy+'</b></span></div>'+(rows||'<p class="hint" style="padding:16px">Chưa có kịch bản Edusoft nào có lệnh auto.</p>')+'</div>';}
+  /* Trang web (web-catalog.json, tools/danh_muc_web.py – đọc từ source Netweb + app web mới): trang → ô nhập, nút, cột; bấm để chép lệnh web_… */
+  var MH_SP={'web-main':'Netweb SV / GV','web-admin':'Netweb quản trị','web-logon':'Netweb đăng nhập'};
+  function mhWebLoad(){if(MH.web||MH.wl)return;MH.wl=true;fetch('web-catalog.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){MH.web=j.trang;}).catch(function(e){MH.werr='Không tải được danh mục trang web ('+((e&&e.message)||e)+').';MH.web=[];}).then(function(){MH.wl=false;renderMH();});}
+  function mhWebRail(rail){var c={};(MH.web||[]).forEach(function(t){c[t.sp]=(c[t.sp]||0)+1;});MH.wsp=MH.wsp||'web-main';
+    rail.innerHTML='<h4>TRANG WEB</h4>'+Object.keys(c).sort(function(a,b){return (/^web-/.test(b)?1:0)-(/^web-/.test(a)?1:0)||a.localeCompare(b);}).map(function(k){return '<button type="button" class="mod-item'+(MH.wsp===k?' on':'')+'" data-mhwsp="'+esc(k)+'"><span class="mc">'+esc(k.replace('web-','').toUpperCase())+'</span><span class="mn">'+esc(MH_SP[k]||'App web '+k)+'</span><span class="mk">'+c[k]+'</span></button>';}).join('');}
+  function mhWebHtml(){if(!MH.web){mhWebLoad();return '<div class="card"><p class="hint" style="padding:18px">Đang tải danh mục trang web…</p></div>';}
+    if(MH.werr)return '<div class="card"><p class="hint" style="padding:18px">'+esc(MH.werr)+'</p></div>';
+    var q=mhN(MH.q),ds=[];MH.web.forEach(function(t,i){if(q?mhN([t.td,t.url,t.src].concat((t.o||[]).map(function(o){return o[0]+' '+o[2];}),t.nut||[],t.cot||[]).join(' ')).indexOf(q)>=0:t.sp===MH.wsp)ds.push([t,i]);});
+    var chip=function(l,f){return (l||[]).map(function(x){return '<span class="mh-chip" data-mhcopy="'+esc(f(x))+'" title="Chép: '+esc(f(x))+'">'+esc(typeof x==='string'?x:(x[0]||'#'+x[2]))+'</span>';}).join('');},
+      row=function(n,h){return h?'<div style="margin-top:8px"><span class="hint">'+n+':</span> '+h+'</div>':'';};
+    return '<div class="card"><div class="list-head"><div><h3>'+(q?'Kết quả tìm “'+esc(MH.q)+'” ('+ds.length+')':esc(MH_SP[MH.wsp]||'App web '+MH.wsp)+' · '+ds.length+' trang')+'</h3><p>Đọc từ source – bấm trang để xem ô, nút, cột; bấm vào tên để chép lệnh test web. Trường có bản riêng thì dùng <span class="mono">web_scan:</span> để đọc đúng trang đang mở.</p></div></div><div class="mh-list">'+
+      ds.slice(0,300).map(function(d){var t=d[0],on=MH.wsel===d[1];return '<button type="button" class="mh-row'+(on?' on':'')+'" data-mhwsel="'+d[1]+'"><span class="mc">'+esc(t.sp.replace('web-',''))+'</span><span class="mp">'+esc((t.td?t.td+' · ':'')+t.url)+'</span><span class="mk">'+(t.o||[]).length+' ô · '+(t.nut||[]).length+' nút · '+(t.cot||[]).length+' cột</span></button>'+
+        (on?'<div class="mh-sec"><h4>'+esc(t.td||t.url)+' '+mhCopyBtn('web: '+t.url,'chép web:')+'</h4>'+row('Ô nhập',chip(t.o,function(o){var n=o[0]||'#'+o[2];return o[1]==='tick'?'web_tick: '+n:(o[1]==='chọn'?'web_choose: ':'web_type: ')+n+' = ';}))+
+          row('Nút',chip(t.nut,function(x){return 'web_click: '+x;}))+row('Tab',chip(t.tab,function(x){return 'web_click: '+x;}))+row('Cột',chip(t.cot,function(x){return 'web_has: '+x;}))+'</div>':'');}).join('')+
+      (ds.length?'':'<p class="hint" style="padding:14px">Không có trang nào khớp.</p>')+'</div></div>';}
   function renderMH(){var main=$('#mhMain'),rail=$('#mhRail');if(!main)return;
     $$('#mhTab button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===MH.tab);});
     if(!MH.cat){rail.innerHTML='';main.innerHTML='<div class="card"><p class="hint" style="padding:18px">'+esc(MH.err||'Đang tải danh mục màn hình…')+(MH.err?' <button type="button" class="btn sm" data-mhreload>Thử lại</button>':'')+'</p></div>';return;}
-    rail.innerHTML=mhRailHtml();main.innerHTML=MH.tab==='kt'?mhKtHtml():mhTraHtml();}
+    rail.innerHTML=mhRailHtml();if(MH.tab==='web'){mhWebRail(rail);main.innerHTML=mhWebHtml();return;}main.innerHTML=MH.tab==='kt'?mhKtHtml():mhTraHtml();}
   $$('.nav-item[data-page="screens"]').forEach(function(n){n.addEventListener('click',function(){if(!MH.cat)mhLoad();else renderMH();});});
   $('#mhTab').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b)return;MH.tab=b.getAttribute('data-v');renderMH();});
-  var mhT=null;$('#mhSearch').addEventListener('input',function(e){MH.q=e.target.value;clearTimeout(mhT);mhT=setTimeout(function(){if(MH.tab!=='tra'){MH.tab='tra';}renderMH();},180);});
+  var mhT=null;$('#mhSearch').addEventListener('input',function(e){MH.q=e.target.value;clearTimeout(mhT);mhT=setTimeout(function(){if(MH.tab!=='tra'&&MH.tab!=='web'){MH.tab='tra';}renderMH();},180);});
   $('#page-screens').addEventListener('click',function(e){
     var c=e.target.closest('[data-mhcopy]');if(c){var t=c.getAttribute('data-mhcopy');
       var done=function(){toast('Đã chép: '+t,'ok',3500);};
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){prompt('Chép lệnh:',t);});else prompt('Chép lệnh:',t);return;}
+    var ws=e.target.closest('[data-mhwsp]');if(ws){MH.wsp=ws.getAttribute('data-mhwsp');MH.wsel=null;MH.q='';$('#mhSearch').value='';renderMH();return;}
+    var wp=e.target.closest('[data-mhwsel]');if(wp){var wi=+wp.getAttribute('data-mhwsel');MH.wsel=MH.wsel===wi?null:wi;renderMH();return;}
     var p=e.target.closest('[data-mhph]');if(p){MH.ph=p.getAttribute('data-mhph');MH.q='';MH.sel=null;MH.tab='tra';$('#mhSearch').value='';renderMH();return;}
     var r=e.target.closest('[data-mhsel]');if(r){MH.sel=MH.sel===r.getAttribute('data-mhsel')?null:r.getAttribute('data-mhsel');var m=MH.idx.code[MH.sel];if(m)MH.ph=m.ph;renderMH();return;}
     if(e.target.closest('[data-mhreload]'))mhLoad();});

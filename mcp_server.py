@@ -112,6 +112,10 @@ TOOLS = [
                                          "màn hình / menu ảnh hưởng, chữ mới trên màn hình, gợi ý cần kiểm. Chỉ đọc. Dùng sau acs_case, trước khi viết đầu ra.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "link": {"type": "array", "items": {"type": "string"}, "description": "link pull request dán trong case (nếu có)"},
                                                       "co_diff": {"type": "boolean", "description": "kèm nội dung diff (mặc định có)"}}, "required": ["ma_case"]}},
+    {"name": "man_hinh", "description": "Component của màn hình Edusoft / trang web AQTech (đọc từ source): ô nhập + id, nút, cột lưới, tab, đường dẫn. "
+                                        "Dùng để viết bước test và đầu ra trỏ đúng tên ô, nút, cột có thật – không đoán tên.",
+     "inputSchema": {"type": "object", "properties": {"tim": _s("tên / mã menu, tiêu đề hoặc đường dẫn trang, vd 'Danh mục form đánh giá', '#/hocphi'"),
+                                                      "noi": _s("chỉ tìm ở", ["edusoft", "web"])}, "required": ["tim"]}},
     {"name": "acs_anh", "description": "XEM ảnh trong một case ACS (ảnh KH / BA / Dev chụp, chỉ đọc). so = số thứ tự trong acs_case.anh; "
                                        "không truyền = các ảnh đầu (tối đa 4). Ảnh thu nhỏ để đọc được chữ trên màn hình.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "so": {"type": "array", "items": {"type": "integer"}, "description": "vd [1, 2]"}},
@@ -425,6 +429,18 @@ def catalog_all(S):
         except Exception:
             c = {"menus": [], "khung": {}}
         S._CAT = c
+    return c
+
+
+def web_all(S):
+    """Danh mục trang web (web/web-catalog.json, tools/danh_muc_web.py): [{sp, url, td, o, nut, cot, tab, src}]"""
+    c = getattr(S, "_WCAT", None)
+    if c is None:
+        try:
+            c = json.loads((S.WEB / "web-catalog.json").read_text("utf-8"))["trang"]
+        except Exception:
+            c = []
+        S._WCAT = c
     return c
 
 
@@ -1052,9 +1068,40 @@ def t_case_code(S, a):
     import code_case
     c = catalog_all(S)
     try:
-        return code_case.doc_case(str(a.get("ma_case") or "").strip(), a.get("link") or [], c["menus"], a.get("co_diff") is not False, c["khung"])
+        return code_case.doc_case(str(a.get("ma_case") or "").strip(), a.get("link") or [], c["menus"], a.get("co_diff") is not False, c["khung"], web_all(S))
     except code_case.LoiTfs as e:
         raise ToolError(str(e))
+
+
+def t_man_hinh(S, a):
+    """Component của màn hình Edusoft / trang web theo tên – để viết bước test trỏ đúng ô, nút, cột có thật."""
+    import code_case
+    q = code_case.bo_dau(a.get("tim") or "")
+    if len(q) < 3:
+        raise ToolError("Nhập ít nhất 3 ký tự: tên menu, mã menu, tiêu đề hoặc đường dẫn trang")
+    noi, tu, out = a.get("noi") or "", set(q.split()), []
+
+    def diem(t):
+        t = code_case.bo_dau(t)
+        return 100 if q == t else 60 if q in t else 40 * len(tu & set(t.split())) // max(1, len(tu))
+    if noi != "web":
+        try:
+            d = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))
+        except Exception:
+            d = {"menus": [], "views": {}, "forms": {}}
+        for s, m in sorted(((max(diem(m["path"].split("/")[-1]), diem(m["ma"]), diem(m["path"]) - 5), m) for m in d["menus"]), key=lambda x: -x[0])[:4]:
+            if s < 30:
+                break
+            f = d["forms"].get(m.get("fm") or "", {})
+            out.append({"noi": "edusoft", "ma": m["ma"], "menu": m["path"], "o": [{"ten": x[2] if len(x) > 2 else "", "id": x[0]} for x in f.get("o", [])][:40],
+                        "nut": [x[1] for x in f.get("nut", [])][:30],
+                        "luoi": [{"ten": g.get("td"), "cot": [c[0] for c in g.get("cot", [])][:40], "o_nhap": g.get("o", [])[:40]} for v in m.get("views", [])[:3] for g in d["views"].get(v, {}).get("luoi", [])]})
+    if noi != "edusoft":
+        for s, t in sorted(((max(diem(t.get("td") or ""), diem(t["url"]), diem(t.get("src") or "") - 5), t) for t in web_all(S)), key=lambda x: -x[0])[:4]:
+            if s < 30:
+                break
+            out.append({"noi": "web", "san_pham": t["sp"], "url": t["url"], "tieu_de": t.get("td"), "o": t.get("o", []), "nut": t.get("nut", []), "cot": t.get("cot", []), "tab": t.get("tab", [])})
+    return {"ket_qua": out, "luu_y": "Nhãn đọc từ source – trường có bản riêng hoặc chỉnh định có thể khác."} if out else {"ket_qua": [], "luu_y": "Không thấy màn hình / trang nào khớp."}
 
 
 def t_case_doc_phan_tich(S, a):
@@ -1415,7 +1462,7 @@ def t_truong_hoc_case(S, a):
 
 HANDLERS = {"kb_tim": t_kb_tim, "kb_doc": t_kb_doc, "kb_anh": t_kb_anh, "kb_luu_anh": t_kb_luu_anh, "acs_anh": t_acs_anh, "kb_ghi": t_kb_ghi, "kb_phan_tich": t_kb_phan_tich, "kb_du_lieu": t_kb_du_lieu,
             "acs_toi": t_acs_toi, "acs_tim_case": t_acs_tim_case, "acs_case": t_acs_case, "acs_case_lien_quan": t_acs_case_lien_quan,
-            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich, "case_code": t_case_code,
+            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich, "case_code": t_case_code, "man_hinh": t_man_hinh,
             "retest_ds": t_retest_ds, "retest_doc_plan": t_retest_doc_plan, "retest_ghi_plan": t_retest_ghi_plan,
             "truong_hoc_case": t_truong_hoc_case}
 

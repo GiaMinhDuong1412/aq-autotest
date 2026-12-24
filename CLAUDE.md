@@ -143,7 +143,17 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   Phần vẽ tay của form (ô lọc, nút, **ràng buộc**: ô bắt buộc / điều kiện chặn + câu báo) ghép từ bản trích source:
   `tools/gan_form_tay.py <trich-tat-ca.zip>` (chạy sau `lap_danh_muc.py`); ô bắt buộc (*) + độ dài tối đa của lưới dựng từ CSDL:
   `tools/gan_bat_buoc.py <aqdata>` (AQFileField.AllowNull = 0). Nghiệp vụ từng phân hệ: skill `tailieu-edusoft/nghiep-vu/`.
-  Bản claude.ai publish kèm file này (`files: {"edusoft-catalog.json": "web/edusoft-catalog.json"}`).
+  Bản claude.ai publish kèm file này (`files`: `edusoft-catalog.json` và `web-catalog.json` từ `web/`).
+- **Đọc ngược source (24/12)** – source thật trên TFS (chỉ GET; từ cloud dùng `https://portal.aqtech.vn/tfs/AQ` cổng 443, gọi repo theo **id**), không dịch ngược DLL:
+  `tools/lien_ket_view.py <src> --trich <zip> --json web/edusoft-catalog.json` (chạy sau `gan_form_tay.py`) nối menu → view từ `CallSourceView` / `ViewList.X` / lớp cha, ghi `khung`;
+  `tools/danh_muc_web.py <src>` → `web/web-catalog.json` (Netweb Angular + app web Next.js: trang → đường dẫn, tiêu đề, ô, nút, cột, tab; tab "Trang web" ở Màn hình Edusoft).
+  **Không** chép source vào repo, chỉ nhãn / tên điều khiển.
+  **Code theo case**: `code_case.py` (CLI `python code_case.py <mã case>`; MCP `case_code`; `api/kit/case_code`) tìm nhánh / PR mang mã case ở Source.NET, AQNewWeb, edunetcore → phần đã sửa, menu, trang web
+  (`trang_mo`), chữ mới, đã merge chưa. App gọi TFS bằng phiên đăng nhập của người dùng (`desktop/src/tfs.js` `get`, chỉ `/_apis/git/`), máy chủ / cloud dùng `TFS_TOKEN`. Bỏ qua `*.config`, che dòng giống mật khẩu.
+  Trang Test case ACS: khung "Code đã sửa" (`rtCodeHtml`), nguồn S từ code, luật L8, chấm C9; MCP `case_ghi_phan_tich` bắt buộc `dau_ra` [{noi_dung, cach_kiem, nguon}]; MCP `man_hinh` tra ô / nút / cột có thật.
+- **Test web** (kit, class `Web`; `noEdusoft` + `webUrl` trong kịch bản): lệnh `web:`, `web_click:`, `web_save:`, `web_type:`, `web_choose:`, `web_tick:`, `web_has:`, `web_expect:`, `web_absent:`, `web_row:`, `web_scan:`
+  (đọc mọi component trang đang mở → `web-<tên>.json`), `web_shot:`. Dùng Playwright + Edge / Chrome có sẵn (tự `pip install` lần đầu), hồ sơ trình duyệt riêng `<bộ test>/web-ho-so`; người test **tự đăng nhập**, bộ test không đọc /
+  gõ mật khẩu; chỉ mở cùng máy chủ với `webUrl`; nút đổi dữ liệu → nhờ người test bấm (`web_save` tự bấm Lưu của dữ liệu test, Xóa / Thanh toán luôn do người). Plan web → `rtAdhocWeb`. Thử: `python tools/thu_web.py`.
 - `kb/` – **knowledge base nghiệp vụ** (vault Obsidian): phân hệ **liên kết qua dữ liệu** – `00 Bản đồ phân hệ.md` (chuỗi + sơ đồ mermaid),
   `Phan-he/<mã ACS>.md` (Properties `nhan_tu`/`dua_sang`, mục Nhận dữ liệu từ / Tạo ra / Đưa sang / Sửa ở đây → kiểm lại, phần Edusoft / web),
   `Du-lieu/<tên>.md` (`tao_o`, `dung_o`, menu, trên web), `San-pham/`, `Truong/`, `Repo-coder/`, `Cach-test/`; `test_tren`: web|edusoft|app|api|mau-in;

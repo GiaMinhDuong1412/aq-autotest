@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.24-01"
+KIT_VERSION = "2026.12.24-02"
 from pathlib import Path
 
 
@@ -2454,6 +2454,229 @@ EX_PAT = re.compile(r"exception|object reference|stack ?trace|lỗi hệ thống
 
 
 # ---------------------------------------------------------------- lượt chạy
+# ------------------------------------------------------------------ test web (Netweb, app web mới)
+WEB_SCAN = r"""() => {
+  const T=t=>String(t||'').replace(/\s+/g,' ').trim(), vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0.05;};
+  const S='button,a[href],a.btn,[role=button],input:not([type=hidden]),select,textarea,ng-select,mat-select,p-dropdown,[role=combobox],[role=tab],[role=menuitem],[role=option],.ng-option,[role=checkbox],[role=switch],th,[role=columnheader],[contenteditable=true]';
+  document.querySelectorAll('[data-aqid]').forEach(e=>e.removeAttribute('data-aqid'));
+  const own=e=>{const c=e.cloneNode(true);c.querySelectorAll('input,select,textarea,button,svg,i,[data-aqid]').forEach(x=>x.remove());return T(c.textContent);};
+  const nhan=e=>{let a=T(e.getAttribute('aria-label'));if(a)return a;
+    const by=e.getAttribute('aria-labelledby');if(by){a=T(by.split(/\s+/).map(i=>{const x=document.getElementById(i);return x?x.textContent:'';}).join(' '));if(a)return a;}
+    if(e.id){const l=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(l&&T(l.textContent))return T(l.textContent);}
+    const l=e.closest('label');if(l&&own(l))return own(l);
+    let p=e.parentElement;for(let i=0;i<4&&p;i++,p=p.parentElement){if(p.querySelectorAll('input:not([type=hidden]),select,textarea,ng-select,mat-select').length>(e.matches('ng-select,mat-select,[role=combobox]')?2:1))break;
+      const q=p.querySelector('label,legend,[class*=label i]');if(q&&!q.contains(e)&&own(q))return own(q);}
+    a=T(e.getAttribute('placeholder')||(e.querySelector&&(e.querySelector('[placeholder],.ng-placeholder')||{}).placeholder)||T((e.querySelector('.ng-placeholder')||{}).textContent)||e.getAttribute('title'));if(a)return a;
+    const pr=e.previousElementSibling||(e.parentElement&&e.parentElement.previousElementSibling);const t=pr&&!pr.querySelector('input,select,button')?T(pr.textContent):'';return t.length<=60?t:'';};
+  const out=[];let n=0;
+  document.querySelectorAll(S).forEach(e=>{if(!vis(e))return;const tg=e.tagName.toLowerCase(),ro=e.getAttribute('role')||'',ty=(e.type||'').toLowerCase();
+    if(e.parentElement&&e.parentElement.closest('ng-select,mat-select,p-dropdown'))return;
+    let k='nut',t='';if(tg==='th'||ro==='columnheader')k='cot';else if(ro==='tab')k='tab';else if(ro==='option'||e.classList.contains('ng-option')||ro==='menuitem')k='muc';
+    else if(ty==='checkbox'||ty==='radio'||ro==='checkbox'||ro==='switch')k='tick';else if(tg==='select'||tg==='ng-select'||tg==='mat-select'||tg==='p-dropdown'||ro==='combobox'||e.getAttribute('aria-haspopup')==='listbox')k='chon';
+    else if((tg==='input'&&!/^(button|submit|reset|image)$/.test(ty))||tg==='textarea'||e.isContentEditable)k='o';else if(tg==='a')k='link';
+    t=(k==='o'||k==='chon'||k==='tick')?nhan(e):T(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title'));
+    const id='a'+(++n);e.setAttribute('data-aqid',id);const b=e.getBoundingClientRect(),dl=e.closest('[role=dialog],.modal.show,.modal.in,mat-dialog-container,[aria-modal=true]');
+    let vg='',q=e.parentElement;for(let i=0;i<9&&q&&!vg;i++,q=q.parentElement){const h=q.querySelector(':scope > .card-header,:scope > .modal-header,:scope > header h1,:scope > h1,:scope > h2,:scope > h3,:scope > h4,:scope > h5,:scope > legend');if(h&&!h.contains(e))vg=T(h.textContent).slice(0,90);}
+    out.push({id,k,t:t.slice(0,140),khoa:e.getAttribute('formcontrolname')||e.name||e.id||'',mat:ty==='password',tat:!!(e.disabled||e.getAttribute('aria-disabled')==='true'),dl:!!dl,vg,x:Math.round(b.x),y:Math.round(b.y),gt:ty==='password'?'':(k==='o'?String(e.value||'').slice(0,80):k==='tick'?String(!!e.checked):'')});});
+  return out;}"""
+WEB_DOI = re.compile(r"^(lưu|ghi|cập nhật|xóa|xoá|gửi|nộp|đăng ký|hủy|huỷ|duyệt|xác nhận|thanh toán|đóng học phí|thu |khóa|khoá|mở khóa|gia hạn|từ chối|đồng ý|"
+                     r"thêm|tạo|import|tải lên|save|delete|submit|confirm|pay|approve|register)", re.I)
+WEB_CAM = re.compile(r"xóa|xoá|thanh toán|đóng học phí|delete|\bpay\b", re.I)
+
+
+class Web:
+    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so: người test TỰ đăng nhập
+    một lần, bộ test không đọc / không lưu mật khẩu. Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
+
+    def __init__(self, goc):
+        self.goc = str(goc or "").strip()
+        self.host = self.host_of(self.goc)
+        self.pw = self.ctx = self.page = None
+
+    @staticmethod
+    def host_of(u):
+        m = re.match(r"^https?://([^/?#]+)", str(u or ""), re.I)
+        return m.group(1).lower() if m else ""
+
+    def start(self):
+        if self.page:
+            return
+        if not self.host:
+            raise RuntimeError("Kịch bản chưa có địa chỉ trang web test (webUrl)")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            import subprocess
+            CAP.show("Cài thư viện test web", "Lần đầu chạy web: đang cài Playwright (khoảng 1 phút)…")
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "playwright"], check=False, timeout=600)
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError:
+                raise RuntimeError("Chưa cài được thư viện test web – mở cmd chạy: python -m pip install playwright")
+        self.pw = sync_playwright().start()
+        opt = dict(headless=bool(os.environ.get("AQ_WEB_AN")), viewport=None if not os.environ.get("AQ_WEB_AN") else {"width": 1366, "height": 850},
+                   args=["--start-maximized"], locale="vi-VN")
+        loi = []
+        cach = [{"executable_path": os.environ["AQ_BROWSER"]}] if os.environ.get("AQ_BROWSER") else [{"channel": "msedge"}, {"channel": "chrome"}]
+        for c in cach:
+            try:
+                self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                break
+            except Exception as e:
+                loi.append(str(e).splitlines()[0][:120])
+        if not self.ctx:
+            raise RuntimeError("Không mở được Edge / Chrome để test web: " + " · ".join(loi))
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(15000)
+
+    def cho_yen(self, giay=12):
+        """Chờ trang tải xong: hết yêu cầu mạng (tối đa 5 giây), hết vòng xoay chờ."""
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=5000)
+        except Exception:
+            pass
+        han = time.time() + giay
+        while time.time() < han:
+            try:
+                if not self.page.evaluate("()=>[...document.querySelectorAll('ngx-spinner .ngx-spinner-overlay,.spinner-border,[class*=Loader-root],[class*=LoadingOverlay],[aria-busy=true]')].some(e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1&&getComputedStyle(e).visibility!=='hidden';})"):
+                    return
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+    def mo(self, u):
+        self.start()
+        u = str(u or "").strip()
+        if re.match(r"^https?://", u, re.I):
+            if self.host_of(u) != self.host:
+                raise RuntimeError("Không mở %s – chỉ test trên %s (địa chỉ trang test của plan)" % (self.host_of(u), self.host))
+        elif u.startswith("#"):
+            u = self.goc.split("#")[0].rstrip("/") + "/" + u
+        elif u.startswith("/"):
+            u = re.match(r"^https?://[^/?#]+", self.goc, re.I).group(0) + u
+        else:
+            u = self.goc
+        self.page.goto(u, wait_until="domcontentloaded", timeout=60000)
+        self.cho_yen()
+        if self.host_of(self.page.url) != self.host and not self.can_dang_nhap():
+            raise RuntimeError("Trang tự chuyển sang " + self.host_of(self.page.url) + " – không test tiếp")
+        return u
+
+    def can_dang_nhap(self):
+        """Đang ở trang đăng nhập (có ô mật khẩu, hoặc đã sang máy chủ đăng nhập)."""
+        try:
+            return self.host_of(self.page.url) != self.host or self.page.locator("input[type=password]:visible").count() > 0
+        except Exception:
+            return False
+
+    def quet(self):
+        """Component đang hiện trên trang: [{id, k: nut|link|o|chon|tick|tab|cot|muc, t: nhãn, khoa, vg: vùng, dl: trong hộp thoại, tat}]"""
+        return self.page.evaluate(WEB_SCAN)
+
+    def tim(self, ten, loai=None, vung="", timeout=12):
+        """Tìm component theo nhãn: hộp thoại trước → khớp đúng > bỏ dấu > đầu tên > chứa → đang bật → vị trí."""
+        han, vet = time.time() + timeout, []
+        while True:
+            ds = [c for c in self.quet() if not loai or c["k"] in loai]
+            if any(c["dl"] for c in ds):
+                trong = [c for c in ds if c["dl"]]
+            else:
+                trong = ds
+            for nhom in ([trong, ds] if trong is not ds else [ds]):
+                if vung:
+                    nhom = [c for c in nhom if any(fold(v) in fold(c["vg"]) for v in alts_of(vung))]
+                diem = []
+                for c in nhom:
+                    for i, n in enumerate(alts_of(ten)):
+                        if n.startswith("#"):
+                            d = 0 if c["khoa"] == n[1:] else None
+                        else:
+                            a, b = norm_label(c["t"]), norm_label(n)
+                            fa, fb = fold(a), fold(b)
+                            d = None if not a else 0 if a == b else 1 if fa == fb else 2 if fa.startswith(fb) else 3 if len(fb) >= 3 and fb in fa else None
+                        if d is not None:
+                            diem.append(((d, i, c["tat"], c["y"], c["x"]), c))
+                if diem:
+                    diem.sort(key=lambda x: x[0])
+                    top = diem[0]
+                    trung = [c for k, c in diem if k[:3] == top[0][:3] and c["id"] != top[1]["id"]]
+                    c = dict(top[1])
+                    c["ghi"] = "⚠ \"%s\" có %d chỗ ngang nhau – lấy chỗ đầu (vùng %s)" % (ten, len(trung) + 1, c["vg"] or "?") if trung else ""
+                    return c
+                vet = ds
+            if time.time() > han:
+                co = ", ".join(dict.fromkeys(c["t"][:40] for c in vet if c["t"]))[:400]
+                raise LookupError("Không thấy \"%s\"%s trên trang. Đang có: %s" % (ten, " @ " + vung if vung else "", co or "(trống)"))
+            time.sleep(0.4)
+
+    def el(self, c):
+        return self.page.locator('[data-aqid="%s"]' % c["id"]).first
+
+    def bam(self, c):
+        if c["tat"]:
+            raise RuntimeError("Nút \"%s\" đang mờ, không bấm được" % c["t"])
+        self.el(c).scroll_into_view_if_needed()
+        self.el(c).click()
+        self.cho_yen()
+
+    def go(self, c, v):
+        if c["mat"]:
+            raise RuntimeError("Bộ test không gõ mật khẩu – người test tự đăng nhập")
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        e.fill(v)
+        e.press("Tab")
+        self.cho_yen(3)
+
+    def chon(self, c, v):
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        if e.evaluate("e=>e.tagName") == "SELECT":
+            ds = e.evaluate("e=>[...e.options].map(o=>o.text.trim())")
+            k = [x for x in ds if norm(x) == norm(v)] or [x for x in ds if fold(v) in fold(x)]
+            if not k:
+                raise LookupError("Danh sách \"%s\" không có \"%s\". Có: %s" % (c["t"], v, ", ".join(ds)[:200]))
+            e.select_option(label=k[0])
+        else:
+            e.click()
+            time.sleep(0.4)
+            try:
+                m = self.tim(v, ("muc",), timeout=2.5)
+            except LookupError:                        # danh sách dài / nạp dần: gõ để lọc
+                self.page.keyboard.type(v, delay=30)
+                m = self.tim(v, ("muc",), timeout=6)
+            self.el(m).click()
+        self.cho_yen(5)
+
+    def chu(self):
+        return self.page.evaluate("()=>document.body.innerText+'\\n'+[...document.querySelectorAll('input,textarea')].filter(e=>e.type!=='password').map(e=>(e.value||'')+' '+(e.placeholder||'')).join('\\n')")
+
+    def co_chu(self, t, timeout=10):
+        han = time.time() + timeout
+        while True:
+            b = norm(self.chu())
+            if any(norm(x) in b for x in alts_of(t)):
+                return True
+            if time.time() > han:
+                return False
+            time.sleep(0.4)
+
+    def dong_bang(self, ma):
+        """Dòng của bảng có ô bằng / chứa mã → {cột: giá trị}."""
+        return self.page.evaluate(r"""(ma)=>{const T=e=>e.innerText.replace(/\s+/g,' ').trim();for(const tb of document.querySelectorAll('table')){
+          const rs=[...tb.querySelectorAll('tbody tr')];for(const r of rs){const o=[...r.children].map(T);if(!o.some(x=>x===ma)&&!o.some(x=>x.includes(ma)))continue;
+            const g=[];[...tb.querySelectorAll('thead tr')].forEach((h,i)=>{let c=0;g[i]=g[i]||[];[...h.children].forEach(x=>{while(g[i][c])c++;const w=x.colSpan||1,k=x.rowSpan||1;for(let a=0;a<k;a++){g[i+a]=g[i+a]||[];for(let b=0;b<w;b++)g[i+a][c+b]=T(x);}c+=w;});});
+            const hd=g.length?g[g.length-1]:[];const out={};let c=0;[...r.children].forEach(x=>{out[hd[c]||('Cột '+(c+1))]=T(x);c+=x.colSpan||1;});return out;}}return null;}""", ma)
+
+    def dong(self):
+        for f in (lambda: self.ctx.close(), lambda: self.pw.stop()):
+            try:
+                f()
+            except Exception:
+                pass
+        self.pw = self.ctx = self.page = None
+
+
 class Run:
     def __init__(self, sc, es):
         self.sc = sc
@@ -2504,9 +2727,104 @@ class Run:
         self.log.append(stamp() + "  " + line)
         print("  ", line)
 
+    # ---------- lệnh web_… (test Netweb / app web, xem class Web) ----------
+    def web_verb(self, verb, arg):
+        w = getattr(self, "web", None)
+        if not w:
+            w = self.web = Web(self.sc.get("webUrl") or CFG.get("webUrl"))
+        notes = []
+        if verb == "web":
+            u = w.mo(arg)
+            if w.can_dang_nhap():
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở (bộ test không đọc mật khẩu), "
+                                   "vào được trang chính rồi bấm Đạt.") != "ok":
+                    raise RuntimeError("Chưa đăng nhập được trang web test")
+                w.page = [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1:] and [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1] or w.page
+                u = w.mo(arg)
+                if w.can_dang_nhap():
+                    raise RuntimeError("Mở lại trang vẫn đòi đăng nhập – tài khoản không có quyền trang này hoặc phiên chưa lưu")
+            return ["Mở trang " + u]
+        if not w.page:
+            raise RuntimeError("Chưa mở trang web nào – thêm lệnh web: <đường dẫn> trước")
+        if verb in ("web_click", "web_save"):
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("nut", "link", "tab", "muc"), vung)
+            if WEB_CAM.search(c["t"]) or (verb == "web_click" and WEB_DOI.search(c["t"]) and c["k"] == "nut"):
+                res = self.ask_manual("%s · nút đổi dữ liệu" % self.sc.get("code", ""), "Nút \"%s\" có thể đổi dữ liệu. Kiểm lại đúng dữ liệu test rồi TỰ BẤM nút này, xong chọn Đạt." % c["t"])
+                if res == "bad":
+                    raise RuntimeError("Người test báo lỗi khi bấm " + c["t"])
+                w.cho_yen()
+                return [("Bỏ qua nút " if res == "skip" else "Người test đã bấm ") + c["t"]]
+            w.bam(c)
+            notes.append("Bấm " + c["t"])
+        elif verb in ("web_type", "web_choose"):
+            ten, _, v = arg.partition("=")
+            ten, vung = split_col(ten.strip())
+            c = w.tim(ten, ("o", "chon") if verb == "web_type" else ("chon", "o"), vung)
+            (w.go if verb == "web_type" else w.chon)(c, v.strip())
+            notes.append("%s = %s" % (c["t"] or ten, v.strip()))
+        elif verb == "web_tick":
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("tick",), vung)
+            w.el(c).check(force=True)
+            notes.append("Tick " + c["t"])
+        elif verb == "web_expect":
+            if not w.co_chu(arg):
+                raise RuntimeError("Trang không có chữ \"%s\"" % arg)
+            notes.append("Thấy \"%s\"" % alts_of(arg)[0])
+        elif verb == "web_absent":
+            time.sleep(1)
+            if w.co_chu(arg, 0):
+                raise RuntimeError("Trang vẫn còn chữ \"%s\"" % arg)
+            notes.append("Không còn \"%s\"" % arg)
+        elif verb == "web_has":                                    # component phải có: nút / ô / cột (cách nhau ;)
+            for x in [y.strip() for y in arg.split(";") if y.strip()]:
+                ten, vung = split_col(x)
+                c = w.tim(ten, None, vung)
+                notes.append("Có %s \"%s\"%s" % ({"nut": "nút", "link": "liên kết", "o": "ô", "chon": "ô chọn", "tick": "ô tick", "tab": "tab", "cot": "cột", "muc": "mục"}[c["k"]], c["t"], " (đang mờ)" if c["tat"] else ""))
+        elif verb == "web_row":                                    # mã => Cột = giá trị; Cột != trống
+            ma, _, dk = arg.partition("=>")
+            d = w.dong_bang(ma.strip())
+            if d is None:
+                raise RuntimeError("Bảng không có dòng \"%s\"" % ma.strip())
+            cot = {fold(k): (k, v) for k, v in d.items()}
+            sai = []
+            for x in [y.strip() for y in dk.split(";") if y.strip()]:
+                m = re.match(r"^(.+?)\s*(!=|=)\s*(.*)$", x)
+                ten, ss, mong = (m.group(1), m.group(2), m.group(3).strip()) if m else (x, "", "")
+                k = cot.get(fold(ten)) or next((v for q, v in cot.items() if fold(ten) in q), None)
+                if not k:
+                    sai.append("không có cột " + ten)
+                    continue
+                gt = "" if fold(mong) == "trong" else mong
+                if ss and ((norm(k[1]) == norm(gt)) != (ss == "=")):
+                    sai.append("%s = \"%s\", cần %s \"%s\"" % (k[0], k[1], ss, mong))
+                notes.append("%s: %s" % k)
+            if sai:
+                raise RuntimeError("Dòng %s sai: %s" % (ma.strip(), "; ".join(sai)))
+        elif verb == "web_scan":                                   # đọc component của trang → web-<tên>.json (để viết kịch bản / cập nhật danh mục)
+            ds = w.quet()
+            slug = re.sub(r"[^a-z0-9]+", "-", fold(arg or "trang")).strip("-") or "trang"
+            (self.dir / ("web-%s.json" % slug)).write_text(json.dumps({"url": w.page.url.split("?")[0], "tieu_de": w.page.title(),
+                                                                       "component": [{k: v for k, v in c.items() if k not in ("id", "gt", "mat")} for c in ds]}, ensure_ascii=False, indent=1), "utf-8")
+            dem = {}
+            for c in ds:
+                dem[c["k"]] = dem.get(c["k"], 0) + 1
+            notes.append("Đọc %d component: %s → web-%s.json" % (len(ds), ", ".join("%d %s" % (v, k) for k, v in dem.items()), slug))
+        elif verb == "web_shot":
+            self.shot_into(notes, arg or "web")
+        else:
+            raise RuntimeError("Không hiểu lệnh " + verb)
+        return notes + ([c["ghi"]] if verb in ("web_click", "web_save", "web_type", "web_choose", "web_tick") and c.get("ghi") else [])
+
     def shot(self, name):
         try:
             box = None
+            w = getattr(self, "web", None)
+            if w and w.page:                                       # đang test web: chụp đúng trang, không chụp cả màn hình
+                slug = re.sub(r"[^a-z0-9-]+", "-", fold(name)).strip("-") or "anh"
+                w.page.screenshot(path=str(self.dir / (slug + ".png")))
+                return slug + ".png"
             target = self.es.main if self.es.main is not None else self.es.login
             if target is not None:
                 r = target.rectangle()
@@ -2613,6 +2931,13 @@ class Run:
           slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
           point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
           rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
+          web: #/home/hocphi             (test web) mở trang của trang web test (webUrl của kịch bản); đòi đăng nhập thì người test tự đăng nhập
+          web_click: Nút @ Vùng          bấm nút / link / tab theo nhãn; nút đổi dữ liệu (Lưu, Đăng ký…) → nhắc người test tự bấm
+          web_save: Lưu                  bấm nút Lưu của DỮ LIỆU TEST (Xóa / Thanh toán vẫn do người test bấm)
+          web_type: Nhãn = giá trị       · web_choose: Nhãn = mục · web_tick: Nhãn
+          web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
+          web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
+          web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
@@ -2636,7 +2961,9 @@ class Run:
                 except LookupError as e:
                     notes.append("(bỏ qua: %s)" % e)
                 continue
-            if verb == "menu":
+            if verb == "web" or verb.startswith("web_"):  # test web: Netweb / app web
+                notes += self.web_verb(verb, arg)
+            elif verb == "menu":
                 es.open_menu(arg)
             elif verb == "menu_time":                   # mở menu + đo thời gian tới khi màn hình hiện xong (case "mở menu lâu")
                 name = (menu_segs(arg) or [arg])[-1]
@@ -4047,6 +4374,9 @@ class Run:
             CAP.unslide()
             vid_stop(self)
             obs_stop(self)
+            if getattr(self, "web", None):
+                self.web.dong()
+                self.web = None
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")

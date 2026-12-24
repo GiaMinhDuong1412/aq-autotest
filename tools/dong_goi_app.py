@@ -38,7 +38,7 @@ def ds_ma():
             out.append(("kb/" + rel, p.read_bytes()))
     sys.path.insert(0, str(ROOT))
     import kb_graph
-    for f in ("index.html", "claude-shim.js", "edusoft-catalog.json"):
+    for f in ("index.html", "claude-shim.js", "edusoft-catalog.json", "web-catalog.json"):
         if (ROOT / "web" / f).exists():
             b = (ROOT / "web" / f).read_bytes()
             if f == "index.html":                                # bản đồ nghiệp vụ lấy từ ghi chú kb/ mới nhất (người test có thể vừa sửa trong Obsidian)

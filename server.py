@@ -695,7 +695,7 @@ def k_case_code(a):
     links = [str(x)[:400] for x in (a.get("links") or [])][:8]
     c = mcp_server.catalog_all(sys.modules[__name__])
     try:
-        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"))
+        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"), web=mcp_server.web_all(sys.modules[__name__]))
     except code_case.LoiTfs as e:
         return {"loi_doc": str(e)}
 
@@ -1089,8 +1089,8 @@ class H(BaseHTTPRequestHandler):
                 if not MODE["auth"]:
                     return self.send(200, {"users": [{"id": CFG["userId"], "name": CFG.get("userName") or ""}]})
                 return self.send(200, {"users": [user_public(k, v) for k, v in users().items()]})
-            if u.path == "/edusoft-catalog.json":           # danh mục màn hình Edusoft (tools/lap_danh_muc.py --json)
-                f = WEB / "edusoft-catalog.json"
+            if u.path in ("/edusoft-catalog.json", "/web-catalog.json"):   # danh mục màn hình Edusoft (tools/lap_danh_muc.py) · trang web (tools/danh_muc_web.py)
+                f = WEB / u.path[1:]
                 if not f.exists():
                     return self.send(404, {"error": "Chưa có danh mục màn hình"})
                 b = f.read_bytes()

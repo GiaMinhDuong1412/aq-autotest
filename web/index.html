@@ -2332,7 +2332,7 @@ a.nav-item{text-decoration:none}
           <p>Danh mục gốc dùng chung cho mọi trường (từ dữ liệu hệ thống AQ): menu → lưới → cột, ô nhập, nút. Bấm vào tên để chép lệnh <span class="mono">auto</span> đúng chữ. Trường có chỉnh riêng thì tin cây giao diện <span class="mono">ui-*.txt</span> và tra case ACS.</p>
         </div></div>
         <div class="sc-toolbar">
-          <div class="seg" id="mhTab"><button type="button" class="on" data-v="tra">Tra màn hình</button><button type="button" data-v="kt">Kiểm tra lệnh auto</button></div>
+          <div class="seg" id="mhTab"><button type="button" class="on" data-v="tra">Tra màn hình</button><button type="button" data-v="web">Trang web</button><button type="button" data-v="kt">Kiểm tra lệnh auto</button></div>
           <div class="search-box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="mhSearch" placeholder="tìm menu, mã chức năng, tên lưới, cột, ô (#MaField)…"></div>
         </div>
         <div class="sc-body">
@@ -2707,7 +2707,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.24-01"
+KIT_VERSION = "2026.12.24-02"
 from pathlib import Path
 
 
@@ -5143,6 +5143,229 @@ EX_PAT = re.compile(r"exception|object reference|stack ?trace|lỗi hệ thống
 
 
 # ---------------------------------------------------------------- lượt chạy
+# ------------------------------------------------------------------ test web (Netweb, app web mới)
+WEB_SCAN = r"""() => {
+  const T=t=>String(t||'').replace(/\s+/g,' ').trim(), vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0.05;};
+  const S='button,a[href],a.btn,[role=button],input:not([type=hidden]),select,textarea,ng-select,mat-select,p-dropdown,[role=combobox],[role=tab],[role=menuitem],[role=option],.ng-option,[role=checkbox],[role=switch],th,[role=columnheader],[contenteditable=true]';
+  document.querySelectorAll('[data-aqid]').forEach(e=>e.removeAttribute('data-aqid'));
+  const own=e=>{const c=e.cloneNode(true);c.querySelectorAll('input,select,textarea,button,svg,i,[data-aqid]').forEach(x=>x.remove());return T(c.textContent);};
+  const nhan=e=>{let a=T(e.getAttribute('aria-label'));if(a)return a;
+    const by=e.getAttribute('aria-labelledby');if(by){a=T(by.split(/\s+/).map(i=>{const x=document.getElementById(i);return x?x.textContent:'';}).join(' '));if(a)return a;}
+    if(e.id){const l=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(l&&T(l.textContent))return T(l.textContent);}
+    const l=e.closest('label');if(l&&own(l))return own(l);
+    let p=e.parentElement;for(let i=0;i<4&&p;i++,p=p.parentElement){if(p.querySelectorAll('input:not([type=hidden]),select,textarea,ng-select,mat-select').length>(e.matches('ng-select,mat-select,[role=combobox]')?2:1))break;
+      const q=p.querySelector('label,legend,[class*=label i]');if(q&&!q.contains(e)&&own(q))return own(q);}
+    a=T(e.getAttribute('placeholder')||(e.querySelector&&(e.querySelector('[placeholder],.ng-placeholder')||{}).placeholder)||T((e.querySelector('.ng-placeholder')||{}).textContent)||e.getAttribute('title'));if(a)return a;
+    const pr=e.previousElementSibling||(e.parentElement&&e.parentElement.previousElementSibling);const t=pr&&!pr.querySelector('input,select,button')?T(pr.textContent):'';return t.length<=60?t:'';};
+  const out=[];let n=0;
+  document.querySelectorAll(S).forEach(e=>{if(!vis(e))return;const tg=e.tagName.toLowerCase(),ro=e.getAttribute('role')||'',ty=(e.type||'').toLowerCase();
+    if(e.parentElement&&e.parentElement.closest('ng-select,mat-select,p-dropdown'))return;
+    let k='nut',t='';if(tg==='th'||ro==='columnheader')k='cot';else if(ro==='tab')k='tab';else if(ro==='option'||e.classList.contains('ng-option')||ro==='menuitem')k='muc';
+    else if(ty==='checkbox'||ty==='radio'||ro==='checkbox'||ro==='switch')k='tick';else if(tg==='select'||tg==='ng-select'||tg==='mat-select'||tg==='p-dropdown'||ro==='combobox'||e.getAttribute('aria-haspopup')==='listbox')k='chon';
+    else if((tg==='input'&&!/^(button|submit|reset|image)$/.test(ty))||tg==='textarea'||e.isContentEditable)k='o';else if(tg==='a')k='link';
+    t=(k==='o'||k==='chon'||k==='tick')?nhan(e):T(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title'));
+    const id='a'+(++n);e.setAttribute('data-aqid',id);const b=e.getBoundingClientRect(),dl=e.closest('[role=dialog],.modal.show,.modal.in,mat-dialog-container,[aria-modal=true]');
+    let vg='',q=e.parentElement;for(let i=0;i<9&&q&&!vg;i++,q=q.parentElement){const h=q.querySelector(':scope > .card-header,:scope > .modal-header,:scope > header h1,:scope > h1,:scope > h2,:scope > h3,:scope > h4,:scope > h5,:scope > legend');if(h&&!h.contains(e))vg=T(h.textContent).slice(0,90);}
+    out.push({id,k,t:t.slice(0,140),khoa:e.getAttribute('formcontrolname')||e.name||e.id||'',mat:ty==='password',tat:!!(e.disabled||e.getAttribute('aria-disabled')==='true'),dl:!!dl,vg,x:Math.round(b.x),y:Math.round(b.y),gt:ty==='password'?'':(k==='o'?String(e.value||'').slice(0,80):k==='tick'?String(!!e.checked):'')});});
+  return out;}"""
+WEB_DOI = re.compile(r"^(lưu|ghi|cập nhật|xóa|xoá|gửi|nộp|đăng ký|hủy|huỷ|duyệt|xác nhận|thanh toán|đóng học phí|thu |khóa|khoá|mở khóa|gia hạn|từ chối|đồng ý|"
+                     r"thêm|tạo|import|tải lên|save|delete|submit|confirm|pay|approve|register)", re.I)
+WEB_CAM = re.compile(r"xóa|xoá|thanh toán|đóng học phí|delete|\bpay\b", re.I)
+
+
+class Web:
+    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so: người test TỰ đăng nhập
+    một lần, bộ test không đọc / không lưu mật khẩu. Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
+
+    def __init__(self, goc):
+        self.goc = str(goc or "").strip()
+        self.host = self.host_of(self.goc)
+        self.pw = self.ctx = self.page = None
+
+    @staticmethod
+    def host_of(u):
+        m = re.match(r"^https?://([^/?#]+)", str(u or ""), re.I)
+        return m.group(1).lower() if m else ""
+
+    def start(self):
+        if self.page:
+            return
+        if not self.host:
+            raise RuntimeError("Kịch bản chưa có địa chỉ trang web test (webUrl)")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            import subprocess
+            CAP.show("Cài thư viện test web", "Lần đầu chạy web: đang cài Playwright (khoảng 1 phút)…")
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "playwright"], check=False, timeout=600)
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError:
+                raise RuntimeError("Chưa cài được thư viện test web – mở cmd chạy: python -m pip install playwright")
+        self.pw = sync_playwright().start()
+        opt = dict(headless=bool(os.environ.get("AQ_WEB_AN")), viewport=None if not os.environ.get("AQ_WEB_AN") else {"width": 1366, "height": 850},
+                   args=["--start-maximized"], locale="vi-VN")
+        loi = []
+        cach = [{"executable_path": os.environ["AQ_BROWSER"]}] if os.environ.get("AQ_BROWSER") else [{"channel": "msedge"}, {"channel": "chrome"}]
+        for c in cach:
+            try:
+                self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                break
+            except Exception as e:
+                loi.append(str(e).splitlines()[0][:120])
+        if not self.ctx:
+            raise RuntimeError("Không mở được Edge / Chrome để test web: " + " · ".join(loi))
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(15000)
+
+    def cho_yen(self, giay=12):
+        """Chờ trang tải xong: hết yêu cầu mạng (tối đa 5 giây), hết vòng xoay chờ."""
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=5000)
+        except Exception:
+            pass
+        han = time.time() + giay
+        while time.time() < han:
+            try:
+                if not self.page.evaluate("()=>[...document.querySelectorAll('ngx-spinner .ngx-spinner-overlay,.spinner-border,[class*=Loader-root],[class*=LoadingOverlay],[aria-busy=true]')].some(e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1&&getComputedStyle(e).visibility!=='hidden';})"):
+                    return
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+    def mo(self, u):
+        self.start()
+        u = str(u or "").strip()
+        if re.match(r"^https?://", u, re.I):
+            if self.host_of(u) != self.host:
+                raise RuntimeError("Không mở %s – chỉ test trên %s (địa chỉ trang test của plan)" % (self.host_of(u), self.host))
+        elif u.startswith("#"):
+            u = self.goc.split("#")[0].rstrip("/") + "/" + u
+        elif u.startswith("/"):
+            u = re.match(r"^https?://[^/?#]+", self.goc, re.I).group(0) + u
+        else:
+            u = self.goc
+        self.page.goto(u, wait_until="domcontentloaded", timeout=60000)
+        self.cho_yen()
+        if self.host_of(self.page.url) != self.host and not self.can_dang_nhap():
+            raise RuntimeError("Trang tự chuyển sang " + self.host_of(self.page.url) + " – không test tiếp")
+        return u
+
+    def can_dang_nhap(self):
+        """Đang ở trang đăng nhập (có ô mật khẩu, hoặc đã sang máy chủ đăng nhập)."""
+        try:
+            return self.host_of(self.page.url) != self.host or self.page.locator("input[type=password]:visible").count() > 0
+        except Exception:
+            return False
+
+    def quet(self):
+        """Component đang hiện trên trang: [{id, k: nut|link|o|chon|tick|tab|cot|muc, t: nhãn, khoa, vg: vùng, dl: trong hộp thoại, tat}]"""
+        return self.page.evaluate(WEB_SCAN)
+
+    def tim(self, ten, loai=None, vung="", timeout=12):
+        """Tìm component theo nhãn: hộp thoại trước → khớp đúng > bỏ dấu > đầu tên > chứa → đang bật → vị trí."""
+        han, vet = time.time() + timeout, []
+        while True:
+            ds = [c for c in self.quet() if not loai or c["k"] in loai]
+            if any(c["dl"] for c in ds):
+                trong = [c for c in ds if c["dl"]]
+            else:
+                trong = ds
+            for nhom in ([trong, ds] if trong is not ds else [ds]):
+                if vung:
+                    nhom = [c for c in nhom if any(fold(v) in fold(c["vg"]) for v in alts_of(vung))]
+                diem = []
+                for c in nhom:
+                    for i, n in enumerate(alts_of(ten)):
+                        if n.startswith("#"):
+                            d = 0 if c["khoa"] == n[1:] else None
+                        else:
+                            a, b = norm_label(c["t"]), norm_label(n)
+                            fa, fb = fold(a), fold(b)
+                            d = None if not a else 0 if a == b else 1 if fa == fb else 2 if fa.startswith(fb) else 3 if len(fb) >= 3 and fb in fa else None
+                        if d is not None:
+                            diem.append(((d, i, c["tat"], c["y"], c["x"]), c))
+                if diem:
+                    diem.sort(key=lambda x: x[0])
+                    top = diem[0]
+                    trung = [c for k, c in diem if k[:3] == top[0][:3] and c["id"] != top[1]["id"]]
+                    c = dict(top[1])
+                    c["ghi"] = "⚠ \"%s\" có %d chỗ ngang nhau – lấy chỗ đầu (vùng %s)" % (ten, len(trung) + 1, c["vg"] or "?") if trung else ""
+                    return c
+                vet = ds
+            if time.time() > han:
+                co = ", ".join(dict.fromkeys(c["t"][:40] for c in vet if c["t"]))[:400]
+                raise LookupError("Không thấy \"%s\"%s trên trang. Đang có: %s" % (ten, " @ " + vung if vung else "", co or "(trống)"))
+            time.sleep(0.4)
+
+    def el(self, c):
+        return self.page.locator('[data-aqid="%s"]' % c["id"]).first
+
+    def bam(self, c):
+        if c["tat"]:
+            raise RuntimeError("Nút \"%s\" đang mờ, không bấm được" % c["t"])
+        self.el(c).scroll_into_view_if_needed()
+        self.el(c).click()
+        self.cho_yen()
+
+    def go(self, c, v):
+        if c["mat"]:
+            raise RuntimeError("Bộ test không gõ mật khẩu – người test tự đăng nhập")
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        e.fill(v)
+        e.press("Tab")
+        self.cho_yen(3)
+
+    def chon(self, c, v):
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        if e.evaluate("e=>e.tagName") == "SELECT":
+            ds = e.evaluate("e=>[...e.options].map(o=>o.text.trim())")
+            k = [x for x in ds if norm(x) == norm(v)] or [x for x in ds if fold(v) in fold(x)]
+            if not k:
+                raise LookupError("Danh sách \"%s\" không có \"%s\". Có: %s" % (c["t"], v, ", ".join(ds)[:200]))
+            e.select_option(label=k[0])
+        else:
+            e.click()
+            time.sleep(0.4)
+            try:
+                m = self.tim(v, ("muc",), timeout=2.5)
+            except LookupError:                        # danh sách dài / nạp dần: gõ để lọc
+                self.page.keyboard.type(v, delay=30)
+                m = self.tim(v, ("muc",), timeout=6)
+            self.el(m).click()
+        self.cho_yen(5)
+
+    def chu(self):
+        return self.page.evaluate("()=>document.body.innerText+'\\n'+[...document.querySelectorAll('input,textarea')].filter(e=>e.type!=='password').map(e=>(e.value||'')+' '+(e.placeholder||'')).join('\\n')")
+
+    def co_chu(self, t, timeout=10):
+        han = time.time() + timeout
+        while True:
+            b = norm(self.chu())
+            if any(norm(x) in b for x in alts_of(t)):
+                return True
+            if time.time() > han:
+                return False
+            time.sleep(0.4)
+
+    def dong_bang(self, ma):
+        """Dòng của bảng có ô bằng / chứa mã → {cột: giá trị}."""
+        return self.page.evaluate(r"""(ma)=>{const T=e=>e.innerText.replace(/\s+/g,' ').trim();for(const tb of document.querySelectorAll('table')){
+          const rs=[...tb.querySelectorAll('tbody tr')];for(const r of rs){const o=[...r.children].map(T);if(!o.some(x=>x===ma)&&!o.some(x=>x.includes(ma)))continue;
+            const g=[];[...tb.querySelectorAll('thead tr')].forEach((h,i)=>{let c=0;g[i]=g[i]||[];[...h.children].forEach(x=>{while(g[i][c])c++;const w=x.colSpan||1,k=x.rowSpan||1;for(let a=0;a<k;a++){g[i+a]=g[i+a]||[];for(let b=0;b<w;b++)g[i+a][c+b]=T(x);}c+=w;});});
+            const hd=g.length?g[g.length-1]:[];const out={};let c=0;[...r.children].forEach(x=>{out[hd[c]||('Cột '+(c+1))]=T(x);c+=x.colSpan||1;});return out;}}return null;}""", ma)
+
+    def dong(self):
+        for f in (lambda: self.ctx.close(), lambda: self.pw.stop()):
+            try:
+                f()
+            except Exception:
+                pass
+        self.pw = self.ctx = self.page = None
+
+
 class Run:
     def __init__(self, sc, es):
         self.sc = sc
@@ -5193,9 +5416,104 @@ class Run:
         self.log.append(stamp() + "  " + line)
         print("  ", line)
 
+    # ---------- lệnh web_… (test Netweb / app web, xem class Web) ----------
+    def web_verb(self, verb, arg):
+        w = getattr(self, "web", None)
+        if not w:
+            w = self.web = Web(self.sc.get("webUrl") or CFG.get("webUrl"))
+        notes = []
+        if verb == "web":
+            u = w.mo(arg)
+            if w.can_dang_nhap():
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở (bộ test không đọc mật khẩu), "
+                                   "vào được trang chính rồi bấm Đạt.") != "ok":
+                    raise RuntimeError("Chưa đăng nhập được trang web test")
+                w.page = [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1:] and [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1] or w.page
+                u = w.mo(arg)
+                if w.can_dang_nhap():
+                    raise RuntimeError("Mở lại trang vẫn đòi đăng nhập – tài khoản không có quyền trang này hoặc phiên chưa lưu")
+            return ["Mở trang " + u]
+        if not w.page:
+            raise RuntimeError("Chưa mở trang web nào – thêm lệnh web: <đường dẫn> trước")
+        if verb in ("web_click", "web_save"):
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("nut", "link", "tab", "muc"), vung)
+            if WEB_CAM.search(c["t"]) or (verb == "web_click" and WEB_DOI.search(c["t"]) and c["k"] == "nut"):
+                res = self.ask_manual("%s · nút đổi dữ liệu" % self.sc.get("code", ""), "Nút \"%s\" có thể đổi dữ liệu. Kiểm lại đúng dữ liệu test rồi TỰ BẤM nút này, xong chọn Đạt." % c["t"])
+                if res == "bad":
+                    raise RuntimeError("Người test báo lỗi khi bấm " + c["t"])
+                w.cho_yen()
+                return [("Bỏ qua nút " if res == "skip" else "Người test đã bấm ") + c["t"]]
+            w.bam(c)
+            notes.append("Bấm " + c["t"])
+        elif verb in ("web_type", "web_choose"):
+            ten, _, v = arg.partition("=")
+            ten, vung = split_col(ten.strip())
+            c = w.tim(ten, ("o", "chon") if verb == "web_type" else ("chon", "o"), vung)
+            (w.go if verb == "web_type" else w.chon)(c, v.strip())
+            notes.append("%s = %s" % (c["t"] or ten, v.strip()))
+        elif verb == "web_tick":
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("tick",), vung)
+            w.el(c).check(force=True)
+            notes.append("Tick " + c["t"])
+        elif verb == "web_expect":
+            if not w.co_chu(arg):
+                raise RuntimeError("Trang không có chữ \"%s\"" % arg)
+            notes.append("Thấy \"%s\"" % alts_of(arg)[0])
+        elif verb == "web_absent":
+            time.sleep(1)
+            if w.co_chu(arg, 0):
+                raise RuntimeError("Trang vẫn còn chữ \"%s\"" % arg)
+            notes.append("Không còn \"%s\"" % arg)
+        elif verb == "web_has":                                    # component phải có: nút / ô / cột (cách nhau ;)
+            for x in [y.strip() for y in arg.split(";") if y.strip()]:
+                ten, vung = split_col(x)
+                c = w.tim(ten, None, vung)
+                notes.append("Có %s \"%s\"%s" % ({"nut": "nút", "link": "liên kết", "o": "ô", "chon": "ô chọn", "tick": "ô tick", "tab": "tab", "cot": "cột", "muc": "mục"}[c["k"]], c["t"], " (đang mờ)" if c["tat"] else ""))
+        elif verb == "web_row":                                    # mã => Cột = giá trị; Cột != trống
+            ma, _, dk = arg.partition("=>")
+            d = w.dong_bang(ma.strip())
+            if d is None:
+                raise RuntimeError("Bảng không có dòng \"%s\"" % ma.strip())
+            cot = {fold(k): (k, v) for k, v in d.items()}
+            sai = []
+            for x in [y.strip() for y in dk.split(";") if y.strip()]:
+                m = re.match(r"^(.+?)\s*(!=|=)\s*(.*)$", x)
+                ten, ss, mong = (m.group(1), m.group(2), m.group(3).strip()) if m else (x, "", "")
+                k = cot.get(fold(ten)) or next((v for q, v in cot.items() if fold(ten) in q), None)
+                if not k:
+                    sai.append("không có cột " + ten)
+                    continue
+                gt = "" if fold(mong) == "trong" else mong
+                if ss and ((norm(k[1]) == norm(gt)) != (ss == "=")):
+                    sai.append("%s = \"%s\", cần %s \"%s\"" % (k[0], k[1], ss, mong))
+                notes.append("%s: %s" % k)
+            if sai:
+                raise RuntimeError("Dòng %s sai: %s" % (ma.strip(), "; ".join(sai)))
+        elif verb == "web_scan":                                   # đọc component của trang → web-<tên>.json (để viết kịch bản / cập nhật danh mục)
+            ds = w.quet()
+            slug = re.sub(r"[^a-z0-9]+", "-", fold(arg or "trang")).strip("-") or "trang"
+            (self.dir / ("web-%s.json" % slug)).write_text(json.dumps({"url": w.page.url.split("?")[0], "tieu_de": w.page.title(),
+                                                                       "component": [{k: v for k, v in c.items() if k not in ("id", "gt", "mat")} for c in ds]}, ensure_ascii=False, indent=1), "utf-8")
+            dem = {}
+            for c in ds:
+                dem[c["k"]] = dem.get(c["k"], 0) + 1
+            notes.append("Đọc %d component: %s → web-%s.json" % (len(ds), ", ".join("%d %s" % (v, k) for k, v in dem.items()), slug))
+        elif verb == "web_shot":
+            self.shot_into(notes, arg or "web")
+        else:
+            raise RuntimeError("Không hiểu lệnh " + verb)
+        return notes + ([c["ghi"]] if verb in ("web_click", "web_save", "web_type", "web_choose", "web_tick") and c.get("ghi") else [])
+
     def shot(self, name):
         try:
             box = None
+            w = getattr(self, "web", None)
+            if w and w.page:                                       # đang test web: chụp đúng trang, không chụp cả màn hình
+                slug = re.sub(r"[^a-z0-9-]+", "-", fold(name)).strip("-") or "anh"
+                w.page.screenshot(path=str(self.dir / (slug + ".png")))
+                return slug + ".png"
             target = self.es.main if self.es.main is not None else self.es.login
             if target is not None:
                 r = target.rectangle()
@@ -5302,6 +5620,13 @@ class Run:
           slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
           point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
           rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
+          web: #/home/hocphi             (test web) mở trang của trang web test (webUrl của kịch bản); đòi đăng nhập thì người test tự đăng nhập
+          web_click: Nút @ Vùng          bấm nút / link / tab theo nhãn; nút đổi dữ liệu (Lưu, Đăng ký…) → nhắc người test tự bấm
+          web_save: Lưu                  bấm nút Lưu của DỮ LIỆU TEST (Xóa / Thanh toán vẫn do người test bấm)
+          web_type: Nhãn = giá trị       · web_choose: Nhãn = mục · web_tick: Nhãn
+          web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
+          web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
+          web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
@@ -5325,7 +5650,9 @@ class Run:
                 except LookupError as e:
                     notes.append("(bỏ qua: %s)" % e)
                 continue
-            if verb == "menu":
+            if verb == "web" or verb.startswith("web_"):  # test web: Netweb / app web
+                notes += self.web_verb(verb, arg)
+            elif verb == "menu":
                 es.open_menu(arg)
             elif verb == "menu_time":                   # mở menu + đo thời gian tới khi màn hình hiện xong (case "mở menu lâu")
                 name = (menu_segs(arg) or [arg])[-1]
@@ -6736,6 +7063,9 @@ class Run:
             CAP.unslide()
             vid_stop(self)
             obs_stop(self)
+            if getattr(self, "web", None):
+                self.web.dong()
+                self.web = None
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")
@@ -10981,13 +11311,24 @@ QUAY VIDEO (TÙY CHỌN)
     if(x.g==='check'&&/có cột/i.test(t))return ['row: '+c0+K+D.ycols.join('; '),'tay: Xuất Excel (cả 2 kiểu) – mở file kiểm có cột '+D.ycols.join(', ')+' đúng giá trị',sh];
     if(x.g==='reg'&&/^Hồ sơ cũ/i.test(t)&&D.codes.length>1&&!D.mt)return chk(D.codes.slice(1),zKeep).concat([sh]);
     return null;}
-  function rtDoers(items,pf,vals,base){if(pf!=='edusoft')return items.map(function(){return 'n';});
+  function rtDoers(items,pf,vals,base){if(pf!=='edusoft'&&pf!=='web')return items.map(function(){return 'n';});
     var its=items.map(function(x){return {g:x.g,t:vals?rtSub(x.t,vals):String(x.t||'')};}),A;
     try{A=rtAdhoc(Object.assign({},base||{},{plan:{items:its},platform:pf,inputs:vals||{}})).auto;}catch(e){return items.map(function(){return '';});}
     return its.map(function(x,i){var a=A[i]||[];if(!a.length)return /^Dòng\s+\w+\s+–\s+hồ sơ\s+\[/.test(x.t)?'m':'n';return a.some(function(c){return /^tay:/.test(c);})?'mn':'m';});}
   var RT_DOER={m:['Máy','Bộ test tự làm và tự kiểm (đọc ô trên lưới, chụp ảnh)'],mn:['Máy + bạn','Bộ test ghi giá trị trước / kiểm sau; phần thao tác bạn tự làm khi bộ test hiện hộp nhắc'],n:['Bạn','Bạn tự làm rồi chọn Đạt / Lỗi khi bộ test hỏi']};
   function rtDoerChip(k){var d=RT_DOER[k];return d?'<span class="rt3-who '+k+'" title="'+esc(d[1])+'">'+d[0]+'</span>':'';}
-  function rtAdhoc(rt){var items=rtItemsOf(rt),perf=items.some(function(x){return /bấm giờ|đo thời gian|ctrl\+shift\+t/i.test(x.t);}),steps=[],auto=[],vars={},D=perf?{codes:[]}:rtDataOf(items);
+  /* test web: mục plan → lệnh web_… của bộ test (mở trang, component phải có, chữ phải thấy); mục khác → người test nhìn rồi chọn Đạt / Lỗi, bộ test chụp trang */
+  function rtAdhocWeb(rt){var items=rtItemsOf(rt),url=rtEnvOfDoc(rt).url||rt.envUrl||'',cd=rtCodeOf(String(rt.caseId)),tm=(cd&&cd.phan_tich&&cd.phan_tich.trang_mo)||[],mo=false,steps=[],auto=[];
+    var h=(url.match(/^https?:\/\/([^\/]+)/i)||[])[1]||'',pg=tm.filter(function(p){return !/[:\[]/.test(p.url);})[0],
+      open=function(t){var m=t.match(/(#?\/[\w\-\/#]+)\s*\)?/);return 'web: '+(m?m[1]:pg&&(/^web-/.test(pg.sp)===/^#/.test(pg.url))?pg.url:'');};
+    items.forEach(function(x,i){var t=String(x.t||''),a=[],q=t.match(/[“"]([^”"]{2,90})[”"]/g)||[];steps.push((x.g==='check'?'Đầu ra: ':'')+t);
+      if(x.g!=='check'&&x.g!=='reg'&&/^(mở|vào)\s+(trang|chỗ|menu)/i.test(t)){a=[open(t),'web_scan: buoc-'+(i+1),'web_shot: buoc-'+(i+1)];mo=true;}
+      else if(x.g==='check'&&q.length&&/^(Màn hình có|Trang có|Có (nút|cột|ô|chữ)|Thấy)/i.test(t)){a=(mo?[]:[open('')]).concat(q.map(function(s){return 'web_expect: '+s.slice(1,-1);}),['web_shot: buoc-'+(i+1)]);mo=true;}
+      auto.push(a);});
+    if(!mo&&auto.length)auto[0]=[open(''),'web_scan: buoc-1','web_shot: buoc-1'].concat(auto[0]).concat(['tay: '+items[0].t]);
+    return {id:'acs-'+rt.caseId+'-'+(rt.round||1),code:'ACS-'+rt.caseId,title:'Test web case ACS #'+rt.caseId+' – '+(rt.title||''),product:'netweb',module:rt.module||'',menu:'',version:DEFAULT_VERSION,noEdusoft:true,webUrl:url,webHost:h,
+      steps:steps,auto:auto,expected:'',vars:{},altFlows:[],release:null};}
+  function rtAdhoc(rt){if(rt.platform==='web')return rtAdhocWeb(rt);var items=rtItemsOf(rt),perf=items.some(function(x){return /bấm giờ|đo thời gian|ctrl\+shift\+t/i.test(x.t);}),steps=[],auto=[],vars={},D=perf?{codes:[]}:rtDataOf(items);
     var hasSv=items.some(function(x){return /nút\s*(?:…|\.\.\.)\s*(?:cạnh|của)\s*(?:ô\s*)?mã\s*sv/i.test(x.t);}),svDone=false,
       svOld=perf&&!hasSv&&rt.platform!=='web'&&RT_SVPICK.test((rt.title||'')+'\n'+items.map(function(x){return x.t;}).join('\n')),
       svAct=function(raw){var v=String(raw||'').replace(/^[\[{].*[\]}]$/,'').trim()||String((rt.inputs||{})['Mã SV']||'').trim(); /* thao tác như người dùng: nút … → chọn SV → Chọn, đo tới khi dữ liệu hiện */
@@ -11007,19 +11348,20 @@ QUAY VIDEO (TÙY CHỌN)
   async function rtRunPlan(id){var rt=rtById(id);if(!rt)return;RT.err='';
     var ed=rtEnvOfDoc(rt);
     if(rt.platform==='web'){var u=ed.url;if(!/^https?:\/\//i.test(u)){RT.err='Plan chưa có địa chỉ trang web test – bấm Sửa plan để nhập.';renderRetest();return;}
-      window.open(u,'_blank','noopener');RT.flash='Đã mở trang web test – làm theo thao tác, đánh dấu Đạt / Lỗi từng mục và dán ảnh (Ctrl+V).';RT.step[rt.caseId]=3;renderRetest();return;}
-    if(rt.platform!=='edusoft'){RT.step[rt.caseId]=3;renderRetest();return;}
+      if(window.AQ_LOCAL&&!RT.webTay){}else{window.open(u,'_blank','noopener');RT.flash='Đã mở trang web test – làm theo thao tác, đánh dấu Đạt / Lỗi từng mục và dán ảnh (Ctrl+V).';RT.webTay=false;RT.step[rt.caseId]=3;renderRetest();return;}}
+    if(rt.platform!=='edusoft'&&rt.platform!=='web'){RT.step[rt.caseId]=3;renderRetest();return;}
     var sc=rtAdhoc(rt),f={};f['scenarios/'+sc.code+'.json']=JSON.stringify(sc,null,1);
     await rtSave(id,{state:'running',startedAt:new Date().toISOString(),runId:null,scenarioId:sc.id,scenarioCode:sc.code,adhoc:true}).catch(function(){});
     try{await brTry();}catch(e){}
     KIT.sent=null;RT.direct=null;
     await kitRunReq([sc.code],{files:f,runner:Object.assign({},ed.path?{path:ed.path}:{},ed.acct?{account:ed.acct}:{})});
     if(KIT.sent&&KIT.sent.agent===false)RT.direct={id:id,codes:[sc.code]};
-    if(!ed.path)KIT.msg=(KIT.msg||'')+' (Plan chưa ghi file Edusoft – đã dùng file ở Máy chạy thử: '+((myRunner()||{}).path||'?')+'.)';
+    if(rt.platform==='web')KIT.msg=(KIT.msg||'')+' Test web trên '+ed.url+' – lần đầu bạn tự đăng nhập ở cửa sổ trình duyệt, bộ test không đọc mật khẩu.';
+    else if(!ed.path)KIT.msg=(KIT.msg||'')+' (Plan chưa ghi file Edusoft – đã dùng file ở Máy chạy thử: '+((myRunner()||{}).path||'?')+'.)';
     else KIT.msg=(KIT.msg||'')+' Edusoft chạy: '+ed.path+(ed.acct?' · tài khoản '+ed.acct:'')+'.';
     RT.step[rt.caseId]=3;if(KIT.err)RT.err=KIT.err;else RT.flash=KIT.msg+' Mục tự động (mở menu, đo thời gian, chụp ảnh) tự có kết quả; mục cần nhìn bằng mắt thì bộ test hiện hộp hỏi Đạt / Lỗi.';renderRetest();}
   function rtRunBtn(rt){if(!rt||rt.state==='pass'||rt.state==='fail')return '';var es=rt.platform==='edusoft',web=rt.platform==='web';if(!es&&!web)return '';
-    return '<button type="button" class="btn primary" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):'▶ Mở trang web test')+'</button>';}
+    return '<button type="button" class="btn primary" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):window.AQ_LOCAL?(rt.state==='running'?'↻ Chạy lại trên web':'▶ Chạy test trên web'):'▶ Mở trang web test')+'</button>'+(web&&window.AQ_LOCAL?'<button type="button" class="btn" data-rt="webtay" data-id="'+esc(rt.id)+'">Tự mở trang</button>':'');}
 
   /* ---------- duyệt & kết luận ---------- */
   function rtRunOf(rt){if(!rt||!rt.runId)return null;for(var i=0;i<SC.runs.length;i++)if(SC.runs[i].id===rt.runId)return SC.runs[i];return null;}
@@ -11525,7 +11867,7 @@ QUAY VIDEO (TÙY CHỌN)
     if(cl)p.items=p.items.filter(function(i){return i.g!=='check';});
     var add=cl?rtOutRows(a.id,null):rtCodeOut(a.id);add.forEach(function(r){var t=r.t+(r.how&&cl?' (cách kiểm: '+r.how+')':'');if(!p.items.some(function(i){return i.t===t;}))p.items.push({g:!cl&&/dùng chung|mở được/.test(t)?'reg':'check',t:t});});
     var cd=rtCodeOf(a.id),cp=cd&&cd.phan_tich||{},mm=(cp.menu||[]).filter(function(m){return !m.qua;})[0],wt=(cp.trang_web||[])[0];  /* chỗ vào: code đã chỉ rõ màn hình thì không ghi "chỗ KH phản ánh" */
-    if(mm||wt)p.items=p.items.map(function(i){return i.g==='repro'&&/^Vào chỗ KH phản ánh/.test(i.t)?{g:'repro',t:mm&&pf!=='web'?'Mở menu '+String(mm.duong_dan).trim()+'.':wt?'Mở trang web '+wt+', làm đúng thao tác KH nêu.':i.t}:i;});
+    if(mm||wt)p.items=p.items.map(function(i){return i.g==='repro'&&/^Vào chỗ KH phản ánh/.test(i.t)?{g:'repro',t:mm&&pf!=='web'?'Mở menu '+String(mm.duong_dan).trim()+'.':wt?'Mở trang web '+(cp.trang_mo&&cp.trang_mo[0]?(cp.trang_mo[0].tieu_de||wt)+' ('+cp.trang_mo[0].url+')':wt)+', làm đúng thao tác KH nêu.':i.t}:i;});
     var G=['prep','repro','check','reg'];p.items=p.items.map(function(i,n){return {i:i,n:n};}).sort(function(m,n){return G.indexOf(m.i.g)-G.indexOf(n.i.g)||m.n-n.n;}).map(function(m){return m.i;});return p;}
   function rtPlanSig(a){var x=(RT.can||{})[a.id],d=rtCodeOf(a.id);return a.T.req.length+'|'+a.T.dev.length+'|'+(a.T.tests||[]).length+'|'+(x&&x.dau_ra?x.at:'')+'|'+(d?d.pr.length:'');}
   function rtGenPlan0(a,pf,kind){var c=a.c,b=a.build,items=[],add=function(g,t){items.push({g:g,t:t});};
@@ -12226,6 +12568,7 @@ QUAY VIDEO (TÙY CHỌN)
           var ta=document.querySelector('#rtMain textarea[data-rtpi="'+(at+1)+'"]');if(ta)ta.focus();}return;}
       if(act==='verdict'){rtVerdict();return;}
       if(act==='reqfull'){if(RT.cur){RT.reqFull[RT.cur]=!RT.reqFull[RT.cur];renderRetest();}return;}
+      if(act==='webtay'){RT.webTay=true;rtRunPlan(b.getAttribute('data-id'));return;}
       if(act==='codereload'){if(RT.cur){rtCodeLoad(RT.cur,true);renderRetest();}return;}
       if(act==='tfslogin'){var tl=window.aqDesktop&&aqDesktop.tfs;if(tl&&tl.login){var ic=RT.cur;tl.login().then(function(q){if(q&&q.ok){rtCodeLoad(ic,true);renderRetest();}});}return;}
       if(act==='detreload'){if(RT.cur)rtDetail(RT.cur,true);return;}
@@ -13421,7 +13764,7 @@ QUAY VIDEO (TÙY CHỌN)
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.24-01';
+  var KITVER='2026.12.24-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
@@ -13463,7 +13806,7 @@ QUAY VIDEO (TÙY CHỌN)
   function withTimeout(p,ms){return Promise.race([Promise.resolve(p).catch(function(){}),new Promise(function(res){setTimeout(res,ms);})]);}
   async function brTry(){if(!MCP||BR.state==='ok'||BR.state==='off'||BR.state==='checking')return;await withTimeout(brCheck(false),5000);}
   async function kitRunReq(codes,opts){codes=codes&&codes.length?codes:['CHUNG-001'];opts=opts||{};KIT.err='';KIT.msg='';var hd=codes[0]==='--thu-desktop-an',cq=codes[0]==='--chi-quay';
-    var r=Object.assign({},myRunner()||{},opts.runner||{});if(!r.path){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
+    var r=Object.assign({},myRunner()||{},opts.runner||{}),chiWeb=opts.files&&Object.keys(opts.files).every(function(k){return /"noEdusoft": ?true/.test(opts.files[k]);});if(!r.path&&!chiWeb){KIT.err='Nhập đường dẫn Edusoft.NET.exe và bấm Lưu cấu hình trước.';renderRunner();return;}
     if(!kitScens().length&&!opts.files){KIT.err='Không tìm thấy kịch bản CHUNG-001 (đăng nhập).';renderRunner();return;}
     var cfg=kitCfg(r);delete cfg.generatedAt;if(opts.cfg)Object.keys(opts.cfg).forEach(function(k){cfg[k]=opts.cfg[k];});var now=new Date().toISOString();
     var files=Object.assign({},kitCodeFiles(),kitScenFiles(codes),opts.files||{});
@@ -13902,17 +14245,34 @@ QUAY VIDEO (TÙY CHỌN)
         (r.length?'<table class="mh-tbl"><tbody>'+r.map(function(x){return '<tr><td><span class="mh-lv '+x.lv+'">'+lvName[x.lv]+'</span></td><td class="hint">'+esc(x.where)+'</td><td><div class="mh-cmd">'+esc(x.cmd)+'</div><div class="hint">'+esc(x.msg)+'</div></td></tr>';}).join('')+'</tbody></table>':'')+'</div>';}).join('');
     return '<div class="card"><div class="list-head"><div><h3>Kiểm tra lệnh auto ('+list.length+' kịch bản Edusoft có lệnh)</h3><p>Đối chiếu menu:, tên lưới sau @, tên cột, ô #MaField với danh mục gốc. “Lỗi” = menu không có; “cảnh báo” = tên lưới/cột không thấy hoặc lưới tắt nút; “lưu ý” = ô riêng của form, cần xem ui-*.txt.</p></div></div>'+
       '<div class="mh-sum"><span>lỗi <b>'+tot.loi+'</b></span><span>cảnh báo <b>'+tot.canh+'</b></span><span>lưu ý <b>'+tot.luuy+'</b></span></div>'+(rows||'<p class="hint" style="padding:16px">Chưa có kịch bản Edusoft nào có lệnh auto.</p>')+'</div>';}
+  /* Trang web (web-catalog.json, tools/danh_muc_web.py – đọc từ source Netweb + app web mới): trang → ô nhập, nút, cột; bấm để chép lệnh web_… */
+  var MH_SP={'web-main':'Netweb SV / GV','web-admin':'Netweb quản trị','web-logon':'Netweb đăng nhập'};
+  function mhWebLoad(){if(MH.web||MH.wl)return;MH.wl=true;fetch('web-catalog.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(j){MH.web=j.trang;}).catch(function(e){MH.werr='Không tải được danh mục trang web ('+((e&&e.message)||e)+').';MH.web=[];}).then(function(){MH.wl=false;renderMH();});}
+  function mhWebRail(rail){var c={};(MH.web||[]).forEach(function(t){c[t.sp]=(c[t.sp]||0)+1;});MH.wsp=MH.wsp||'web-main';
+    rail.innerHTML='<h4>TRANG WEB</h4>'+Object.keys(c).sort(function(a,b){return (/^web-/.test(b)?1:0)-(/^web-/.test(a)?1:0)||a.localeCompare(b);}).map(function(k){return '<button type="button" class="mod-item'+(MH.wsp===k?' on':'')+'" data-mhwsp="'+esc(k)+'"><span class="mc">'+esc(k.replace('web-','').toUpperCase())+'</span><span class="mn">'+esc(MH_SP[k]||'App web '+k)+'</span><span class="mk">'+c[k]+'</span></button>';}).join('');}
+  function mhWebHtml(){if(!MH.web){mhWebLoad();return '<div class="card"><p class="hint" style="padding:18px">Đang tải danh mục trang web…</p></div>';}
+    if(MH.werr)return '<div class="card"><p class="hint" style="padding:18px">'+esc(MH.werr)+'</p></div>';
+    var q=mhN(MH.q),ds=[];MH.web.forEach(function(t,i){if(q?mhN([t.td,t.url,t.src].concat((t.o||[]).map(function(o){return o[0]+' '+o[2];}),t.nut||[],t.cot||[]).join(' ')).indexOf(q)>=0:t.sp===MH.wsp)ds.push([t,i]);});
+    var chip=function(l,f){return (l||[]).map(function(x){return '<span class="mh-chip" data-mhcopy="'+esc(f(x))+'" title="Chép: '+esc(f(x))+'">'+esc(typeof x==='string'?x:(x[0]||'#'+x[2]))+'</span>';}).join('');},
+      row=function(n,h){return h?'<div style="margin-top:8px"><span class="hint">'+n+':</span> '+h+'</div>':'';};
+    return '<div class="card"><div class="list-head"><div><h3>'+(q?'Kết quả tìm “'+esc(MH.q)+'” ('+ds.length+')':esc(MH_SP[MH.wsp]||'App web '+MH.wsp)+' · '+ds.length+' trang')+'</h3><p>Đọc từ source – bấm trang để xem ô, nút, cột; bấm vào tên để chép lệnh test web. Trường có bản riêng thì dùng <span class="mono">web_scan:</span> để đọc đúng trang đang mở.</p></div></div><div class="mh-list">'+
+      ds.slice(0,300).map(function(d){var t=d[0],on=MH.wsel===d[1];return '<button type="button" class="mh-row'+(on?' on':'')+'" data-mhwsel="'+d[1]+'"><span class="mc">'+esc(t.sp.replace('web-',''))+'</span><span class="mp">'+esc((t.td?t.td+' · ':'')+t.url)+'</span><span class="mk">'+(t.o||[]).length+' ô · '+(t.nut||[]).length+' nút · '+(t.cot||[]).length+' cột</span></button>'+
+        (on?'<div class="mh-sec"><h4>'+esc(t.td||t.url)+' '+mhCopyBtn('web: '+t.url,'chép web:')+'</h4>'+row('Ô nhập',chip(t.o,function(o){var n=o[0]||'#'+o[2];return o[1]==='tick'?'web_tick: '+n:(o[1]==='chọn'?'web_choose: ':'web_type: ')+n+' = ';}))+
+          row('Nút',chip(t.nut,function(x){return 'web_click: '+x;}))+row('Tab',chip(t.tab,function(x){return 'web_click: '+x;}))+row('Cột',chip(t.cot,function(x){return 'web_has: '+x;}))+'</div>':'');}).join('')+
+      (ds.length?'':'<p class="hint" style="padding:14px">Không có trang nào khớp.</p>')+'</div></div>';}
   function renderMH(){var main=$('#mhMain'),rail=$('#mhRail');if(!main)return;
     $$('#mhTab button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===MH.tab);});
     if(!MH.cat){rail.innerHTML='';main.innerHTML='<div class="card"><p class="hint" style="padding:18px">'+esc(MH.err||'Đang tải danh mục màn hình…')+(MH.err?' <button type="button" class="btn sm" data-mhreload>Thử lại</button>':'')+'</p></div>';return;}
-    rail.innerHTML=mhRailHtml();main.innerHTML=MH.tab==='kt'?mhKtHtml():mhTraHtml();}
+    rail.innerHTML=mhRailHtml();if(MH.tab==='web'){mhWebRail(rail);main.innerHTML=mhWebHtml();return;}main.innerHTML=MH.tab==='kt'?mhKtHtml():mhTraHtml();}
   $$('.nav-item[data-page="screens"]').forEach(function(n){n.addEventListener('click',function(){if(!MH.cat)mhLoad();else renderMH();});});
   $('#mhTab').addEventListener('click',function(e){var b=e.target.closest('button[data-v]');if(!b)return;MH.tab=b.getAttribute('data-v');renderMH();});
-  var mhT=null;$('#mhSearch').addEventListener('input',function(e){MH.q=e.target.value;clearTimeout(mhT);mhT=setTimeout(function(){if(MH.tab!=='tra'){MH.tab='tra';}renderMH();},180);});
+  var mhT=null;$('#mhSearch').addEventListener('input',function(e){MH.q=e.target.value;clearTimeout(mhT);mhT=setTimeout(function(){if(MH.tab!=='tra'&&MH.tab!=='web'){MH.tab='tra';}renderMH();},180);});
   $('#page-screens').addEventListener('click',function(e){
     var c=e.target.closest('[data-mhcopy]');if(c){var t=c.getAttribute('data-mhcopy');
       var done=function(){toast('Đã chép: '+t,'ok',3500);};
       if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(done,function(){prompt('Chép lệnh:',t);});else prompt('Chép lệnh:',t);return;}
+    var ws=e.target.closest('[data-mhwsp]');if(ws){MH.wsp=ws.getAttribute('data-mhwsp');MH.wsel=null;MH.q='';$('#mhSearch').value='';renderMH();return;}
+    var wp=e.target.closest('[data-mhwsel]');if(wp){var wi=+wp.getAttribute('data-mhwsel');MH.wsel=MH.wsel===wi?null:wi;renderMH();return;}
     var p=e.target.closest('[data-mhph]');if(p){MH.ph=p.getAttribute('data-mhph');MH.q='';MH.sel=null;MH.tab='tra';$('#mhSearch').value='';renderMH();return;}
     var r=e.target.closest('[data-mhsel]');if(r){MH.sel=MH.sel===r.getAttribute('data-mhsel')?null:r.getAttribute('data-mhsel');var m=MH.idx.code[MH.sel];if(m)MH.ph=m.ph;renderMH();return;}
     if(e.target.closest('[data-mhreload]'))mhLoad();});

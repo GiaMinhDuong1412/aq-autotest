@@ -199,6 +199,20 @@ LOAI = (  # (mã, regex đường dẫn, tên, nơi test, cần kiểm)
 )
 
 
+def trang_cua(path, web):
+    """File web đổi → trang trong web-catalog.json: [{sp, url, tieu_de}]"""
+    p = path.lower()
+    m = re.match(r"^/(?:apps/([\w-]+)|netweb/projects/([\w-]+))/src/(.+)$", p)
+    if not m:
+        return []
+    sp, trong = m.group(1) or m.group(2), m.group(3)
+    ds = [t for t in web if t["sp"] == sp and t.get("src") and trong.startswith(t["src"].lower().rstrip("/") + "/")]
+    if not ds:
+        return []
+    dai = max(len(t["src"]) for t in ds)
+    return [{"sp": sp, "url": t["url"], "tieu_de": t.get("td", "")} for t in ds if len(t["src"]) == dai][:4]
+
+
 def bo_dau(s):
     s = unicodedata.normalize("NFD", str(s).lower().replace("đ", "d"))
     return re.sub(r"[^a-z0-9]+", " ", "".join(c for c in s if unicodedata.category(c) != "Mn")).strip()
@@ -236,9 +250,9 @@ def chuoi_moi(dong):
     return list(dict.fromkeys(x for x in them if x not in bot))[:15], list(dict.fromkeys(x for x in bot if x not in them))[:15]
 
 
-def phan_tich(files, menus, khung=None):
+def phan_tich(files, menus, khung=None, web=()):
     """→ {loai, menu, chu_moi, chu_bo, trang_web, can_test, no_code}"""
-    loai, menu, moi, bo, trang = collections.OrderedDict(), {}, [], [], []
+    loai, menu, moi, bo, trang, vao = collections.OrderedDict(), {}, [], [], [], []
     for f in files:
         p = f["file"]
         for k, rg, ten, noi, kiem in LOAI:
@@ -251,6 +265,9 @@ def phan_tich(files, menus, khung=None):
         a, b = chuoi_moi(f.get("_d") or [])
         moi += [x for x in a if x not in moi]
         bo += [x for x in b if x not in bo]
+        for t in trang_cua(p, web):
+            if t not in vao:
+                vao.append(t)
         m = re.match(r"^/apps/([\w-]+)/(.*)", p)
         if m:
             r = re.search(r"(?:pages|routes|features|views|screens|app)/(.+?)(?:/(?:components|shared|hooks|utils|layouts?|types)\b.*|/[^/]+)$", m.group(2))
@@ -262,10 +279,10 @@ def phan_tich(files, menus, khung=None):
         can.insert(0, "Chữ mới phải thấy trên màn hình: " + "; ".join("“%s”" % x for x in moi[:6]))
     if bo:
         can.append("Chữ cũ không còn: " + "; ".join("“%s”" % x for x in bo[:4]))
-    return {"loai": list(loai.values()), "menu": list(menu.values())[:20], "trang_web": trang[:15], "chu_moi": moi[:15], "chu_bo": bo[:15], "can_test": can}
+    return {"loai": list(loai.values()), "menu": list(menu.values())[:20], "trang_web": trang[:15], "trang_mo": vao[:8], "chu_moi": moi[:15], "chu_bo": bo[:15], "can_test": can}
 
 
-def doc_case(ma, links=(), menus=(), diff=True, khung=None):
+def doc_case(ma, links=(), menus=(), diff=True, khung=None, web=()):
     """Kết quả gọn cho MCP / trang web."""
     if not re.match(r"^\d{4,8}$", str(ma)):
         raise LoiTfs("Mã case phải là số")
@@ -288,7 +305,7 @@ def doc_case(ma, links=(), menus=(), diff=True, khung=None):
                 g["diff"] = "\n".join(f["_d"][:MAX_DIFF]) + ("\n… (còn %d dòng)" % (len(f["_d"]) - MAX_DIFF) if len(f["_d"]) > MAX_DIFF else "")
             gon.append(g)
         out["pr"].append(dict(pr, file=gon))
-    out["phan_tich"] = phan_tich(tat, menus, khung)
+    out["phan_tich"] = phan_tich(tat, menus, khung, web)
     cho = [p for p in out["pr"] if p["trang_thai"] == "active"]
     if not prs:
         out["ket_luan"] = "Chưa thấy nhánh / PR nào mang mã case %s trong 1000 PR gần nhất của mỗi repo." % ma
@@ -304,8 +321,10 @@ def main():
     links = [x for x in a[1:] if "pullrequest" in x]
     cat = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "edusoft-catalog.json")
     cat = json.load(open(cat, encoding="utf-8")) if os.path.exists(cat) else {}
+    wf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "web-catalog.json")
+    web = json.load(open(wf, encoding="utf-8"))["trang"] if os.path.exists(wf) else []
     try:
-        d = doc_case(a[0], links, cat.get("menus") or [], "--json" in sys.argv, cat.get("khung"))
+        d = doc_case(a[0], links, cat.get("menus") or [], "--json" in sys.argv, cat.get("khung"), web)
     except LoiTfs as e:
         raise SystemExit(str(e))
     if "--json" in sys.argv:

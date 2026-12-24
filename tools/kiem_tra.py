@@ -62,6 +62,11 @@ except Exception as e:
 _c = subprocess.run([sys.executable, str(ROOT / "tools" / "thu_chon_phan_tu.py")], capture_output=True, text=True, encoding="utf-8")
 if _c.returncode:                                       # bộ chọn phần tử của kit trên cây giao diện giả
     loi.append("Bộ chọn phần tử (python tools/thu_chon_phan_tu.py):\n" + (_c.stdout + _c.stderr)[-1500:])
+_c = subprocess.run([sys.executable, str(ROOT / "tools" / "thu_web.py")], capture_output=True, text=True, encoding="utf-8")
+if _c.returncode:                                       # lệnh test web (web_…) trên trang giả; máy không có Playwright thì tự bỏ qua
+    loi.append("Test web (python tools/thu_web.py):\n" + (_c.stdout + _c.stderr)[-1500:])
+if not (ROOT / "web" / "web-catalog.json").exists():
+    loi.append("Thiếu web/web-catalog.json (tools/danh_muc_web.py)")
 if not (ROOT / "web" / "edusoft-catalog.json").exists():
     loi.append("Thiếu web/edusoft-catalog.json (tools/lap_danh_muc.py --json)")
 print("\n".join(loi) or "Kiểm tra: OK")
