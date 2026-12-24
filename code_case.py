@@ -29,7 +29,7 @@ BO_FILE = re.compile(r"\.config$|appsettings|connection|secret|\.env|package-loc
 BO_DONG = re.compile(r"password|passwd|mat_?khau|pwd\s*=|connection\s*string|data source\s*=|user id\s*=|api_?key|secret|token\s*[:=]\s*[\"']|bearer ", re.I)
 RE_PR = re.compile(r"/_git/([^/?#\s\"'<>]+)/pullrequest/(\d+)", re.I)
 MAX_FILE, MAX_DIFF = 40, 160
-NHO = {}                                                             # nhớ tạm danh sách PR (5 phút)
+NHO = {}                                                             # nhớ tạm danh sách PR (45 giây – chỉ để mở nhiều case liền không hỏi TFS lại)
 
 
 class LoiTfs(Exception):
@@ -87,11 +87,41 @@ def _pr_gon(p, repo):
 
 def _ds_pr(repo):
     k = ("pr", repo)
-    if k in NHO and time.time() - NHO[k][0] < 300:
+    if k in NHO and time.time() - NHO[k][0] < 45:
         return NHO[k][1]
     d = tfs_get("/_apis/git/repositories/%s/pullRequests?searchCriteria.status=all&$top=1000&%s" % (_rid(repo), V), timeout=60)["value"]
     NHO[k] = (time.time(), d)
     return d
+
+
+def moi_nhat(n=30):
+    """Pull request + lần đẩy code gần nhất ở 3 repo – hỏi thẳng TFS ngay lúc gọi, không dùng bản nhớ."""
+    luc, out, loi = time.time(), [], []
+
+    def mot(repo):
+        try:
+            rid = _rid(repo)
+            pr = [_pr_gon(p, repo) for p in tfs_get("/_apis/git/repositories/%s/pullRequests?searchCriteria.status=all&$top=%d&%s" % (rid, n, V))["value"]]
+            ps = tfs_get("/_apis/git/repositories/%s/pushes?$top=%d&%s" % (rid, n, V + "&includeRefUpdates=true"))["value"]
+            return pr, [{"repo": repo, "luc": (p.get("date") or "")[:19], "nguoi": (p.get("pushedBy") or {}).get("displayName", ""),
+                         "nhanh": [x["name"][11:] for x in p.get("refUpdates") or [] if str(x.get("name")).startswith("refs/heads/")][:3]} for p in ps], None
+        except LoiTfs as e:
+            return [], [], "%s: %s" % (repo, e)
+    _rid(REPOS[0])
+    day = []
+    with ThreadPoolExecutor(3) as ex:
+        for pr, ps, e in ex.map(mot, REPOS):
+            out, day = out + pr, day + ps
+            if e:
+                loi.append(e)
+    for p in out:
+        m = re.search(r"(?<!\d)([4-9]\d{4})(?!\d)", p["nhanh"] + " " + p["tieu_de"])
+        p["case"] = m.group(1) if m else ""
+        p.pop("mo_ta", None)
+    out.sort(key=lambda x: x["dong"] or x["tao"], reverse=True)
+    day = [x for x in day if x["nhanh"]]              # bỏ nhánh tạm refs/pull/… TFS tự tạo
+    day.sort(key=lambda x: x["luc"], reverse=True)
+    return {"luc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(luc)), "ms": int((time.time() - luc) * 1000), "pr": out[:n], "day": day[:n], "loi": loi}
 
 
 def tim_pr(ma, links=()):

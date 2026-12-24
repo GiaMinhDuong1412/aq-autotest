@@ -241,7 +241,7 @@ def t_kb_tim(S, a):
             if all(kb_graph_slug(w) in n for w in words):
                 imgs.append(f.relative_to(base).as_posix())
     cases = []                                  # phiếu phân tích case cũ (kể cả mô tả ảnh)
-    for x in S.list_docs("caseAnalyses"):
+    for x in S.my_docs("caseAnalyses"):
         d = x["data"]
         low = json.dumps(d, ensure_ascii=False).lower()
         if all(w in low for w in words):
@@ -1060,7 +1060,7 @@ def t_case_ghi_phan_tich(S, a):
     if len(json.dumps(doc, ensure_ascii=False)) > 60000:
         raise ToolError("Phiếu quá dài – viết gọn lại.")
     with S.LOCK:
-        S.write_doc(S.doc_file("caseAnalyses", "c" + cid), doc)
+        S.save_my("caseAnalyses", S.my_case_id("caseAnalyses", cid), doc)
     return {"ok": True, "thong_bao": "Đã lưu phiếu phân tích case #%s – người test xem ở app: Test case ACS → case #%s → bước 1." % (cid, cid)}
 
 
@@ -1106,14 +1106,13 @@ def t_man_hinh(S, a):
 
 def t_case_doc_phan_tich(S, a):
     cid = str(a.get("ma_case") or "").strip()
-    f = S.doc_file("caseAnalyses", "c" + cid)
-    return S.read_doc(f) if f.exists() else {"co": False, "nhac": "Chưa có phiếu phân tích – làm theo 00 Cách phân tích case.md rồi case_ghi_phan_tich."}
+    return S.my_case_doc("caseAnalyses", cid) or {"co": False, "nhac": "Chưa có phiếu phân tích – làm theo 00 Cách phân tích case.md rồi case_ghi_phan_tich."}
 
 
 # ------------------------------------------------------------------ plan test nháp
 def latest_retest(S, cid):
     best = None
-    for x in S.list_docs("retests"):
+    for x in S.my_docs("retests"):
         d = x["data"]
         if str(d.get("caseId")) == cid and (best is None or (d.get("round") or 1) > (best["data"].get("round") or 1)):
             best = x
@@ -1122,7 +1121,7 @@ def latest_retest(S, cid):
 
 def t_retest_ds(S, a):
     seen = {}
-    for x in S.list_docs("retests"):
+    for x in S.my_docs("retests"):
         d = x["data"]
         k = str(d.get("caseId"))
         if k not in seen or (d.get("round") or 1) > (seen[k].get("round") or 1):
@@ -1133,15 +1132,14 @@ def t_retest_ds(S, a):
         items.append({"ma_case": k, "tieu_de": d.get("title"), "truong": d.get("school"), "phan_he": d.get("module"), "trang_thai": d.get("state"),
                       "nen_tang": d.get("platform"), "lan": d.get("round"), "da_test": sum(1 for i in it if i.get("res")), "so_muc": len(it)})
     drafts = [{"ma_case": str(x["data"].get("caseId")), "luc": x["data"].get("updatedAt"), "so_muc": len(x["data"].get("items") or [])}
-              for x in S.list_docs("retestDrafts")]
+              for x in S.my_docs("retestDrafts")]
     return {"phieu": items, "plan_nhap": drafts}
 
 
 def t_retest_doc_plan(S, a):
     cid = str(a.get("ma_case") or "").strip()
-    f = S.doc_file("retestDrafts", "c" + cid)
     cur = latest_retest(S, cid)
-    return {"plan_nhap": S.read_doc(f) if f.exists() else None, "phieu": cur["data"] if cur else None}
+    return {"plan_nhap": S.my_case_doc("retestDrafts", cid), "phieu": cur["data"] if cur else None}
 
 
 def t_retest_ghi_plan(S, a):
@@ -1172,9 +1170,9 @@ def t_retest_ghi_plan(S, a):
     if any(re.search(r'mật\s*khẩu|password', x["k"], re.I) for x in doc["inputs"]):
         raise ToolError("can_cung_cap chỉ hỏi mã tài khoản / dữ liệu – không hỏi mật khẩu.")
     with S.LOCK:
-        S.write_doc(S.doc_file("retestDrafts", "c" + cid), doc)
+        S.save_my("retestDrafts", S.my_case_id("retestDrafts", cid), doc)
     cur = latest_retest(S, cid)
-    has_an = S.doc_file("caseAnalyses", "c" + cid).exists()
+    has_an = S.my_case_doc("caseAnalyses", cid) is not None
     note = "Đã ghi plan nháp cho case #%s (%d mục). Người test mở app → Test case ACS → chọn case #%s → bước 2 Plan test để duyệt rồi Nhận test." % (cid, len(items), cid)
     if cur and cur["data"].get("state") in ("testing", "queued", "running", "review"):
         note += " Lưu ý: case đang có phiếu test (" + str(cur["data"].get("state")) + ") – plan nháp không thay phiếu đang test; nói người test đối chiếu và sửa plan của phiếu nếu cần."
@@ -1390,10 +1388,10 @@ def learn_cases(S, rows, only=None):
             continue
         groups.setdefault(ma, {})[str(x["case_id"])] = x
     an = {}
-    for d in S.list_docs("caseAnalyses"):
+    for d in S.my_docs("caseAnalyses"):
         an[str(d["data"].get("caseId") or "")] = d["data"]
     rts = {}
-    for d in S.list_docs("retests"):
+    for d in S.my_docs("retests"):
         v = d["data"]
         k = str(v.get("caseId") or "")
         if k and (k not in rts or (v.get("round") or 1) > (rts[k].get("round") or 1)):

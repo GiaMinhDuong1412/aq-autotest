@@ -23,13 +23,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PY_URL = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
-DATA_MAU = ("scenarios", "testPlans", "releases", "releaseItems", "members", "settings", "videoScripts")  # không gồm runs/bugs/runners (riêng từng máy)
+DATA_MAU = ("members", "settings", "videoScripts")  # dùng chung; kịch bản / lượt chạy / lỗi / kế hoạch là của từng người, không đi kèm app
 
 
 def ds_ma():
     """[(đường dẫn trong app/, bytes)]."""
     out = []
-    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py"):
+    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "acs_mcp.py", "doc_nguoc.py"):
         out.append((f, (ROOT / f).read_bytes()))
     for p in sorted((ROOT / "kb").rglob("*")):              # KB đi kèm app – server.app_kb() chép ra KB ghi được của app
         rel = p.relative_to(ROOT / "kb").as_posix()
