@@ -689,7 +689,18 @@ def k_kb_hoc_case(a):
 
 
 
-KIT_TOOLS = {"status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+def k_case_code(a):
+    """Code đã sửa của case (nhánh / PR trên TFS – chỉ đọc) cho bước 1 trang Test case ACS. Không trả diff, chỉ file / màn hình / gợi ý kiểm."""
+    import code_case
+    links = [str(x)[:400] for x in (a.get("links") or [])][:8]
+    c = mcp_server.catalog_all(sys.modules[__name__])
+    try:
+        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"))
+    except code_case.LoiTfs as e:
+        return {"loi_doc": str(e)}
+
+
+KIT_TOOLS = {"case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,

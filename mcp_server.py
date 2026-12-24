@@ -108,6 +108,10 @@ TOOLS = [
     {"name": "acs_case", "description": "Đọc đầy đủ một case ACS (chỉ đọc), đã tách: trường (theo KB), phân hệ, YÊU CẦU KH, BA PHÂN TÍCH, DEV XỬ LÝ, bản sửa, case gốc, "
                                         "gợi ý dạng case, diễn biến. Bước đầu của mọi phân tích case.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case, vd 64501")}, "required": ["ma_case"]}},
+    {"name": "case_code", "description": "CODE ĐÃ SỬA của case: nhánh / pull request trên TFS mang mã case (Source.NET, AQNewWeb) → trạng thái merge, từng file đổi + diff, "
+                                         "màn hình / menu ảnh hưởng, chữ mới trên màn hình, gợi ý cần kiểm. Chỉ đọc. Dùng sau acs_case, trước khi viết đầu ra.",
+     "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "link": {"type": "array", "items": {"type": "string"}, "description": "link pull request dán trong case (nếu có)"},
+                                                      "co_diff": {"type": "boolean", "description": "kèm nội dung diff (mặc định có)"}}, "required": ["ma_case"]}},
     {"name": "acs_anh", "description": "XEM ảnh trong một case ACS (ảnh KH / BA / Dev chụp, chỉ đọc). so = số thứ tự trong acs_case.anh; "
                                        "không truyền = các ảnh đầu (tối đa 4). Ảnh thu nhỏ để đọc được chữ trên màn hình.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "so": {"type": "array", "items": {"type": "integer"}, "description": "vd [1, 2]"}},
@@ -128,10 +132,13 @@ TOOLS = [
          "du_lieu": _s("dữ liệu case đụng tới, phải có trước, ảnh hưởng tới"),
          "case_lien_quan": {"type": "array", "items": {"type": "object", "properties": {"ma": {"type": "string"}, "ly_do": {"type": "string"}, "nen": {"type": "string"}},
                                                      "required": ["ma", "ly_do"]}},
+         "dau_ra": {"type": "array", "description": "ĐẦU RA của case: mỗi dòng một kết quả nhìn thấy / đo được sau khi sửa. Mỗi mong muốn của KH và mỗi chỗ code đổi phải có ít nhất một dòng.",
+                    "items": {"type": "object", "properties": {"noi_dung": _s("kết quả phải thấy, cụ thể (màn hình, ô, giá trị)"), "cach_kiem": _s("thao tác để thấy kết quả đó"),
+                                                               "nguon": _s("căn cứ", ["KH", "BA", "Dev", "Code", "KB"])}, "required": ["noi_dung", "cach_kiem", "nguon"]}},
          "cau_hoi_mo": {"type": "array", "items": {"type": "string"}, "description": "điều chưa rõ cần hỏi BA / Dev / KH"},
          "anh": {"type": "array", "description": "điều thấy trong từng ảnh của case (acs_anh)",
                  "items": {"type": "object", "properties": {"so": {"type": "integer"}, "nguon": {"type": "string"}, "mo_ta": {"type": "string"}}, "required": ["so", "mo_ta"]}}},
-         "required": ["ma_case", "truong", "phan_he", "kh_muon", "ba_chot", "dev_da_lam"]}},
+         "required": ["ma_case", "truong", "phan_he", "kh_muon", "ba_chot", "dev_da_lam", "dau_ra"]}},
     {"name": "case_doc_phan_tich", "description": "Đọc phiếu phân tích đã lưu của một case (nếu có).",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case")}, "required": ["ma_case"]}},
     {"name": "retest_ds", "description": "Danh sách phiếu test sau sửa lỗi trong app (case, trạng thái, nền tảng, tiến độ) và các plan nháp Claude đã ghi.",
@@ -408,15 +415,21 @@ def t_kb_ghi(S, a):
             "nhac": "Người dùng chạy dong-bo.bat để đưa thay đổi KB lên git cho máy khác."}
 
 
-def _catalog(S):
+def catalog_all(S):
+    """{menus, khung} của danh mục màn hình (khung = lớp cha / khung con → menu dùng nó)."""
     c = getattr(S, "_CAT", None)
     if c is None:
         try:
-            c = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))["menus"]
+            d = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))
+            c = {"menus": d["menus"], "khung": d.get("khung") or {}}
         except Exception:
-            c = []
+            c = {"menus": [], "khung": {}}
         S._CAT = c
     return c
+
+
+def _catalog(S):
+    return catalog_all(S)["menus"]
 
 
 def find_menu(S, text, mod):
@@ -928,7 +941,8 @@ def t_acs_case(S, a):
         "anh": [{"so": i + 1, "nguon": f["nguon"], "ten": f["ten"], "xem_duoc": f["loai"] != "ngoai"} for i, f in enumerate(ims)],
         "dinh_kem_khac": [{"ten": f["ten"], "nguon": f["nguon"]} for f in files if not f["anh"]][:20],
         "dien_bien": hist,
-        "tiep_theo": ("Kiểm tra phiếu ACS: thiếu %s – nêu cho người dùng trước. " % ", ".join(x["muc"] for x in chk if not x["du"]) if any(not x["du"] for x in chk) else "") + ("Case có %d ảnh – XEM bằng acs_anh trước khi kết luận hiện trạng (ảnh cho thấy đúng màn hình / chỗ lỗi). " % len(ims) if ims else "") + "Phân tích theo '00 Cách phân tích case.md': trường → phân hệ → KH → BA → Dev → đối chiếu → dạng case → dữ liệu (kb_phan_tich) → acs_case_lien_quan → case_ghi_phan_tich.",
+        "tiep_theo": ("Kiểm tra phiếu ACS: thiếu %s – nêu cho người dùng trước. " % ", ".join(x["muc"] for x in chk if not x["du"]) if any(not x["du"] for x in chk) else "") + ("Case có %d ảnh – XEM bằng acs_anh trước khi kết luận hiện trạng (ảnh cho thấy đúng màn hình / chỗ lỗi). " % len(ims) if ims else "") + "Phân tích theo '00 Cách phân tích case.md': trường → phân hệ → KH → BA → Dev → đối chiếu → dạng case → dữ liệu (kb_phan_tich) → acs_case_lien_quan → case_code (code đã sửa trên TFS: màn hình ảnh hưởng, đã merge chưa) → "
+                     "case_ghi_phan_tich kèm dau_ra (mỗi mong muốn của KH và mỗi chỗ code đổi có một kết quả kiểm được + cách kiểm). Có công cụ KB4CS (doc_case, tim_case_tuong_tu) thì đọc thêm case tương tự.",
     }
 
 
@@ -1023,7 +1037,7 @@ def t_case_ghi_phan_tich(S, a):
         raise ToolError("Mã case phải là số")
     if SECRET.search(json.dumps(a, ensure_ascii=False)):
         raise ToolError("Nội dung có vẻ chứa mật khẩu / token – bỏ ra rồi ghi lại.")
-    keep = ("truong", "phan_he", "kh_thay", "kh_muon", "du_lieu_kh", "loai", "ba_chot", "dev_da_lam", "doi_chieu", "dang_case", "du_lieu", "case_lien_quan", "cau_hoi_mo", "anh")
+    keep = ("truong", "phan_he", "kh_thay", "kh_muon", "du_lieu_kh", "loai", "ba_chot", "dev_da_lam", "doi_chieu", "dang_case", "du_lieu", "case_lien_quan", "cau_hoi_mo", "anh", "dau_ra")
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     doc = {k: a[k] for k in keep if a.get(k) not in (None, "", [])}
     doc.update({"caseId": cid, "by": "claude", "at": now, "updatedAt": now})
@@ -1032,6 +1046,15 @@ def t_case_ghi_phan_tich(S, a):
     with S.LOCK:
         S.write_doc(S.doc_file("caseAnalyses", "c" + cid), doc)
     return {"ok": True, "thong_bao": "Đã lưu phiếu phân tích case #%s – người test xem ở app: Test case ACS → case #%s → bước 1." % (cid, cid)}
+
+
+def t_case_code(S, a):
+    import code_case
+    c = catalog_all(S)
+    try:
+        return code_case.doc_case(str(a.get("ma_case") or "").strip(), a.get("link") or [], c["menus"], a.get("co_diff") is not False, c["khung"])
+    except code_case.LoiTfs as e:
+        raise ToolError(str(e))
 
 
 def t_case_doc_phan_tich(S, a):
@@ -1392,7 +1415,7 @@ def t_truong_hoc_case(S, a):
 
 HANDLERS = {"kb_tim": t_kb_tim, "kb_doc": t_kb_doc, "kb_anh": t_kb_anh, "kb_luu_anh": t_kb_luu_anh, "acs_anh": t_acs_anh, "kb_ghi": t_kb_ghi, "kb_phan_tich": t_kb_phan_tich, "kb_du_lieu": t_kb_du_lieu,
             "acs_toi": t_acs_toi, "acs_tim_case": t_acs_tim_case, "acs_case": t_acs_case, "acs_case_lien_quan": t_acs_case_lien_quan,
-            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich,
+            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich, "case_code": t_case_code,
             "retest_ds": t_retest_ds, "retest_doc_plan": t_retest_doc_plan, "retest_ghi_plan": t_retest_ghi_plan,
             "truong_hoc_case": t_truong_hoc_case}
 

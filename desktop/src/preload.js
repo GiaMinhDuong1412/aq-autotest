@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('aqDesktop', {
   pickFile: (o) => ipcRenderer.invoke('pick-file', o || {}),     // hộp chọn file của Windows → đường dẫn ('' = huỷ)
   tfs: {                                                          // PR merge trên TFS (tfs.js): mở cửa sổ PR, người test tự Complete, app tự chụp
     openMerge: (url, caseId) => ipcRenderer.invoke('tfs-merge-open', { url, caseId }),
+    login: () => ipcRenderer.invoke('tfs-login'),                 // cửa sổ đăng nhập TFS để đọc code đã sửa của case (chỉ đọc)
     onEvent: (cb) => ipcRenderer.on('tfs', (_e, p) => cb(p)),     // {type:'state'|'merged'|'closed', caseId, url, status, b64…}
   },
   acs: {                                                          // AQ Support Hub – đăng nhập trong app, gọi API cùng phiên (acs.js)
