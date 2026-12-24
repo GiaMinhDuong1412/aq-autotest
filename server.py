@@ -1057,54 +1057,43 @@ def a_account(h, a):
 
 LOGIN_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Đăng nhập – AQ Auto Test</title>
-<script>try{var t=localStorage.getItem('aq-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>(function(){try{var t=localStorage.getItem('aq-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap"><style>
-:root{--bg:#0a0e16;--card:#0f1420;--in:#141b2b;--fg:#e7edf7;--dim:#aeb9cc;--mute:#78859b;--line:#222c40;--line2:#2c3850;--acc:#7c6cff;--deep:#5a47e6;--acc2:#9b8cff;--err:#f6706e;--ok:#34d399;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme]){--bg:#eef1f7;--card:#fff;--in:#f6f8fc;--fg:#111726;--dim:#39445a;--mute:#64718a;--line:#e3e8f1;--line2:#d5dce8;--acc:#6a4eff;--deep:#4a30d9;--acc2:#5a3ff0;--err:#db4a48;--ok:#0f9d63;color-scheme:light}}
-:root[data-theme=light]{--bg:#eef1f7;--card:#fff;--in:#f6f8fc;--fg:#111726;--dim:#39445a;--mute:#64718a;--line:#e3e8f1;--line2:#d5dce8;--acc:#6a4eff;--deep:#4a30d9;--acc2:#5a3ff0;--err:#db4a48;--ok:#0f9d63;color-scheme:light}
-:root[data-theme=ocean]{--bg:#e9f1fa;--card:#fff;--in:#f3f8fd;--fg:#0b1b2e;--dim:#2b4360;--mute:#5a7190;--line:#d9e5f2;--line2:#c6d6e9;--acc:#0b6bcb;--deep:#06478f;--acc2:#0a5bb0;--err:#cf3a3a;--ok:#118a55;color-scheme:light}
-:root[data-theme=sunset]{--bg:#f7efe7;--card:#fffdfa;--in:#fdf6ef;--fg:#2a1a10;--dim:#56402f;--mute:#86695a;--line:#eadccd;--line2:#ddc9b5;--acc:#d24a12;--deep:#9a3208;--acc2:#b93f0c;--err:#c62f2f;--ok:#2d8a4e;color-scheme:light}
-:root[data-theme=sakura]{--bg:#faeff3;--card:#fff;--in:#fff6f9;--fg:#2b1220;--dim:#5a3446;--mute:#8a6474;--line:#efdbe2;--line2:#e3c6d0;--acc:#d0336b;--deep:#951b49;--acc2:#b8245a;--err:#c8312f;--ok:#1f8a5a;color-scheme:light}
-:root[data-theme=forest]{--bg:#0a120f;--card:#0f1915;--in:#14211c;--fg:#e3f0e9;--dim:#a8c2b5;--mute:#76907f;--line:#1e3029;--line2:#2a4238;--acc:#1f9a6b;--deep:#137050;--acc2:#5ed3a0;--err:#f0776c;--ok:#7bdc8c;color-scheme:dark}
-:root[data-theme=midnight]{--bg:#07101d;--card:#0c1728;--in:#111f35;--fg:#e2ecf8;--dim:#a6b8d0;--mute:#7387a4;--line:#1b2b44;--line2:#263a57;--acc:#1585cc;--deep:#0b5f99;--acc2:#5cc0ff;--err:#ff7a7a;--ok:#3ddc97;color-scheme:dark}
-:root:not([data-theme]){--bg:#f2f5fa;--card:#fff;--in:#f6f8fc;--fg:#0f172a;--dim:#334155;--mute:#5a6679;--line:#e1e7f0;--line2:#cfd8e6;--acc:#2563eb;--deep:#0b1324;--acc2:#1d4ed8;--err:#d03c3c;--ok:#0f8a55;color-scheme:light}
+:root{--bg:#f4f4f2;--card:#fff;--in:#f8f8f6;--fg:#17181c;--dim:#3d4048;--mute:#646872;--line:#e3e3de;--line2:#cbcbc4;--acc:#2b5898;--acc2:#1f4a8a;--err:#c22f1d;--ok:#10764f;color-scheme:light}
+:root[data-theme=dark]{--bg:#121316;--card:#1a1b1f;--in:#202126;--fg:#f0f0f1;--dim:#cbccd1;--mute:#9a9ca5;--line:#2c2d33;--line2:#42444c;--acc:#4f82c9;--acc2:#94b9ee;--err:#f0796a;--ok:#45bf8c;color-scheme:dark}
 *{box-sizing:border-box}
 body{position:relative;margin:0;min-height:100vh;display:grid;place-items:center;overflow-x:hidden;background:var(--bg);color:var(--fg);font:15px/1.5 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;padding:32px 16px}
-body::before{content:"";position:fixed;top:-180px;left:-140px;width:560px;height:560px;border-radius:50%;background:var(--acc);opacity:.25;filter:blur(90px);pointer-events:none}
 h1,h2{font-family:"Be Vietnam Pro","Segoe UI",sans-serif;letter-spacing:-.01em;margin:0}
 a{color:var(--acc2)}
-.card{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:{W};min-height:540px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 18px 44px rgba(0,0,0,.25);overflow:hidden}
-.side{display:flex;flex-direction:column;gap:26px;padding:40px;color:#fff;background:linear-gradient(155deg,var(--acc),var(--deep))}
-.brand{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);font:700 1.05rem "Be Vietnam Pro",sans-serif}
-.brand b{display:block}.brand small{display:block;opacity:.72;font:500 .62rem "JetBrains Mono",monospace;letter-spacing:.2em}
-.side h1{font-size:1.9rem;line-height:1.15}.side p{margin:0;opacity:.84;font-size:.9rem;max-width:32ch}.side .foot{margin-top:auto;font-size:.72rem;opacity:.66}
+.card{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:{W};border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.side{display:flex;flex-direction:column;gap:18px;padding:40px;color:#fff;background:#2b5898}
+.side svg{width:72px;height:72px;margin-left:-6px}.side path{fill:none;stroke:#fff;stroke-width:44;stroke-linecap:round;stroke-linejoin:round}
+.side h1{font-size:1.7rem;line-height:1.2}.side p{margin:0;font-size:.95rem;max-width:34ch;color:#dfe8f5}
 .panel{display:flex;flex-direction:column;justify-content:center;padding:44px 48px}
-.panel h2{font-size:1.6rem}.panel>p,.sub{margin:8px 0 24px;color:var(--mute);font-size:.86rem}
+.panel h2{font-size:1.5rem}.panel>p,.sub{margin:8px 0 20px;color:var(--mute);font-size:.9rem}
 label{display:block;margin:14px 0 7px;font-size:.8rem;font-weight:600;color:var(--dim)}
 input{width:100%;height:46px;padding:0 13px;border:1px solid var(--line2);border-radius:11px;background:var(--in);color:var(--fg);font:inherit;font-size:.92rem;outline:none}
 input:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
-button{height:46px;margin-top:22px;padding:0 16px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--deep));color:#fff;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 12px 26px color-mix(in srgb,var(--acc) 30%,transparent)}
+button{height:46px;margin-top:22px;padding:0 16px;border:0;border-radius:11px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 form button{width:100%}
-button.ghost{height:auto;margin-top:0;padding:7px 11px;background:transparent;color:var(--acc2);border:1px solid var(--line2);box-shadow:none;font-size:.82rem;font-weight:500}
+button.ghost{height:auto;margin-top:0;padding:7px 11px;background:transparent;color:var(--acc2);border:1px solid var(--line2);font-size:.82rem;font-weight:500}
 .err{color:var(--err);min-height:1.5em;margin-top:12px;font-size:.86rem}
 .theme{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:.76rem}
-.dots{display:flex;flex-wrap:wrap;gap:7px}.dots button{width:24px;height:24px;margin:0;padding:0;border:2px solid var(--card);border-radius:50%;box-shadow:0 0 0 1px var(--line2)}.dots button.on{box-shadow:0 0 0 2px var(--acc)}
+.dots{display:flex;gap:6px}.dots button{height:32px;margin:0;padding:0 12px;background:none;color:var(--mute);border:1px solid var(--line2);border-radius:8px;font-size:.84rem}.dots button.on{color:var(--fg);border-color:var(--fg)}
 .box{width:100%;max-width:{W};padding:32px;border:1px solid var(--line);border-radius:18px;background:var(--card);position:relative}
 .box h1{font-size:1.5rem}.box>p{margin:6px 0 10px;color:var(--mute)}
 h2.s{font-size:1rem;margin:26px 0 6px}
 table{width:100%;border-collapse:collapse;margin-top:8px}td,th{text-align:left;padding:9px 8px;border-top:1px solid var(--line);font-size:.86rem}th{color:var(--mute);font-weight:600;font-size:.76rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:150px}.row label{margin-top:0}
-@media(max-width:760px){.card{grid-template-columns:1fr;min-height:0;max-width:440px}.side{gap:12px;padding:24px}.side h1{font-size:1.3rem}.side p,.side .foot{display:none}.panel{padding:28px 24px}}
+@media(max-width:760px){.card{grid-template-columns:1fr;min-height:0;max-width:440px}.side{gap:12px;padding:24px}.side h1{font-size:1.3rem}.side p{display:none}.panel{padding:28px 24px}}
 </style></head><body>{BODY}<script>
-(function(){var T=[['dark','Tối','#0a0e16','#7c6cff'],['light','Sáng','#eef1f7','#6a4eff'],['ocean','Biển xanh','#e9f1fa','#0b6bcb'],['sunset','Hoàng hôn','#f7efe7','#d24a12'],['sakura','Anh đào','#faeff3','#d0336b'],['forest','Rừng đêm','#0a120f','#1f9a6b'],['midnight','Đêm xanh','#07101d','#1585cc']];
-var d=document.getElementById('dots');if(!d)return;function draw(){var c=document.documentElement.getAttribute('data-theme')||'';
-d.innerHTML=T.map(function(t){return '<button type="button" data-t="'+t[0]+'" title="'+t[1]+'" class="'+(t[0]===c?'on':'')+'" style="background:linear-gradient(135deg,'+t[2]+' 0 50%,'+t[3]+' 50% 100%)"></button>';}).join('');}
-d.onclick=function(e){var b=e.target.closest('button');if(!b)return;document.documentElement.setAttribute('data-theme',b.dataset.t);try{localStorage.setItem('aq-theme',b.dataset.t);}catch(x){}draw();};draw();})();
+(function(){var d=document.getElementById('dots'),R=document.documentElement;if(R.getAttribute('data-theme')!=='dark')R.removeAttribute('data-theme');if(!d)return;
+function draw(){var k=R.getAttribute('data-theme')==='dark';d.innerHTML='<button type="button" data-t="" class="'+(k?'':'on')+'">Sáng</button><button type="button" data-t="dark" class="'+(k?'on':'')+'">Tối</button>';}
+d.onclick=function(e){var b=e.target.closest('button');if(!b)return;var t=b.dataset.t;try{localStorage.setItem('aq-ui','ban-test');if(t)localStorage.setItem('aq-theme',t);else localStorage.removeItem('aq-theme');}catch(x){}if(t)R.setAttribute('data-theme',t);else R.removeAttribute('data-theme');draw();};draw();})();
 </script></body></html>"""
 
-LOGIN_BODY = """<div class="card"><div class="side"><div class="brand"><span class="mark">AQ</span><div><b>AQTech</b><small>AUTOTEST CONSOLE</small></div></div>
-<h1>Kiểm thử tự động Edusoft &amp; Netweb</h1><p>Phân công menu theo release, chạy kịch bản trên máy test và theo dõi lỗi ở một nơi.</p>
-<span class="foot">AQTech · công cụ QA nội bộ</span></div>
+LOGIN_BODY = """<div class="card"><div class="side"><svg viewBox="250 115 520 540" aria-hidden="true"><path d="M665.7 409.4A200.5 200.5 0 1 0 615.2 484.1L748 636"/><path d="M522 373L412 482L541 234L748 636"/></svg>
+<h1>AQ Auto Test</h1><p>Case của bạn trên ACS, plan test, chạy tự động trên Edusoft / Netweb và kết luận ở một chỗ.</p></div>
 <div class="panel"><form id="f"><h2>Đăng nhập</h2><p class="sub">Dùng tài khoản được quản trị cấp để vào console.</p>
 <label for="l">Tên đăng nhập</label><input id="l" autocomplete="username" autofocus required>
 <label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required>
