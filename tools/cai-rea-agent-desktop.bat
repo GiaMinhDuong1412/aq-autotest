@@ -4,10 +4,7 @@ rem   cai-rea-agent-desktop.bat --cai | --quet [ten ung dung] | --kiem-tra      
 chcp 65001 >nul
 set "AQ_FILE=%~f0"
 set "AQ_ARGS=%*"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:AQ_FILE,[Text.Encoding]::UTF8); $i=$t.LastIndexOf('#'+'PS1'); & ([ScriptBlock]::Create($t.Substring($i)))"
-set "MA=%ERRORLEVEL%"
-echo %AQ_ARGS% | find "--tu-dong" >nul || pause
-exit /b %MA%
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$t=[IO.File]::ReadAllText($env:AQ_FILE,[Text.Encoding]::UTF8); $i=$t.LastIndexOf('#'+'PS1'); & ([ScriptBlock]::Create($t.Substring($i)))" & exit /b
 #PS1
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -134,5 +131,7 @@ try {
     '--kiem-tra' { KiemTra }
     default { Dong 'Không chọn mục nào.' }
   }
-  exit 0
-} catch { Dong ("LỖI: " + $_.Exception.Message) Red; exit 1 }
+  $ma = 0
+} catch { Dong ("LỖI: " + $_.Exception.Message) Red; $ma = 1 }
+if (-not $tuDong) { Read-Host 'Nhấn Enter để đóng' | Out-Null }
+exit $ma
