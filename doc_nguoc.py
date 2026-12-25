@@ -343,13 +343,18 @@ def chuoi_trong(net, rva):
 
 
 # ------------------------------------------------------------------ gom thành màn hình
-LOAI = ((r"LookUp|SearchLookUp|GridLookUp|ComboBox|TreeListLookUp|UCT_?LookUp|Chooser", "chọn"), (r"DateEdit|DateTimePicker|TimeEdit", "ngày"),
+# Tên lớp thật của Edusoft (đếm trong các file thiết kế form): AQButton, AQLockUpEdit, AQComboLockUp, UC_ComboxChonTuDien, RangeDateControl, UHocKy…
+LOAI = ((r"^UHocKy|TextNHHK", "học kỳ"), (r"RangeDateControl|DateTimeNam|NgaySinhBox|TextDateTime", "ngày"),
+        (r"LookUp|LockUp|ComboBox|ComboxChon|CheckListBox|CheckedListBox|UC_ChonDotThi|UCT_ChonNam|_ChonNguon|Chooser", "chọn"), (r"DateEdit|DateTimePicker|TimeEdit", "ngày"),
         (r"CheckEdit|CheckBox|ToggleSwitch", "tick"), (r"RadioGroup|RadioButton", "chọn 1"), (r"SpinEdit|CalcEdit|NumericUpDown", "số"), (r"MemoEdit|RichEdit|RichText", "nhiều dòng"),
-        (r"ButtonEdit", "nút …"), (r"TextEdit|TextBox|MaskedTextBox", "chữ"))
-RE_NUT = re.compile(r"(SimpleButton|DropDownButton|BarButtonItem|BarLargeButtonItem|BarSubItem|ToolStrip(Menu|Button)|CheckButton|\bButton)$|^UCT?_?Button", re.I)
-RE_COT = re.compile(r"(GridColumn|BandedGridColumn|TreeListColumn|LookUpColumnInfo|GridBand)$")
-RE_LUOI = re.compile(r"(GridView|TreeList|DataGridView|AQGrid\w*|PivotGridControl)$")
-RE_NHAN = re.compile(r"(LabelControl|Label)$")
+        (r"ButtonEdit|^USinhVien|UCChonFile", "nút …"), (r"TextEdit|TextBox", "chữ"))
+RE_NUT = re.compile(r"(SimpleButton|DropDownButton|BarButtonItem|BarLargeButtonItem|BarCheckItem|BarSubItem|NavBarItem|ToolStrip(MenuItem|Button|DropDownButton|SplitButton)|"
+                    r"CheckButton|LinkLabel|HyperLinkEdit|HyperlinkLabelControl)$|^(AQ|UCT?_?)?Button(Skin)?$", re.I)
+RE_COT = re.compile(r"(GridColumn|BandedGridColumn|TreeListColumn|LookUpColumnInfo|GridBand|DataGridView\w*Column)$")
+RE_LUOI = re.compile(r"(GridView|TreeList|DataGridView|AQGridView|AQGridControl|PivotGridControl|SourceViewBase|AQViewer)$")
+RE_NHAN = re.compile(r"(?<![Ll]ink)(LabelControl|Label)$")
+RE_PHU = re.compile(r"^RepositoryItem|Controller$|BarControl$")        # phần tử phụ trong lưới / thanh công cụ, không phải ô riêng
+RE_TAM = re.compile(r"^(aq|simple|link|check|radio|labelc)?(button|label|ontrol|checkbox|radiobutton)\d*$", re.I)                      # chữ mặc định lúc thiết kế, không hiện cho người dùng
 RE_BO = re.compile(r"^(labelControl|label|panel|layoutControl|separator|splitter)\d*$", re.I)
 
 
@@ -358,36 +363,50 @@ def _sach(x):
     return re.sub(r"\s+", " ", re.sub(r"<[^<>]{1,40}>", "", x)).strip(" :*\u00a0")[:160]
 
 
-def man_hinh(net, ten, cha, hams):
-    init = [r for n, r in hams if n == "InitializeComponent"]
-    if not init:
-        return None
-    ct, td, cha_cua = {}, "", {}
-    for r in init:
-        for (_, tr, kieu), p, v in di_theo(net, r):
-            if not tr:
-                if p in ("Text", "Caption") and isinstance(v, str):
-                    td = _sach(v) or td
-                continue
-            d = ct.setdefault(tr, {"k": kieu.rsplit(".", 1)[-1]})
-            if p in ("Name", "Text", "Caption", "FieldName", "ToolTip", "HeaderText", "DataPropertyName", "CustomizationFormText", "Properties.NullText", "Properties.Caption") and isinstance(v, str):
-                d[p] = v
-            elif p in ("Location", "Size") and isinstance(v, tuple) and v[0] == "m" and len(v[2]) == 2 and all(isinstance(x, int) for x in v[2]):
-                d[p] = v[2]
-            elif p == "Control" and isinstance(v, tuple) and v[0] == "f":
-                ct.setdefault(v[1], {"k": v[2].rsplit(".", 1)[-1]})["it"] = tr
-            elif p == "Controls.()Add" and isinstance(v, tuple) and v[0] == "f":
+def gom(ds):
+    """[((_, điều khiển, loại), thuộc tính, giá trị)] → (tiêu đề, ô, nút, cột, lưới). Nhãn ghép theo VỊ TRÍ (dòng / cột của bảng, toạ độ), không theo thứ tự khai báo.
+    Dùng chung cho file cài (di_theo) và file thiết kế form trong source (tools/nhan_theo_vi_tri.py)."""
+    ct, td, cha_cua, o_bang = {}, "", {}, {}
+    for (_, tr, kieu), p, v in ds:
+        if not tr:
+            if p in ("Text", "Caption") and isinstance(v, str):
+                td = _sach(v) or td
+            continue
+        d = ct.setdefault(tr, {"k": kieu.rsplit(".", 1)[-1]})
+        if p in ("Name", "Text", "Caption", "FieldName", "ToolTip", "HeaderText", "DataPropertyName", "CustomizationFormText", "Properties.NullText", "Properties.Caption", "LableNgay1Text", "TieuDe") and isinstance(v, str):
+            d[p] = v
+        elif p in ("Location", "Size") and isinstance(v, tuple) and v[0] == "m" and len(v[2]) == 2 and all(isinstance(x, int) for x in v[2]):
+            d[p] = v[2]
+        elif p == "Control" and isinstance(v, tuple) and v[0] == "f":
+            ct.setdefault(v[1], {"k": v[2].rsplit(".", 1)[-1]})["it"] = tr
+        elif p == "Controls.()Add":                              # TableLayoutPanel: Add(ô, cột, dòng)
+            o_, v = (v[1:3], v[0]) if isinstance(v, list) and v else (None, v)
+            if isinstance(v, tuple) and v[0] == "f":
                 cha_cua[v[1]] = tr
-    nhan = [(cha_cua.get(t), d["Location"], _sach(d.get("Text"))) for t, d in ct.items() if RE_NHAN.search(d["k"]) and d.get("Location") and _sach(d.get("Text"))]
+                if o_ and len(o_) == 2 and all(isinstance(x, int) for x in o_):
+                    o_bang[v[1]] = tuple(o_)
+    nhan = [(cha_cua.get(t), d["Location"], _sach(d.get("Text"))) for t, d in ct.items() if RE_NHAN.search(d["k"]) and d.get("Location") and _sach(d.get("Text")) and not RE_TAM.match(_sach(d.get("Text")))]
+
+    nhan_bang = {(cha_cua.get(t), o_bang[t]): _sach(ct[t].get("Text")) for t in o_bang if t in ct and RE_NHAN.search(ct[t]["k"])}
+
+    la_o = lambda t: not RE_PHU.search(ct[t]["k"]) and not RE_NUT.search(ct[t]["k"]) and any(re.search(rx, ct[t]["k"], re.I) for rx, _ in LOAI)   # noqa: E731
+    vt_o = [(cha_cua.get(t), d["Location"]) for t, d in ct.items() if d.get("Location") and la_o(t)]
 
     def nhan_cua(t, d):
         it = ct.get(d.get("it") or "", {})
-        for x in (it.get("Text"), it.get("CustomizationFormText"), d.get("Properties.Caption"), d.get("Text") if re.search("Check|Radio|Toggle", d["k"]) else ""):
+        for x in (it.get("Text"), it.get("CustomizationFormText"), d.get("Properties.Caption"), d.get("LableNgay1Text"), d.get("TieuDe"), d.get("Text") if re.search("Check|Radio|Toggle", d["k"]) else ""):
             if _sach(x) and not RE_BO.match(_sach(x)):
                 return _sach(x)
+        if t in o_bang:                                            # bảng TableLayoutPanel: nhãn ở ô ngay bên trái, cùng dòng
+            c, r = o_bang[t]
+            x = nhan_bang.get((cha_cua.get(t), (c - 1, r)))
+            if x and not RE_BO.match(x) and not RE_TAM.match(x):
+                return x
         if d.get("Location"):                                      # nhãn đứng ngay bên trái, cùng hàng; không có thì ngay phía trên
             x0, y0 = d["Location"]
             c = [(x0 - x, s) for ch, (x, y), s in nhan if ch == cha_cua.get(t) and abs(y - y0) <= 9 and 0 < x0 - x < 320]
+            if c and any(ch == cha_cua.get(t) and abs(y - y0) <= 9 and x0 - min(c)[0] < x < x0 for ch, (x, y) in vt_o):
+                return ""                                          # giữa nhãn và ô này còn ô khác: nhãn là của ô kia (vd Mã SV [mã] [tên])
             c = c or [(400 + y0 - y, s) for ch, (x, y), s in nhan if ch == cha_cua.get(t) and abs(x - x0) <= 12 and 8 < y0 - y <= 26]
             if c:
                 return min(c)[1]
@@ -395,9 +414,11 @@ def man_hinh(net, ten, cha, hams):
     o, nut, cot, luoi = [], [], [], []
     for t, d in ct.items():
         ten_id = d.get("Name") or t
+        if RE_PHU.search(d["k"]):
+            continue
         if RE_NUT.search(d["k"]):
             lb = _sach(d.get("Text") or d.get("Caption") or d.get("ToolTip"))
-            if lb:
+            if lb and not RE_TAM.match(lb):
                 nut.append([ten_id, lb])
         elif RE_COT.search(d["k"]):
             lb = _sach(d.get("Caption") or d.get("HeaderText"))
@@ -408,9 +429,16 @@ def man_hinh(net, ten, cha, hams):
         else:
             for rx, l in LOAI:
                 if re.search(rx, d["k"], re.I):
-                    if not re.match(r"RepositoryItem", d["k"]):
-                        o.append([ten_id, l, nhan_cua(t, d)])
+                    o.append([ten_id, l, nhan_cua(t, d)])
                     break
+    return td, o, nut, cot, luoi
+
+
+def man_hinh(net, ten, cha, hams):
+    init = [r for n, r in hams if n == "InitializeComponent"]
+    if not init:
+        return None
+    td, o, nut, cot, luoi = gom(x for r in init for x in di_theo(net, r))
     tb, thay = [], set()
     for n, r in hams:
         if n == "InitializeComponent":

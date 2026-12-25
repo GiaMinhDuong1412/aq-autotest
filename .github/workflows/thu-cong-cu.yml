@@ -1,0 +1,47 @@
+# Chạy thử tools/cai-rea-agent-desktop.bat trên Windows thật: cài, nối Claude Desktop, REA đọc DLL mẫu, agent-desktop quét một cửa sổ có ô / nút.
+name: Thử bộ cài REA + agent-desktop
+
+on:
+  push:
+    branches-ignore: [main]
+    paths: ["tools/cai-rea-agent-desktop.bat", ".github/workflows/thu-cong-cu.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          check-latest: true
+      - name: Cài + kiểm tra
+        shell: cmd
+        run: call tools\cai-rea-agent-desktop.bat --cai --tu-dong
+      - name: Mở cửa sổ mẫu và quét
+        shell: pwsh
+        run: |
+          @'
+          Add-Type -AssemblyName System.Windows.Forms
+          $f = New-Object Windows.Forms.Form; $f.Text = 'EdusoftMau'; $f.Width = 500
+          $b = New-Object Windows.Forms.Button; $b.Name = 'btnLuu'; $b.Text = 'Luu mau'; $f.Controls.Add($b)
+          $t = New-Object Windows.Forms.TextBox; $t.Name = 'txtMaSV'; $t.Text = 'BIMAT123'; $t.Top = 50; $f.Controls.Add($t)
+          $l = New-Object Windows.Forms.Label; $l.Name = 'lblTen'; $l.Text = 'HOTENMAU'; $l.Top = 90; $f.Controls.Add($l)
+          [Windows.Forms.Application]::Run($f)
+          '@ | Set-Content mau.ps1
+          $p = Start-Process powershell -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','mau.ps1' -PassThru
+          Start-Sleep 8
+          agent-desktop list-windows
+          $w = (agent-desktop list-windows | Out-String | ConvertFrom-Json)
+          cmd /c "tools\cai-rea-agent-desktop.bat --quet EdusoftMau --tu-dong"
+          if ($LASTEXITCODE) { throw 'Quét lỗi' }
+          $z = Get-ChildItem "$env:USERPROFILE\Downloads\AQ-quet-man-hinh-*.zip" | Select-Object -Last 1
+          Expand-Archive $z.FullName ra; $s = Get-Content ra\*.json -Raw; "$s"
+          Stop-Process $p.Id
+          foreach ($x in 'btnLuu', 'Luu mau', 'txtMaSV') { if ("$s" -notmatch $x) { throw "Thiếu $x" } }
+          foreach ($x in 'BIMAT123', 'HOTENMAU') { if ("$s" -match $x) { throw "Lộ dữ liệu $x" } }
