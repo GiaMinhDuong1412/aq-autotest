@@ -93,7 +93,9 @@ function Quet($ung) {
     return
   }
   $w = (Chay { agent-desktop list-windows } | Out-String | ConvertFrom-Json)
-  $ds = @($w.data.windows) + @($w.data | Where-Object { $_.id }) | Where-Object { $_ -and ("$($_.app_name) $($_.app) $($_.process_name) $($_.title)" -like "*$ung*") }
+  $tat = @($w.data | Where-Object { $_.id })
+  $ds = @($tat | Where-Object { "$($_.app_name)" -like "*$ung*" })                          # đúng chương trình trước; không có mới xét tiêu đề (tránh tab trình duyệt)
+  if (-not $ds) { $ds = @($tat | Where-Object { "$($_.title)" -like "*$ung*" }) }
   if (-not $ds) { throw "Không thấy cửa sổ nào của '$ung'. Mở Edusoft, vào đúng màn hình cần quét rồi chạy lại." }
   $luc = Get-Date -Format 'yyyyMMdd-HHmmss'
   $tm = Join-Path ([IO.Path]::GetTempPath()) "aq-quet-$luc"; New-Item -ItemType Directory $tm | Out-Null
