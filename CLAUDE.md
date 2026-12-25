@@ -83,6 +83,10 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `rtCall` = đọc (MCP trước, phiên ACS trong app sau); **ghi luôn qua `rtCallS`** (phiên trong app, người dùng bấm) – không gọi công cụ ghi của MCP (`case_sua`, `case_tao`, `case_binh_luan`…). Tự đọc lại mỗi 60 giây khi đang mở trang.
   claude.ai dùng connector `Aqtech MCP` của người xem (khai báo capability, xin phép `mcp:Aqtech MCP`). App: ACS chưa cho tự đăng ký → cần Client ID / Secret do người quản lý ACS cấp.
 - **Đọc ngược bản đang cài** (`doc_nguoc.py`, `api/kit/doc_nguoc`, trang Bản đang cài): đọc metadata / tài nguyên của Edusoft .exe / .dll do người dùng khai báo (chỉ đọc, bỏ `*.config`, chuỗi kết nối) → màn hình, ô, nút, cột, câu báo; so với danh mục source; `kitAddUiMap` lấy id của bản cài.
+  Loại điều khiển riêng của AQ (AQButton, AQLockUpEdit, RangeDateControl, UHocKy…) khai ở `LOAI` / `RE_*`; đổi cách đọc thì tăng `BAN_DOC`. **Nhãn ô ghép theo vị trí** (`gom()`): sau `gan_form_tay.py` phải chạy
+  `python tools/nhan_theo_vi_tri.py <src>` (gan_form_tay ghép theo thứ tự khai báo nên gán chéo nhãn → bộ test gõ nhầm ô).
+  **Công cụ ngoài** (tuỳ chọn, không gắn vào app): `tools/cai-rea-agent-desktop.bat` (CRLF, CI `thu-cong-cu.yml` chạy thử trên Windows) cài REA + agent-desktop bản đã ghim, nối REA (chỉ nhóm `managed`) với Claude Desktop,
+  quét màn hình Edusoft đang mở (chỉ đọc, không ghi giá trị ô / dòng lưới). **Không** nối agent-desktop vào Claude: nó bấm được mọi cửa sổ.
   Kết quả ở máy người dùng, **không** đưa vào repo. **TFS mới nhất** (`code_case.moi_nhat`, `api/kit/tfs_moi`): PR và nhánh vừa đẩy, gọi TFS lúc xem (chỉ GET).
   **Logo AQ tự vẽ**: popup cập nhật (`AQ_LOGO_BIG`, lớp `.aq-logo.loop` khi đang tải, `.draw` khi có bản / đã tải xong – giữ nguyên nút logo khi chỉ đổi %);
   app (`desktop/src/main.js`): màn hình chờ `SPLASH_HTML` (vẽ, tối thiểu `SPLASH_MIN_MS`), tắt app / Thoát / cài bản mới → `showBye` (logo thu nét ~1,4 giây) rồi mới đóng;

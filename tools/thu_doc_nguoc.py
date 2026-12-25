@@ -43,8 +43,16 @@ f = r["forms"].get("Edusoft.SMS.UCT_SinhVien") or {}
 loi = []
 for ten, ok in (("nhãn đứng trái ô", ["txtMaSV", "chữ", "Mã sinh viên"] in f.get("o", [])), ("nhãn layout", ["lkLop", "chọn", "Lớp học phần"] in f.get("o", [])),
                 ("nút", f.get("nut") == [["btnLuu", "Lưu"]]), ("cột", f.get("cot") == [["Điểm tổng kết", "DiemTK"]]), ("tiêu đề", f.get("td") == "Danh sách sinh viên"),
+                ("loại nút", all(D.RE_NUT.search(x) for x in ("SimpleButton", "BarButtonItem", "ToolStripMenuItem", "ToolStripButton", "LinkLabel", "Button", "AQButton"))
+                 and not any(D.RE_NUT.search(x) for x in ("RadioButton", "AQRadioButton", "ButtonEdit", "AQButtonEdit", "ToolStripSeparator", "TextEdit"))), ("chữ tạm", D.RE_TAM.match("button3") and not D.RE_TAM.match("Lưu")),
+                ("loại điều khiển của AQ", all(next((l for rx, l in D.LOAI if D.re.search(rx, k, D.re.I)), None) == x for k, x in (
+                    ("AQLockUpEdit", "chọn"), ("AQComboLockUp", "chọn"), ("UC_ComboxChonTuDien", "chọn"), ("AQCheckListBox", "chọn"), ("RangeDateControl", "ngày"), ("AQDateTimePicker", "ngày"),
+                    ("UHocKy", "học kỳ"), ("AQCheckBox", "tick"), ("AQSpinEdit", "số"), ("AQTextBox", "chữ"), ("AQButtonEdit", "nút …"), ("AQRichTextBox", "nhiều dòng"), ("AQRadioButtonWin", "chọn 1")))
+                 and D.RE_LUOI.search("SourceViewBase") and D.RE_COT.search("DataGridViewTextBoxColumn")),
                 ("câu báo", f.get("tb") == ["Mã sinh viên không được để trống"]), ("không lộ chuỗi kết nối", "Password" not in json.dumps(r)),
                 ("đọc lại dùng bản nhớ", D.doc_thu_muc(d / "Edusoft.NET.exe", r)["files"] == r["files"]),
+                ("cách đọc cũ thì đọc lại", D.doc_thu_muc(d / "Edusoft.NET.exe", {"files": [dict(x, key=x["key"].split("-", 1)[1]) for x in r["files"]], "forms": {}})["forms"] == r["forms"]),
+                ("ô trong khung con", D.so_sanh({"forms": {"A.F": {"o": [], "nut": []}, "A.Con": {"o": [["txtX", "chữ", ""]], "nut": []}}}, {"forms": {"A.F": {"o": [["txtX", "chữ", "X"]], "nut": [], "con": ["Con"]}}})["khac"] == []),
                 ("so với source", D.so_sanh(r, {"forms": {"Edusoft.SMS.UCT_SinhVien": {"o": [["txtMaSV", "chữ", "Mã"], ["txtCu", "chữ", "Cũ"]], "nut": []}}})["khac"][0]["bot"] == [["txtCu", "Cũ", "o"]])):
     if not ok:
         loi.append(ten)
