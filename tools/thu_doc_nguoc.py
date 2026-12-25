@@ -51,6 +51,8 @@ for ten, ok in (("nhãn đứng trái ô", ["txtMaSV", "chữ", "Mã sinh viên"
                  and D.RE_LUOI.search("SourceViewBase") and D.RE_COT.search("DataGridViewTextBoxColumn")),
                 ("câu báo", f.get("tb") == ["Mã sinh viên không được để trống"]), ("không lộ chuỗi kết nối", "Password" not in json.dumps(r)),
                 ("đọc lại dùng bản nhớ", D.doc_thu_muc(d / "Edusoft.NET.exe", r)["files"] == r["files"]),
+                ("cách đọc cũ thì đọc lại", D.doc_thu_muc(d / "Edusoft.NET.exe", {"files": [dict(x, key=x["key"].split("-", 1)[1]) for x in r["files"]], "forms": {}})["forms"] == r["forms"]),
+                ("ô trong khung con", D.so_sanh({"forms": {"A.F": {"o": [], "nut": []}, "A.Con": {"o": [["txtX", "chữ", ""]], "nut": []}}}, {"forms": {"A.F": {"o": [["txtX", "chữ", "X"]], "nut": [], "con": ["Con"]}}})["khac"] == []),
                 ("so với source", D.so_sanh(r, {"forms": {"Edusoft.SMS.UCT_SinhVien": {"o": [["txtMaSV", "chữ", "Mã"], ["txtCu", "chữ", "Cũ"]], "nut": []}}})["khac"][0]["bot"] == [["txtCu", "Cũ", "o"]])):
     if not ok:
         loi.append(ten)

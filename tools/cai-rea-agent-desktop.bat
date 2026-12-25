@@ -67,8 +67,9 @@ function KiemTra {
   foreach ($c in 'rea', 'agent-desktop') { if (-not (Get-Command $c -ErrorAction SilentlyContinue)) { throw "Chưa cài $c - chọn mục 1 trước." } }
   $r = Chay { agent-desktop list-windows } | Out-String
   if ($r -match '"ok"\s*:\s*true') { Dong '   agent-desktop: đọc được danh sách cửa sổ' Green } else { Dong "   agent-desktop: $r" Yellow; if ($tuDong) { throw 'agent-desktop lỗi' } }
-  $r = Chay { rea mcp doctor --json } | Out-String
-  if ($LASTEXITCODE -eq 0) { Dong '   REA: chạy được' Green } else { Dong ('   REA: ' + $r.Substring(0, [Math]::Min(600, $r.Length))) Yellow; if ($tuDong) { throw 'REA lỗi' } }
+  $f = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Configuration.Install.dll"      # file .NET có sẵn của Windows
+  $r = Chay { rea inspect-managed-artifact $f --json } | Out-String
+  if ($r -match 'rea-dotnet-static') { Dong '   REA: đọc được file .NET' Green } else { Dong ('   REA: ' + $r.Substring(0, [Math]::Min(600, $r.Length))) Yellow; if ($tuDong) { throw 'REA lỗi' } }
 }
 
 # Chỉ giữ loại, tên điều khiển, trạng thái. Chữ chỉ giữ của nút / menu / tab / tiêu đề cột; bỏ giá trị ô, dòng lưới, nhãn (có thể là họ tên, mã SV).

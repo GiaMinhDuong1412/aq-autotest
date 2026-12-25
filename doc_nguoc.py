@@ -17,6 +17,7 @@ import sys
 import time
 from pathlib import Path
 
+BAN_DOC = "2"                                                         # đổi cách đọc thì tăng: kết quả đã lưu bằng cách cũ phải đọc lại
 BO_FILE = re.compile(r"^(DevExpress|System|Microsoft|Telerik|Infragistics|EntityFramework|Newtonsoft|log4net|NLog|EPPlus|itextsharp|Interop\.|Ionic|"
                      r"mscorlib|netstandard|RabbitMQ|Google\.|Oracle|MySql|SQLite|DocumentFormat|ClosedXML|NPOI|Aspose|Spire|BouncyCastle|QRCoder|zxing|"
                      r"AjaxControlToolkit|Unity|stdole|office|ExcelLibrary|OpenPop|StackExchange|Azure|AutoMapper|SharpZipLib|ICSharpCode)", re.I)
@@ -506,7 +507,7 @@ def doc_thu_muc(exe, cu=None, bao=None):
         if bao:
             bao(i, len(fs), p.name)
         st = p.stat()
-        key = "%d-%d" % (st.st_size, int(st.st_mtime))
+        key = "%s-%d-%d" % (BAN_DOC, st.st_size, int(st.st_mtime))
         c = cu_f.get(p.name)
         if c and c.get("key") == key:
             files.append(c)
@@ -532,15 +533,18 @@ def doc_thu_muc(exe, cu=None, bao=None):
 def so_sanh(kq, cat):
     """So bản đang cài với danh mục đọc từ source TFS: màn hình / ô / nút chỉ có ở một bên."""
     A, B = kq.get("forms") or {}, (cat or {}).get("forms") or {}
-    khac = []
+    khac, theo_ten = [], {}
+    for k, v in A.items():
+        theo_ten.setdefault(k.rsplit(".", 1)[-1], []).append(v)
     for k in sorted(set(A) & set(B)):
         a, b = A[k], B[k]
+        trong_con = {x[0] for c in b.get("con") or [] for v in theo_ten.get(c, []) for x in v.get("o", []) + v.get("nut", [])}   # danh mục đã gộp ô của khung con
         them, bot = [], []
         for nhom in ("o", "nut"):
             ia, ib = {x[0] for x in a.get(nhom, [])}, {x[0] for x in b.get(nhom, [])}
             nh = {x[0]: x[-1] for x in a.get(nhom, []) + b.get(nhom, [])}
             them += [[x, nh[x], nhom] for x in sorted(ia - ib)]
-            bot += [[x, nh[x], nhom] for x in sorted(ib - ia)]
+            bot += [[x, nh[x], nhom] for x in sorted(ib - ia - trong_con)]
         if them or bot:
             khac.append({"lop": k, "them": them, "bot": bot})
     return {"chung": len(set(A) & set(B)), "chi_ban_cai": sorted(set(A) - set(B)), "chi_source": sorted(set(B) - set(A)), "khac": khac}
