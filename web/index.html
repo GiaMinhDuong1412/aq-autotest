@@ -6665,7 +6665,7 @@ class Run:
             if nodes is None:
                 return False
             for nd in nodes:
-                if nd.ct == "DataItem" and nd.visible and nd.rect[1] > y + 3 and re.search(r"\srow\s*\d+$", nd.name) \
+                if nd.ct == "DataItem" and nd.visible and nd.rect[1] > y + 3 and re.search(r"\srow\s*\d+$", nd.name, re.I) \
                         and (g is None or nd.inside(g)):
                     return False
         return True
