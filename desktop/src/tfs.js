@@ -7,6 +7,8 @@
  * Đăng nhập TFS: phiên lưu ở partition persist:tfs; thử đăng nhập Windows (NTLM/Kerberos) trước, máy chủ hỏi tài khoản thì hiện
  * hộp nhập (không lưu mật khẩu, chỉ đưa cho Chromium trả lời lần hỏi đó).
  *
+ * Đọc code đã sửa của case: get(path) GET /_apis/git/… cùng phiên persist:tfs – mcp-relay.js gọi cho code_case.py; tfs-login = cửa sổ đăng nhập.
+ *
  * IPC (chỉ cửa sổ chính):
  *   tfs-merge-open {url, caseId}  → mở / đưa lên cửa sổ PR, bắt đầu theo dõi → { ok } | { error }
  *   sự kiện 'tfs' gửi trang: { type:'state', caseId, url, status } · { type:'merged', caseId, url, status, by, at, commit, mime, b64 }
@@ -14,6 +16,8 @@
  */
 const PARTITION = 'persist:tfs';
 const PR_URL = /^https?:\/\/[^/\s]+\/tfs\/[^?#\s]*\/_git\/[^/?#\s]+\/pullrequest\/\d+/i;
+
+const READ_PATH = /^\/_apis\/git\/[A-Za-z0-9_\-./?=&%$,:+~]*$/;   // đọc code: chỉ API Git
 
 module.exports = function setupTfs({ BrowserWindow, ipcMain, session, ICON, getWin, log }) {
   const wins = new Map();   // url → { win, caseId, timer, done }
@@ -126,11 +130,63 @@ button{padding:7px 14px;border-radius:6px;border:1px solid #c5d0dc;background:#f
     return { ok: true };
   }
 
+  /* ---------- đọc code đã sửa của case (code_case.py qua mcp-relay.js) – CHỈ GET, chỉ /_apis/git/… ---------- */
+  const BASES = ['https://portal.aqtech.vn/tfs/AQ', 'https://portal.aqtech.vn:1443/tfs/AQ'];
+  let base = '';
+  function ses0() {
+    const ses = session.fromPartition(PARTITION);
+    if (!ntlm) { try { ses.allowNTLMCredentialsForDomains('*'); } catch (x) { /* Electron cũ */ } ntlm = true; }
+    return ses;
+  }
+  async function get(p) {
+    p = String(p || '');
+    if (!READ_PATH.test(p) || p.includes('..')) return { status: 0, error: 'Chỉ được đọc code trên TFS (GET /_apis/git/…)' };
+    let last = null;
+    for (const b of base ? [base] : BASES) {
+      try {
+        const r = await ses0().fetch(b + p, { method: 'GET', credentials: 'include', cache: 'no-store', signal: AbortSignal.timeout(45000) });
+        base = b;
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (r.ok && /text\/html/i.test(r.headers.get('content-type') || '') && !/\/items\?/.test(p)) return { status: 401 };   // trang đăng nhập
+        if (buf.length > 25000000) return { status: 0, error: 'File trên TFS quá lớn' };
+        return { status: r.status, b64: r.ok ? buf.toString('base64') : '' };
+      } catch (x) { last = x; }
+    }
+    return { status: 0, error: 'Không nối được TFS (cần mạng công ty / VPN): ' + String((last && last.message) || last) };
+  }
+  /** Cửa sổ TFS để người dùng tự đăng nhập – phiên giữ ở persist:tfs, đọc được một API thì tự đóng. */
+  function login() {
+    return new Promise((resolve) => {
+      ses0();
+      const win = new BrowserWindow({ width: 1100, height: 760, title: 'Đăng nhập TFS', icon: ICON, autoHideMenuBar: true,
+        webPreferences: { partition: PARTITION, contextIsolation: true, nodeIntegration: false, sandbox: true } });
+      let done = false;
+      const finish = (v) => { if (!done) { done = true; clearInterval(t); resolve(v); if (!win.isDestroyed()) win.close(); } };
+      win.webContents.setWindowOpenHandler(({ url: u }) => { win.loadURL(u).catch(() => {}); return { action: 'deny' }; });
+      win.webContents.on('login', async (e, _d, info, cb) => {
+        e.preventDefault();
+        const r = await authPrompt(win, info.host);
+        if (r && r.u) cb(r.u, r.p); else cb();
+      });
+      win.on('closed', () => finish({ ok: false }));
+      let busy = false;
+      const t = setInterval(async () => {
+        if (busy) return;
+        busy = true;
+        const r = await get('/_apis/git/repositories?api-version=4.1');
+        busy = false;
+        if (r.status === 200) finish({ ok: true });
+      }, 3000);
+      win.loadURL((base || BASES[0]) + '/').catch((x) => log && log('TFS: không mở được trang đăng nhập – ' + x.message));
+    });
+  }
+  ipcMain.handle('tfs-login', (e) => (fromMain(e) ? login() : null));
+
   ipcMain.handle('tfs-merge-open', (e, a) => {
     if (!fromMain(e)) return null;
     a = a || {};
     try { return open(a.url, String(a.caseId || '')); } catch (x) { return { error: String((x && x.message) || x) }; }
   });
 
-  return { open };
+  return { open, get };
 };

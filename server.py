@@ -37,7 +37,7 @@ try:
     import kb_graph, mcp_server                 # bản đồ nghiệp vụ từ ghi chú kb/ + MCP cho Claude Desktop (aq_mcp.py)
 except ImportError:                             # bản server cũ chưa có 2 file này
     kb_graph = mcp_server = None
-MCP = {"token": None}
+MCP = {"token": None, "uid": None}             # uid: người đăng nhập gần nhất trên app – Claude Desktop làm việc thay người này
 DEFAULT_USER = "u_L8VJITzyuU54eIqCAl0PKQ"     # người dùng trên console claude.ai (giữ nguyên để dữ liệu cũ khớp)
 SEG = re.compile(r"^[A-Za-z0-9_\-.~:@+]{1,200}$")
 RUN_ID = re.compile(r"^sc-[a-z0-9][a-z0-9-]{3,80}$")
@@ -127,6 +127,123 @@ def list_docs(path):
     return out
 
 
+# ------------------------------------------------------------------ dữ liệu theo từng người dùng
+# Bản ghi của các collection dưới đây thuộc một người (trường "owner" – server tự ghi, trang không đổi được). Người thường chỉ
+# đọc / sửa bản ghi của mình (hoặc được giao); quản trị thấy hết. Collection khác (danh mục, máy, release, video…) dùng chung.
+OWN_COLS = {"scenarios": (), "runs": ("runnerId",), "bugs": ("assigneeId",), "testPlans": (), "retests": ("assignedBy", "runnerId"),
+            "retestDrafts": (), "caseAnalyses": ()}
+OWN_FROM = ("owner", "createdBy", "assignedBy", "runnerId", "updatedBy")   # bản ghi cũ chưa có owner: suy ra từ người tạo
+
+
+class Denied(Exception):
+    pass
+
+
+def cur_uid():
+    return getattr(CUR, "uid", None) or CFG["userId"]
+
+
+def is_admin():
+    if not MODE["auth"]:                           # localhost một người dùng, không đăng nhập
+        return True
+    u = users().get(getattr(CUR, "uid", None) or "")
+    return bool(u and u.get("admin"))
+
+
+def own_col(path):
+    c = str(path or "").strip("/").split("/")[0]
+    return c if c in OWN_COLS else None
+
+
+def owner_of(d):
+    for k in OWN_FROM:
+        if isinstance(d.get(k), str) and d[k]:
+            return d[k]
+    return None
+
+
+def can_see(col, d):
+    if not col or is_admin():
+        return True
+    me = cur_uid()
+    return owner_of(d) == me or any(d.get(k) == me for k in OWN_COLS[col])
+
+
+def my_docs(path):
+    col = own_col(path)
+    return [x for x in list_docs(path) if can_see(col, x["data"])]
+
+
+def my_doc(path, doc_id):
+    f = doc_file(path, doc_id)
+    v = read_doc(f) if f.exists() else None
+    return v if v is not None and can_see(own_col(path), v) else None
+
+
+def my_case_doc(col, cid):
+    """Bản ghi về case <cid> (caseAnalyses, retestDrafts) của người đang dùng; chưa có thì None."""
+    me = cur_uid()
+    for x in list_docs(col):
+        if str(x["data"].get("caseId")) == str(cid) and owner_of(x["data"]) in (me, None):
+            return x["data"]
+    return None
+
+
+def my_case_id(col, cid):
+    """Hai người cùng làm một case thì mỗi người một bản ghi: c<case>, người sau là c<case>-<mã ngắn>."""
+    me, base = cur_uid(), "c" + str(cid)
+    f = doc_file(col, base)
+    if not f.exists() or owner_of(read_doc(f) or {}) in (me, None):
+        return base
+    return base + "-" + hashlib.sha256(me.encode()).hexdigest()[:6]
+
+
+def deny(cur):
+    who = users().get(owner_of(cur) or "", {}) if MODE["auth"] else {}
+    raise Denied("Dữ liệu này của %s – chỉ người đó hoặc quản trị sửa được." % (who.get("name") or who.get("login") or "người khác"))
+
+
+def save_my(path, doc_id, data):
+    """Ghi cả bản ghi, giữ đúng chủ. Gọi khi đang giữ LOCK."""
+    col, f = own_col(path), doc_file(path, doc_id)
+    if col and isinstance(data, dict):
+        cur = read_doc(f) if f.exists() else None
+        if cur is not None and not can_see(col, cur):
+            deny(cur)
+        want = data.get("owner") if is_admin() and data.get("owner") in ((users() if MODE["auth"] else {}) or {}) else None
+        data = dict(data, owner=(owner_of(cur) if cur else None) or want or cur_uid())
+    write_doc(f, data)
+
+
+def user_stats():
+    """Số bản ghi theo người – cho trang Người dùng (chỉ quản trị)."""
+    out = {}
+    for col in OWN_COLS:
+        for x in list_docs(col):
+            o = out.setdefault(owner_of(x["data"]) or "", {"last": ""})
+            o[col] = o.get(col, 0) + 1
+            o["last"] = max(o["last"], doc_time(x["data"]))
+    return out
+
+
+def clear_test_data():
+    """Quản trị dọn dữ liệu test cũ: sao lưu .zip vào <local>/sao-luu rồi xoá kịch bản, lượt chạy, lỗi, kế hoạch, release, phiếu ACS.
+    Giữ: ảnh, video HDSD, danh mục user, máy chạy thử, thiết lập."""
+    b, _ = export_zip()
+    d = LOCAL / "sao-luu"
+    d.mkdir(parents=True, exist_ok=True)
+    f = d / ("AQ-du-lieu-truoc-khi-don-%s.zip" % time.strftime("%Y%m%d-%H%M%S"))
+    f.write_bytes(b)
+    n = {}
+    with LOCK:
+        for col in CLEAR_COLS:
+            for x in sorted((DATA / col).glob("*.json")) if (DATA / col).is_dir() else []:
+                x.unlink()
+                n[col] = n.get(col, 0) + 1
+        REV["n"] += 1
+    return {"ok": True, "deleted": n, "total": sum(n.values()), "backup": str(f)}
+
+
 def data_signature():
     n, newest = 0, 0.0
     for base in (DATA, LOCAL):
@@ -167,7 +284,9 @@ def save_asset(body, ctype):
 
 # ------------------------------------------------------------------ nhập / xuất toàn bộ dữ liệu (.zip)
 # Dùng để chuyển dữ liệu giữa console claude.ai, app AQ Auto Test và các máy: <collection>/<id>.json + assets/<id>.<đuôi>.
-DATA_COLS = ("scenarios", "runs", "bugs", "runners", "releases", "releaseItems", "testPlans", "settings", "members", "videoScripts")
+DATA_COLS = ("scenarios", "runs", "bugs", "runners", "releases", "releaseItems", "testPlans", "settings", "members", "videoScripts",
+             "retests", "retestDrafts", "caseAnalyses")
+CLEAR_COLS = ("scenarios", "runs", "bugs", "releases", "releaseItems", "testPlans", "retests", "retestDrafts", "caseAnalyses")
 
 
 def doc_time(d):
@@ -689,7 +808,86 @@ def k_kb_hoc_case(a):
 
 
 
-KIT_TOOLS = {"status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+def k_case_code(a):
+    """Code đã sửa của case (nhánh / PR trên TFS – chỉ đọc) cho bước 1 trang Test case ACS. Không trả diff, chỉ file / màn hình / gợi ý kiểm."""
+    import code_case
+    links = [str(x)[:400] for x in (a.get("links") or [])][:8]
+    c = mcp_server.catalog_all(sys.modules[__name__])
+    try:
+        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"), web=mcp_server.web_all(sys.modules[__name__]))
+    except code_case.LoiTfs as e:
+        return {"loi_doc": str(e)}
+
+
+# ---- đọc ngược bản Edusoft đang cài (doc_nguoc.py): chạy nền, kết quả ở <local>/doc-nguoc.json
+DN = {"busy": False, "i": 0, "n": 0, "ten": "", "loi": "", "kq": None}
+
+
+def dn_doc():
+    if DN["kq"] is None:
+        DN["kq"] = read_doc(LOCAL / "doc-nguoc.json") or {}
+    return DN["kq"]
+
+
+def k_doc_nguoc(a):
+    """act: start {path} | status | search {q} | form {lop}. Chỉ mở .exe / .dll cạnh Edusoft.NET.exe để đọc, không chạy, không ghi vào đó."""
+    import doc_nguoc
+    act = a.get("act") or "status"
+    if act == "start":
+        exe = str(a.get("path") or "").strip().strip('"')
+        doc_nguoc.ds_file(exe)
+        with LOCK:
+            if DN["busy"]:
+                return {"busy": True}
+            DN.update(busy=True, i=0, n=0, ten="", loi="")
+
+        def chay():
+            try:
+                cu = dn_doc()
+                kq = doc_nguoc.doc_thu_muc(exe, cu if cu.get("exe") == exe else None, lambda i, n, t: DN.update(i=i, n=n, ten=t))
+                LOCAL.mkdir(parents=True, exist_ok=True)
+                (LOCAL / "doc-nguoc.json").write_text(json.dumps(kq, ensure_ascii=False), "utf-8")
+                DN["kq"] = kq
+            except Exception as e:                  # luồng nền: báo ra trang
+                DN["loi"] = "%s: %s" % (type(e).__name__, e)
+            DN["busy"] = False
+        threading.Thread(target=chay, daemon=True).start()
+        return {"busy": True}
+    kq = dn_doc()
+    out = {"busy": DN["busy"], "i": DN["i"], "n": DN["n"], "ten": DN["ten"], "loi": DN["loi"]}
+    if not kq.get("forms"):
+        return dict(out, co=bool(kq), files=kq.get("files") or [], exe=kq.get("exe"), luc=kq.get("luc"))
+    if act == "form":
+        return {"lop": a.get("lop"), "form": kq["forms"].get(str(a.get("lop") or ""))}
+    if act == "ids":                                # nhãn → AutomationId của bản đang cài, cho lớp form của menu sắp chạy
+        return {"forms": {k: {"o": f["o"], "nut": f["nut"]} for k in (a.get("lop") or [])[:60] for f in [kq["forms"].get(k)] if f}}
+    if act == "search":
+        q = [w for w in str(a.get("q") or "").lower().split() if w]
+        res = []
+        for k, f in kq["forms"].items():
+            low = (k + " " + json.dumps(f, ensure_ascii=False)).lower()
+            if all(w in low for w in q):
+                res.append([k, f.get("td", ""), f["f"], len(f["o"]), len(f["nut"]), len(f["cot"]), len(f["tb"])])
+        res.sort(key=lambda x: (not all(w in (x[0] + " " + x[1]).lower() for w in q), x[0]))
+        return {"tong": len(res), "ds": res[:200]}
+    if act == "compare":
+        return doc_nguoc.so_sanh(kq, mcp_server.catalog_all(sys.modules[__name__]) if mcp_server else {})
+    fs = kq["forms"].values()
+    return dict(out, co=True, exe=kq["exe"], luc=kq["luc"], ban=kq["ban"], files=[{k: v for k, v in x.items() if k != "key"} for x in kq["files"]], doc_loi=kq.get("loi"),
+                dem={"form": len(kq["forms"]), "o": sum(len(f["o"]) for f in fs), "nut": sum(len(f["nut"]) for f in fs),
+                     "cot": sum(len(f["cot"]) for f in fs), "tb": sum(len(f["tb"]) for f in fs)})
+
+
+def k_tfs_moi(a):
+    """Code vừa đẩy lên TFS: đọc thẳng TFS lúc gọi (GET), không qua bản lưu."""
+    import code_case
+    try:
+        return code_case.moi_nhat(int(a.get("n") or 30))
+    except code_case.LoiTfs as e:
+        return {"loi_doc": str(e)}
+
+
+KIT_TOOLS = {"doc_nguoc": k_doc_nguoc, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,
@@ -859,54 +1057,43 @@ def a_account(h, a):
 
 LOGIN_HTML = """<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Đăng nhập – AQ Auto Test</title>
-<script>try{var t=localStorage.getItem('aq-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+<script>(function(){try{var t=localStorage.getItem('aq-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap"><style>
-:root{--bg:#0a0e16;--card:#0f1420;--in:#141b2b;--fg:#e7edf7;--dim:#aeb9cc;--mute:#78859b;--line:#222c40;--line2:#2c3850;--acc:#7c6cff;--deep:#5a47e6;--acc2:#9b8cff;--err:#f6706e;--ok:#34d399;color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme]){--bg:#eef1f7;--card:#fff;--in:#f6f8fc;--fg:#111726;--dim:#39445a;--mute:#64718a;--line:#e3e8f1;--line2:#d5dce8;--acc:#6a4eff;--deep:#4a30d9;--acc2:#5a3ff0;--err:#db4a48;--ok:#0f9d63;color-scheme:light}}
-:root[data-theme=light]{--bg:#eef1f7;--card:#fff;--in:#f6f8fc;--fg:#111726;--dim:#39445a;--mute:#64718a;--line:#e3e8f1;--line2:#d5dce8;--acc:#6a4eff;--deep:#4a30d9;--acc2:#5a3ff0;--err:#db4a48;--ok:#0f9d63;color-scheme:light}
-:root[data-theme=ocean]{--bg:#e9f1fa;--card:#fff;--in:#f3f8fd;--fg:#0b1b2e;--dim:#2b4360;--mute:#5a7190;--line:#d9e5f2;--line2:#c6d6e9;--acc:#0b6bcb;--deep:#06478f;--acc2:#0a5bb0;--err:#cf3a3a;--ok:#118a55;color-scheme:light}
-:root[data-theme=sunset]{--bg:#f7efe7;--card:#fffdfa;--in:#fdf6ef;--fg:#2a1a10;--dim:#56402f;--mute:#86695a;--line:#eadccd;--line2:#ddc9b5;--acc:#d24a12;--deep:#9a3208;--acc2:#b93f0c;--err:#c62f2f;--ok:#2d8a4e;color-scheme:light}
-:root[data-theme=sakura]{--bg:#faeff3;--card:#fff;--in:#fff6f9;--fg:#2b1220;--dim:#5a3446;--mute:#8a6474;--line:#efdbe2;--line2:#e3c6d0;--acc:#d0336b;--deep:#951b49;--acc2:#b8245a;--err:#c8312f;--ok:#1f8a5a;color-scheme:light}
-:root[data-theme=forest]{--bg:#0a120f;--card:#0f1915;--in:#14211c;--fg:#e3f0e9;--dim:#a8c2b5;--mute:#76907f;--line:#1e3029;--line2:#2a4238;--acc:#1f9a6b;--deep:#137050;--acc2:#5ed3a0;--err:#f0776c;--ok:#7bdc8c;color-scheme:dark}
-:root[data-theme=midnight]{--bg:#07101d;--card:#0c1728;--in:#111f35;--fg:#e2ecf8;--dim:#a6b8d0;--mute:#7387a4;--line:#1b2b44;--line2:#263a57;--acc:#1585cc;--deep:#0b5f99;--acc2:#5cc0ff;--err:#ff7a7a;--ok:#3ddc97;color-scheme:dark}
-:root:not([data-theme]){--bg:#f2f5fa;--card:#fff;--in:#f6f8fc;--fg:#0f172a;--dim:#334155;--mute:#5a6679;--line:#e1e7f0;--line2:#cfd8e6;--acc:#2563eb;--deep:#0b1324;--acc2:#1d4ed8;--err:#d03c3c;--ok:#0f8a55;color-scheme:light}
+:root{--bg:#f4f4f2;--card:#fff;--in:#f8f8f6;--fg:#17181c;--dim:#3d4048;--mute:#646872;--line:#e3e3de;--line2:#cbcbc4;--acc:#2b5898;--acc2:#1f4a8a;--err:#c22f1d;--ok:#10764f;color-scheme:light}
+:root[data-theme=dark]{--bg:#121316;--card:#1a1b1f;--in:#202126;--fg:#f0f0f1;--dim:#cbccd1;--mute:#9a9ca5;--line:#2c2d33;--line2:#42444c;--acc:#4f82c9;--acc2:#94b9ee;--err:#f0796a;--ok:#45bf8c;color-scheme:dark}
 *{box-sizing:border-box}
 body{position:relative;margin:0;min-height:100vh;display:grid;place-items:center;overflow-x:hidden;background:var(--bg);color:var(--fg);font:15px/1.5 "Be Vietnam Pro","Segoe UI",system-ui,sans-serif;padding:32px 16px}
-body::before{content:"";position:fixed;top:-180px;left:-140px;width:560px;height:560px;border-radius:50%;background:var(--acc);opacity:.25;filter:blur(90px);pointer-events:none}
 h1,h2{font-family:"Be Vietnam Pro","Segoe UI",sans-serif;letter-spacing:-.01em;margin:0}
 a{color:var(--acc2)}
-.card{position:relative;display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:{W};min-height:540px;border:1px solid var(--line);border-radius:22px;background:var(--card);box-shadow:0 18px 44px rgba(0,0,0,.25);overflow:hidden}
-.side{display:flex;flex-direction:column;gap:26px;padding:40px;color:#fff;background:linear-gradient(155deg,var(--acc),var(--deep))}
-.brand{display:flex;align-items:center;gap:12px}.mark{display:grid;place-items:center;width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.32);font:700 1.05rem "Be Vietnam Pro",sans-serif}
-.brand b{display:block}.brand small{display:block;opacity:.72;font:500 .62rem "JetBrains Mono",monospace;letter-spacing:.2em}
-.side h1{font-size:1.9rem;line-height:1.15}.side p{margin:0;opacity:.84;font-size:.9rem;max-width:32ch}.side .foot{margin-top:auto;font-size:.72rem;opacity:.66}
+.card{display:grid;grid-template-columns:1fr 1fr;width:100%;max-width:{W};border:1px solid var(--line);border-radius:16px;background:var(--card);overflow:hidden}
+.side{display:flex;flex-direction:column;gap:18px;padding:40px;color:#fff;background:#2b5898}
+.side svg{width:72px;height:72px;margin-left:-6px}.side path{fill:none;stroke:#fff;stroke-width:44;stroke-linecap:round;stroke-linejoin:round}
+.side h1{font-size:1.7rem;line-height:1.2}.side p{margin:0;font-size:.95rem;max-width:34ch;color:#dfe8f5}
 .panel{display:flex;flex-direction:column;justify-content:center;padding:44px 48px}
-.panel h2{font-size:1.6rem}.panel>p,.sub{margin:8px 0 24px;color:var(--mute);font-size:.86rem}
+.panel h2{font-size:1.5rem}.panel>p,.sub{margin:8px 0 20px;color:var(--mute);font-size:.9rem}
 label{display:block;margin:14px 0 7px;font-size:.8rem;font-weight:600;color:var(--dim)}
 input{width:100%;height:46px;padding:0 13px;border:1px solid var(--line2);border-radius:11px;background:var(--in);color:var(--fg);font:inherit;font-size:.92rem;outline:none}
 input:focus{border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
-button{height:46px;margin-top:22px;padding:0 16px;border:0;border-radius:11px;background:linear-gradient(135deg,var(--acc),var(--deep));color:#fff;font:inherit;font-weight:600;cursor:pointer;box-shadow:0 12px 26px color-mix(in srgb,var(--acc) 30%,transparent)}
+button{height:46px;margin-top:22px;padding:0 16px;border:0;border-radius:11px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
 form button{width:100%}
-button.ghost{height:auto;margin-top:0;padding:7px 11px;background:transparent;color:var(--acc2);border:1px solid var(--line2);box-shadow:none;font-size:.82rem;font-weight:500}
+button.ghost{height:auto;margin-top:0;padding:7px 11px;background:transparent;color:var(--acc2);border:1px solid var(--line2);font-size:.82rem;font-weight:500}
 .err{color:var(--err);min-height:1.5em;margin-top:12px;font-size:.86rem}
 .theme{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding-top:16px;border-top:1px solid var(--line);color:var(--mute);font-size:.76rem}
-.dots{display:flex;flex-wrap:wrap;gap:7px}.dots button{width:24px;height:24px;margin:0;padding:0;border:2px solid var(--card);border-radius:50%;box-shadow:0 0 0 1px var(--line2)}.dots button.on{box-shadow:0 0 0 2px var(--acc)}
+.dots{display:flex;gap:6px}.dots button{height:32px;margin:0;padding:0 12px;background:none;color:var(--mute);border:1px solid var(--line2);border-radius:8px;font-size:.84rem}.dots button.on{color:var(--fg);border-color:var(--fg)}
 .box{width:100%;max-width:{W};padding:32px;border:1px solid var(--line);border-radius:18px;background:var(--card);position:relative}
 .box h1{font-size:1.5rem}.box>p{margin:6px 0 10px;color:var(--mute)}
 h2.s{font-size:1rem;margin:26px 0 6px}
 table{width:100%;border-collapse:collapse;margin-top:8px}td,th{text-align:left;padding:9px 8px;border-top:1px solid var(--line);font-size:.86rem}th{color:var(--mute);font-weight:600;font-size:.76rem}
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>div{flex:1;min-width:150px}.row label{margin-top:0}
-@media(max-width:760px){.card{grid-template-columns:1fr;min-height:0;max-width:440px}.side{gap:12px;padding:24px}.side h1{font-size:1.3rem}.side p,.side .foot{display:none}.panel{padding:28px 24px}}
+@media(max-width:760px){.card{grid-template-columns:1fr;min-height:0;max-width:440px}.side{gap:12px;padding:24px}.side h1{font-size:1.3rem}.side p{display:none}.panel{padding:28px 24px}}
 </style></head><body>{BODY}<script>
-(function(){var T=[['dark','Tối','#0a0e16','#7c6cff'],['light','Sáng','#eef1f7','#6a4eff'],['ocean','Biển xanh','#e9f1fa','#0b6bcb'],['sunset','Hoàng hôn','#f7efe7','#d24a12'],['sakura','Anh đào','#faeff3','#d0336b'],['forest','Rừng đêm','#0a120f','#1f9a6b'],['midnight','Đêm xanh','#07101d','#1585cc']];
-var d=document.getElementById('dots');if(!d)return;function draw(){var c=document.documentElement.getAttribute('data-theme')||'';
-d.innerHTML=T.map(function(t){return '<button type="button" data-t="'+t[0]+'" title="'+t[1]+'" class="'+(t[0]===c?'on':'')+'" style="background:linear-gradient(135deg,'+t[2]+' 0 50%,'+t[3]+' 50% 100%)"></button>';}).join('');}
-d.onclick=function(e){var b=e.target.closest('button');if(!b)return;document.documentElement.setAttribute('data-theme',b.dataset.t);try{localStorage.setItem('aq-theme',b.dataset.t);}catch(x){}draw();};draw();})();
+(function(){var d=document.getElementById('dots'),R=document.documentElement;if(R.getAttribute('data-theme')!=='dark')R.removeAttribute('data-theme');if(!d)return;
+function draw(){var k=R.getAttribute('data-theme')==='dark';d.innerHTML='<button type="button" data-t="" class="'+(k?'':'on')+'">Sáng</button><button type="button" data-t="dark" class="'+(k?'on':'')+'">Tối</button>';}
+d.onclick=function(e){var b=e.target.closest('button');if(!b)return;var t=b.dataset.t;try{localStorage.setItem('aq-ui','ban-test');if(t)localStorage.setItem('aq-theme',t);else localStorage.removeItem('aq-theme');}catch(x){}if(t)R.setAttribute('data-theme',t);else R.removeAttribute('data-theme');draw();};draw();})();
 </script></body></html>"""
 
-LOGIN_BODY = """<div class="card"><div class="side"><div class="brand"><span class="mark">AQ</span><div><b>AQTech</b><small>AUTOTEST CONSOLE</small></div></div>
-<h1>Kiểm thử tự động Edusoft &amp; Netweb</h1><p>Phân công menu theo release, chạy kịch bản trên máy test và theo dõi lỗi ở một nơi.</p>
-<span class="foot">AQTech · công cụ QA nội bộ</span></div>
+LOGIN_BODY = """<div class="card"><div class="side"><svg viewBox="250 115 520 540" aria-hidden="true"><path d="M665.7 409.4A200.5 200.5 0 1 0 615.2 484.1L748 636"/><path d="M522 373L412 482L541 234L748 636"/></svg>
+<h1>AQ Auto Test</h1><p>Case của bạn trên ACS, plan test, chạy tự động trên Edusoft / Netweb và kết luận ở một chỗ.</p></div>
 <div class="panel"><form id="f"><h2>Đăng nhập</h2><p class="sub">Dùng tài khoản được quản trị cấp để vào console.</p>
 <label for="l">Tên đăng nhập</label><input id="l" autocomplete="username" autofocus required>
 <label for="p">Mật khẩu</label><input id="p" type="password" autocomplete="current-password" required>
@@ -961,7 +1148,8 @@ def page_html():
     js = lambda v: json.dumps(v).replace("<", "\\u003c")
     if MODE["public"]:
         u = users()[CUR.uid]
-        boot = "window.AQ_SERVER={userId:%s,userName:%s};" % (js(CUR.uid), js(u.get("name") or u.get("login")))
+        boot = "window.AQ_SERVER={userId:%s,userName:%s,login:%s,admin:%s};" % (
+            js(CUR.uid), js(u.get("name") or u.get("login")), js(u.get("login")), "true" if u.get("admin") else "false")
     elif MODE["auth"]:                               # app: đăng nhập thật nhưng vẫn là máy chạy test (có /api/kit)
         u = users()[CUR.uid]
         boot = "window.AQ_LOCAL={userId:%s,userName:%s};window.AQ_AUTH={login:%s,admin:%s};" % (
@@ -1042,6 +1230,7 @@ class H(BaseHTTPRequestHandler):
         if path == "/api/mcp" and not MODE["public"]:      # aq_mcp.py (Claude Desktop): token trong <local>/mcp.json thay cho đăng nhập
             tok = (self.headers.get("Authorization") or "")[7:]
             if MCP["token"] and hmac.compare_digest(tok.encode(), MCP["token"].encode()):
+                CUR.uid = MCP["uid"] or CFG.get("lastUser") or CFG["userId"]
                 return True
             self.send(401, {"error": "token MCP không đúng"})
             return False
@@ -1050,13 +1239,50 @@ class H(BaseHTTPRequestHandler):
             CUR.uid = check_token(c[COOKIE].value) if COOKIE in c else None
         except Exception:
             CUR.uid = None
+        if CUR.uid and MCP["uid"] != CUR.uid:
+            MCP["uid"] = CUR.uid
+            if not MODE["public"] and CFG.get("lastUser") != CUR.uid:
+                CFG["lastUser"] = CUR.uid
+                save_cfg(CFG)
         if CUR.uid or path in ("/login", "/logout", "/favicon.ico"):
+            return True
+        if path == "/api/acs-mcp/callback" and self.command == "GET":   # trình duyệt ngoài quay về sau khi đăng nhập ACS: state dùng một lần thay cho cookie
             return True
         if self.command == "GET" and not path.startswith(("/api/", "/_blob/")):
             self.send(302, "", "text/plain; charset=utf-8", {"Location": MODE["base"] + "/login"})
         else:
             self.send(401, {"error": "Cần đăng nhập lại", "code": "login"})
         return False
+
+    def acs_mcp(self, act, a):
+        """Kết nối ACS bằng MCP (acs_mcp.py) – mỗi người một phiên, chỉ đọc."""
+        import acs_mcp as M
+        S, uid = sys.modules[__name__], cur_uid()
+        host = self.headers.get("Host") or "127.0.0.1"
+        if not MODE["public"]:
+            host = "127.0.0.1:%d" % self.server.server_address[1]
+        https = MODE["https"] or (self.headers.get("X-Forwarded-Proto") or "").lower() == "https"
+        rd = "%s://%s%s/api/acs-mcp/callback" % ("https" if https else "http", host, MODE["base"])
+        try:
+            if act == "status":
+                return self.send(200, dict(M.trang_thai(S, uid, rd), admin=is_admin()))
+            if act == "config":
+                if not is_admin():
+                    return self.send(403, {"error": "Chỉ quản trị đổi được cấu hình kết nối"})
+                M.cau_hinh(S, a)
+                return self.send(200, M.trang_thai(S, uid, rd))
+            if act == "login":
+                return self.send(200, M.bat_dau(S, uid, rd))
+            if act == "logout":
+                M.dang_xuat(S, uid)
+                return self.send(200, {"ok": True})
+            if act == "tools":
+                return self.send(200, {"tools": M.cong_cu(S, uid)})
+            if act == "call":
+                return self.send(200, M.goi(S, uid, a.get("tool"), a.get("args")))
+        except M.LoiAcs as e:
+            return self.send(422, {"error": str(e), "code": e.code})
+        return self.send(404, {"error": "not found"})
 
     def do_GET(self):
         if not self.guard():
@@ -1078,8 +1304,8 @@ class H(BaseHTTPRequestHandler):
                 if not MODE["auth"]:
                     return self.send(200, {"users": [{"id": CFG["userId"], "name": CFG.get("userName") or ""}]})
                 return self.send(200, {"users": [user_public(k, v) for k, v in users().items()]})
-            if u.path == "/edusoft-catalog.json":           # danh mục màn hình Edusoft (tools/lap_danh_muc.py --json)
-                f = WEB / "edusoft-catalog.json"
+            if u.path in ("/edusoft-catalog.json", "/web-catalog.json"):   # danh mục màn hình Edusoft (tools/lap_danh_muc.py) · trang web (tools/danh_muc_web.py)
+                f = WEB / u.path[1:]
                 if not f.exists():
                     return self.send(404, {"error": "Chưa có danh mục màn hình"})
                 b = f.read_bytes()
@@ -1110,6 +1336,16 @@ class H(BaseHTTPRequestHandler):
                 b, n = export_zip()
                 fn = "AQ-du-lieu-%s.zip" % time.strftime("%Y%m%d-%H%M")
                 return self.send(200, b, "application/zip", {"Content-Disposition": 'attachment; filename="%s"' % fn})
+            if u.path == "/api/acs-mcp/callback":
+                import acs_mcp
+                try:
+                    acs_mcp.ket_thuc(sys.modules[__name__], q)
+                    t = "Đã đăng nhập ACS. Đóng thẻ này và quay lại AQ Auto Test."
+                except acs_mcp.LoiAcs as e:
+                    t = str(e)
+                t = t.replace("&", "&amp;").replace("<", "&lt;")
+                return self.send(200, LOGIN_HTML.replace("{W}", "560px").replace("{BODY}", '<div class="box"><h1>Kết nối ACS</h1><p>%s</p></div>' % t),
+                                 "text/html; charset=utf-8", {"Referrer-Policy": "no-referrer"})
             if u.path == "/api/kb/graph":                  # bản đồ nghiệp vụ dựng từ ghi chú kb/ (vault đã chọn) – trang Test sau sửa lỗi
                 if not kb_graph:
                     return self.send(404, {"error": "not found"})
@@ -1119,16 +1355,23 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/rev":
                 return self.send(200, {"rev": data_signature()})
             if u.path == "/api/db":
-                return self.send(200, {"docs": list_docs(q.get("path"))})
+                return self.send(200, {"docs": my_docs(q.get("path"))})
             if u.path == "/api/doc":
-                f = doc_file(q.get("path"), q.get("id"))
-                v = read_doc(f) if f.exists() else None
+                v = my_doc(q.get("path"), q.get("id"))
                 return self.send(200, {"exists": v is not None, "data": v})
+            if u.path == "/api/users/stats":
+                if not is_admin():
+                    return self.send(403, {"error": "Chỉ quản trị xem được"})
+                us = [user_public(k, v) for k, v in users().items()] if MODE["auth"] else [
+                    {"id": CFG["userId"], "name": CFG.get("userName") or "", "login": "", "admin": True}]
+                return self.send(200, {"users": us, "stats": user_stats(), "auth": MODE["auth"]})
             if u.path == "/api/me":
                 if MODE["auth"]:
                     return self.send(200, user_public(CUR.uid, users()[CUR.uid]))
                 return self.send(200, {"id": CFG["userId"], "name": CFG.get("userName") or ""})
             return self.send(404, {"error": "not found"})
+        except Denied as e:
+            return self.send(403, {"error": str(e), "code": "denied"})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
 
@@ -1156,8 +1399,16 @@ class H(BaseHTTPRequestHandler):
             if u.path == "/api/db":                       # add
                 doc_id = uuid.uuid4().hex[:20]
                 with LOCK:
-                    write_doc(doc_file(q.get("path"), doc_id), self.jbody())
+                    save_my(q.get("path"), doc_id, self.jbody())
                 return self.send(200, {"id": doc_id})
+            if u.path.startswith("/api/acs-mcp/"):
+                return self.acs_mcp(u.path[13:], self.jbody())
+            if u.path == "/api/data/clear":
+                if not is_admin():
+                    return self.send(403, {"error": "Chỉ tài khoản quản trị được dọn dữ liệu"})
+                if self.jbody().get("confirm") != "XOA":
+                    return self.send(400, {"error": "Chưa xác nhận xoá"})
+                return self.send(200, clear_test_data())
             if u.path == "/api/assets":
                 return self.send(200, save_asset(self.body(), self.headers.get("Content-Type")))
             if u.path == "/api/data/import":
@@ -1179,6 +1430,8 @@ class H(BaseHTTPRequestHandler):
                 except (RuntimeError, ValueError, OSError) as e:
                     return self.send(422, {"error": str(e)})
             return self.send(404, {"error": "not found"})
+        except Denied as e:
+            return self.send(403, {"error": str(e), "code": "denied"})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
 
@@ -1190,8 +1443,10 @@ class H(BaseHTTPRequestHandler):
         try:
             data = self.jbody()
             with LOCK:
-                write_doc(doc_file(q.get("path"), q.get("id")), data)
+                save_my(q.get("path"), q.get("id"), data)
             return self.send(200, {"ok": True})
+        except Denied as e:
+            return self.send(403, {"error": str(e), "code": "denied"})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
 
@@ -1207,6 +1462,11 @@ class H(BaseHTTPRequestHandler):
                 cur = read_doc(f) if f.exists() else None
                 if cur is None:
                     return self.send(404, {"error": "Không có bản ghi", "code": "not_found"})
+                if not can_see(own_col(q.get("path")), cur):
+                    deny(cur)
+                if own_col(q.get("path")):
+                    patch.pop("owner", None)
+                    cur.setdefault("owner", owner_of(cur) or cur_uid())
                 for k, v in patch.items():
                     if isinstance(v, dict) and v.get("__delete__") is True:
                         cur.pop(k, None)
@@ -1214,6 +1474,8 @@ class H(BaseHTTPRequestHandler):
                         cur[k] = v
                 write_doc(f, cur)
             return self.send(200, {"ok": True})
+        except Denied as e:
+            return self.send(403, {"error": str(e), "code": "denied"})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
 
@@ -1226,9 +1488,14 @@ class H(BaseHTTPRequestHandler):
             with LOCK:
                 f = doc_file(q.get("path"), q.get("id"))
                 if f.exists():
+                    cur = read_doc(f) or {}
+                    if not can_see(own_col(q.get("path")), cur):
+                        deny(cur)
                     f.unlink()
                     REV["n"] += 1
             return self.send(200, {"ok": True})
+        except Denied as e:
+            return self.send(403, {"error": str(e), "code": "denied"})
         except ValueError as e:
             return self.send(400, {"error": str(e)})
 

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 loi = []
-for f in ["server.py", "app_update.py", "aq-console-server.py", "kit/aqrun.py", "kit/aq-agent.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py"] + \
+for f in ["server.py", "app_update.py", "aq-console-server.py", "kit/aqrun.py", "kit/aq-agent.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "acs_mcp.py", "doc_nguoc.py"] + \
         [p.relative_to(ROOT).as_posix() for p in (ROOT / "tools").glob("*.py")]:
     try:
         py_compile.compile(str(ROOT / f), doraise=True)
@@ -59,6 +59,18 @@ try:                                                    # liên kết KB: trang 
         loi.append("Liên kết KB lỗi (python tools/kb_kiem_lien_ket.py kb):\n" + _k.stdout[-1500:])
 except Exception as e:
     loi.append("Không chạy được kiểm tra liên kết KB: %r" % e)
+_c = subprocess.run([sys.executable, str(ROOT / "tools" / "thu_chon_phan_tu.py")], capture_output=True, text=True, encoding="utf-8")
+if _c.returncode:                                       # bộ chọn phần tử của kit trên cây giao diện giả
+    loi.append("Bộ chọn phần tử (python tools/thu_chon_phan_tu.py):\n" + (_c.stdout + _c.stderr)[-1500:])
+_c = subprocess.run([sys.executable, str(ROOT / "tools" / "thu_web.py")], capture_output=True, text=True, encoding="utf-8")
+if _c.returncode:                                       # lệnh test web (web_…) trên trang giả; máy không có Playwright thì tự bỏ qua
+    loi.append("Test web (python tools/thu_web.py):\n" + (_c.stdout + _c.stderr)[-1500:])
+for _t, _n in (("thu_server.py", "Dữ liệu theo user / ACS MCP"), ("thu_doc_nguoc.py", "Đọc ngược DLL")):
+    _c = subprocess.run([sys.executable, str(ROOT / "tools" / _t)], capture_output=True, text=True, encoding="utf-8")
+    if _c.returncode:
+        loi.append("%s (python tools/%s):\n%s" % (_n, _t, (_c.stdout + _c.stderr)[-1500:]))
+if not (ROOT / "web" / "web-catalog.json").exists():
+    loi.append("Thiếu web/web-catalog.json (tools/danh_muc_web.py)")
 if not (ROOT / "web" / "edusoft-catalog.json").exists():
     loi.append("Thiếu web/edusoft-catalog.json (tools/lap_danh_muc.py --json)")
 print("\n".join(loi) or "Kiểm tra: OK")

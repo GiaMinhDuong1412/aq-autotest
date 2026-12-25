@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.16-02"
+KIT_VERSION = "2026.12.24-02"
 from pathlib import Path
 
 
@@ -116,6 +116,41 @@ def norm(s):
 def norm_label(s):
     """Chuẩn hoá nhãn giao diện: bỏ &, dấu * bắt buộc, dấu : cuối, khoảng trắng thừa."""
     return norm(str(s or "").replace("&", "").replace("*", "")).rstrip(":").strip()
+
+
+def fold(s):
+    """Bỏ dấu tiếng Việt để so khớp mềm ("Xoa" ~ "Xóa"); chỉ dùng khi không có tên khớp đúng."""
+    x = unicodedata.normalize("NFD", norm_label(s).replace("đ", "d"))
+    return "".join(c for c in x if unicodedata.category(c) != "Mn")
+
+
+# Chữ viết tắt hay gặp trên nhãn Edusoft ("Lý do QĐ", "Mã SV") – so nhãn kịch bản với nhãn danh mục màn hình sau khi viết đủ
+ABBR = {"qđ": "quyết định", "qd": "quyết định", "sv": "sinh viên", "gv": "giảng viên", "hk": "học kỳ", "nh": "năm học",
+        "đv": "đơn vị", "dv": "đơn vị", "cb": "cán bộ", "hp": "học phần", "mh": "môn học", "sl": "số lượng"}
+
+
+def expand_abbr(s):
+    """norm_label rồi viết đủ chữ viết tắt từng từ ("lý do qđ" → "lý do quyết định")."""
+    return " ".join(ABBR.get(w, w) for w in norm_label(s).replace(".", " ").split())
+
+
+def match_q(names, wants):
+    """Mức khớp tốt nhất giữa tên phần tử và tên cần tìm (đã norm_label):
+    (3 = đúng nguyên văn · 2 = đúng khi bỏ dấu · 1 = tên bắt đầu bằng chữ cần tìm (≥ 3 ký tự) · 0 = không khớp, số ký tự thừa)."""
+    best = (0, 999)
+    for n in names:
+        for w in wants:
+            if n == w:
+                q = (3, 0)
+            elif fold(n) == fold(w):
+                q = (2, 0)
+            elif len(w) >= 3 and n.startswith(w):
+                q = (1, len(n) - len(w))
+            else:
+                continue
+            if q[0] > best[0] or (q[0] == best[0] and q[1] < best[1]):
+                best = q
+    return best
 
 
 def split_col(arg):
@@ -711,10 +746,11 @@ class Node:
     """Phần tử UIA đọc sẵn bằng MỘT lần gọi (CacheRequest): loại, tên, id, lớp, toạ độ, ẩn/hiện, giá trị.
     Duyệt cây kiểu cũ (descendants(control_type=…) nhiều lần + hỏi từng thuộc tính) tốn hàng nghìn lần gọi chéo tiến trình
     – mỗi lần tìm vài giây; bản này một lần quét cả cây. `wrap()` mới tạo wrapper pywinauto khi cần bấm/gõ."""
-    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "_e", "_w")
+    __slots__ = ("ct", "name", "aid", "cls", "rect", "off", "val", "en", "_e", "_w")
 
-    def __init__(self, e, ct, name, aid, cls, rect, off, val):
+    def __init__(self, e, ct, name, aid, cls, rect, off, val, en=True):
         self._e, self.ct, self.name, self.aid, self.cls, self.rect, self.off, self.val, self._w = e, ct, name, aid, cls, rect, off, val, None
+        self.en = en                # IsEnabled – nút đang mờ thì không ưu tiên
 
     @property
     def visible(self):
@@ -744,8 +780,8 @@ def uia_scan(root):
             from pywinauto.uia_defines import IUIA
             u = IUIA()
             cr = u.iuia.CreateCacheRequest()
-            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045):   # Name, ControlType, AutomationId, ClassName,
-                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value
+            for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30045, 30010):   # Name, ControlType, AutomationId, ClassName,
+                cr.AddProperty(pid)                                       # BoundingRectangle, IsOffscreen, Value, IsEnabled
             _SCAN.update(u=u, cr=cr, ids=dict(u.known_control_type_ids))
         u, cr, ids = _SCAN["u"], _SCAN["cr"], _SCAN["ids"]
         arr = root.element_info.element.FindAllBuildCache(4, u.true_condition, cr)     # 4 = TreeScope_Descendants
@@ -763,8 +799,12 @@ def uia_scan(root):
             except Exception:
                 val = ""
             try:
+                en = bool(e.CachedIsEnabled)
+            except Exception:
+                en = True
+            try:
                 out.append(Node(e, ids.get(e.CachedControlType, ""), nfc(e.CachedName or ""), e.CachedAutomationId or "",
-                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val)))
+                                e.CachedClassName or "", rect, bool(e.CachedIsOffscreen), nfc(val), en))
             except Exception:
                 continue
         return out
@@ -808,6 +848,10 @@ class Edusoft:
         self.cons_before = set()
         self.say_cb = None          # Run gắn hàm ghi nhật ký của lượt chạy
         self.updated = ""           # bản Edusoft vừa tự cập nhật lên (nếu có)
+        self.last_pick = ""         # cảnh báo của lần tìm gần nhất (nhiều chỗ ngang nhau / nút đang mờ)
+        self.ui_map = {}            # bảng nhãn → AutomationId theo menu (console tra từ edusoft-catalog.json, gửi kèm kịch bản)
+        self.map_notes = []         # nhãn đã đổi sang #Id theo bảng – Run ghi vào ghi chú bước
+        self.last_menu = ""
 
     def _say(self, msg):
         try:
@@ -939,9 +983,90 @@ class Edusoft:
             pass
         time.sleep(ACTION_DELAY)
 
+    @staticmethod
+    def _win_at(x, y):
+        """Cửa sổ cấp cao nằm TRÊN CÙNG tại điểm (x, y): (handle, pid, tiêu đề, trong suốt với chuột?). Lỗi → None."""
+        try:
+            import ctypes
+            from ctypes import wintypes
+            u = ctypes.windll.user32
+            u.WindowFromPoint.restype = wintypes.HWND
+            u.WindowFromPoint.argtypes = [wintypes.POINT]
+            u.GetAncestor.restype = wintypes.HWND
+            u.GetAncestor.argtypes = [wintypes.HWND, ctypes.c_uint]
+            h = u.WindowFromPoint(wintypes.POINT(int(x), int(y)))
+            if not h:
+                return None
+            root = u.GetAncestor(h, 2) or h
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(wintypes.HWND(root), ctypes.byref(pid))
+            buf = ctypes.create_unicode_buffer(200)
+            u.GetWindowTextW(wintypes.HWND(root), buf, 200)
+            u.GetWindowLongW.restype = ctypes.c_long
+            exs = u.GetWindowLongW(wintypes.HWND(root), -20)          # GWL_EXSTYLE
+            return int(root), pid.value, buf.value, bool(exs & 0x20)  # WS_EX_TRANSPARENT: chuột đi xuyên qua
+        except Exception:
+            return None
+
+    def blocker(self, el):
+        """Điểm bấm (tâm phần tử) có thuộc đúng cửa sổ chứa phần tử không. Đúng / không kiểm được → None;
+        bị che → (handle, pid, tiêu đề) của cửa sổ đang nằm trên."""
+        try:
+            r = el.rectangle()
+            x, y = (r.left + r.right) // 2, (r.top + r.bottom) // 2
+        except Exception:
+            return None
+        own = self.root_handle(el)
+        hit = self._win_at(x, y)
+        if not own or hit is None:
+            return None
+        h, pid, title, transparent = hit
+        if h == own or transparent:
+            return None
+        return h, pid, title
+
+    def clear_point(self, el, wait=3.0):
+        """Bảo đảm điểm bấm không bị che (popup tiến trình của bộ test ở góc phải dưới, cửa sổ app khác, hộp thoại Edusoft
+        khác đang nằm trên). → True nếu đã ẩn popup của bộ test (gọi CAP.hidden(False) sau khi bấm). Vẫn bị che → LookupError
+        (trước đây bấm luôn theo toạ độ nên trúng phần tử khác)."""
+        hid = False
+        end = time.time() + wait
+        while True:
+            b = self.blocker(el)
+            if b is None:
+                return hid
+            h, pid, title = b
+            if pid == os.getpid() and not hid:          # popup tiến trình / cửa sổ xem của chính bộ test
+                CAP.hidden(True)
+                hid = True
+                continue
+            if pid != self.pid():                       # cửa sổ app khác (console, trình duyệt…) đè lên Edusoft
+                try:
+                    oh = self.root_handle(el)
+                    if oh:
+                        self.uia(oh).set_focus()
+                        time.sleep(0.3)
+                except Exception:
+                    pass
+            if time.time() > end:                       # hộp thoại / form Edusoft khác đang nằm trên (hoặc vẫn bị che)
+                if hid:
+                    CAP.hidden(False)
+                try:
+                    nm = el.window_text()
+                except Exception:
+                    nm = "?"
+                raise LookupError("Không bấm được \"%s\": điểm bấm đang bị cửa sổ \"%s\" che%s" % (
+                    nm, title or "(không tên)", "" if pid == self.pid() else " (không phải Edusoft)"))
+            time.sleep(0.5)
+
     def click(self, el, double=False):
         self.mark(el)
-        (el.double_click_input if double else el.click_input)()
+        hid = self.clear_point(el)
+        try:
+            (el.double_click_input if double else el.click_input)()
+        finally:
+            if hid:
+                CAP.hidden(False)
         time.sleep(ACTION_DELAY)
 
     def type_into(self, el, value):
@@ -1430,7 +1555,7 @@ class Edusoft:
         self.last_menu = path
         for i, s in enumerate(segs):
             last = i == len(segs) - 1
-            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12,
+            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
             if ct == "TabItem":
@@ -1682,39 +1807,102 @@ class Edusoft:
 
     MENU_TYPES = ("MenuItem", "TabItem", "Button", "SplitButton", "TreeItem", "ListItem", "Hyperlink", "Text", "Custom", "DataItem")
 
-    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None):
+    @staticmethod
+    def mdi_rect(nodes):
+        """Vùng màn hình chức năng (Tab tabForm → Pane lớp MDICLIENT) của cửa sổ chính; không có → None."""
+        for nd in nodes:
+            if "MDICLIENT" in (nd.cls or "").upper() and nd.visible:
+                return nd.rect
+        return None
+
+    def candidates(self, text, types=None, roots=None, exclude=None, mdi_pref=1, first_root=False):
+        """MỌI phần tử khớp `text` (nhiều tên cách nhau |) trên các cửa sổ, xếp tốt nhất trước. Mỗi mục (khoá, Node, thứ tự cửa sổ).
+        Khoá so theo thứ tự: cửa sổ (hộp thoại / form con trước cửa sổ chính) → mức khớp tên (đúng > bỏ dấu > đầu tên) → nút đang bật
+        → loại phần tử theo `types` → vị trí so với màn hình chức năng đang mở → ít ký tự thừa.
+        Khớp tên đứng TRƯỚC bật/mờ: "Xóa" đúng tên mà đang mờ (chưa chọn dòng) không được nhường cho "Xóa sinh viên" đang bật.
+        mdi_pref: 1 = ưu tiên phần tử trong màn hình đang mở (thao tác trên form), -1 = ưu tiên ngoài (mở menu: ribbon / cây chức năng
+        – màn hình đang mở có thể có tab / chữ trùng tên mục menu), 0 = không xét. first_root: dừng ở cửa sổ đầu tiên có ứng viên
+        (cửa sổ đứng đầu khoá nên kết quả như nhau, đỡ quét cửa sổ chính có lưới lớn). Trả None nếu không quét nhanh được (dùng cách cũ)."""
+        wants = [norm_label(x) for x in alts_of(text)]
+        types = tuple(types or self.MENU_TYPES)
+        rank = {t: i for i, t in enumerate(types)}
+        ex = [getattr(x, "element_info", None) for x in (exclude or [])]
+        main_h = getattr(self.main, "handle", None)
+        out = []
+        for ri, root in enumerate(roots or self.roots()):
+            nodes = uia_scan(root)
+            if nodes is None:
+                return None
+            mdi = self.mdi_rect(nodes) if getattr(root, "handle", None) == main_h else None
+            for nd in nodes:
+                if nd.ct not in rank or not nd.visible:
+                    continue
+                names = [norm_label(nd.name)]
+                if nd.ct in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
+                    names.append(norm_label(nd.val))       # cây chức năng / ô lưới: chữ nằm ở Value
+                names = [n for n in names if n]
+                q, extra = match_q(names, wants)
+                if not q:
+                    continue
+                if ex and nd.wrap().element_info in ex:
+                    continue
+                in_mdi = 1 if mdi is None or nd.inside(mdi) else 0
+                pos = 0 if not mdi_pref or mdi is None else (1 - in_mdi if mdi_pref > 0 else in_mdi)
+                out.append(((ri, -q, 0 if nd.en else 1, rank[nd.ct], pos, extra), nd, ri))
+            if first_root and out:
+                break
+        out.sort(key=lambda x: x[0])
+        return out
+
+    def find_all(self, text, types=None, roots=None):
+        """Mọi phần tử khớp (wrapper), tốt nhất trước – dùng để thử lần lượt (vd nhiều vùng cùng tên)."""
+        cs = self.candidates(text, types, roots)
+        if cs is None:
+            try:
+                return [self.find_any(text, types=types, timeout=0, roots=roots)]
+            except LookupError:
+                return []
+        return [nd.wrap() for _, nd, _ in cs]
+
+    def _pick(self, text, cs, loud=False):
+        """Ứng viên tốt nhất; ghi cảnh báo khi ứng viên kế tiếp ngang điểm mà ở chỗ khác (dễ bấm nhầm)."""
+        key, nd, _ = cs[0]
+        self.last_pick = ""
+        if len(cs) > 1 and cs[1][0][:5] == key[:5] and cs[1][1].rect != nd.rect:
+            same = [c for c in cs if c[0][:5] == key[:5]]
+            desc = "; ".join("%s \"%s\"%s @%s" % (c[1].ct, c[1].name or c[1].val, (" #" + c[1].aid) if c[1].aid else "",
+                                                  "(%d,%d)" % c[1].rect[:2]) for c in same[:4])
+            self.last_pick = "\"%s\" có %d chỗ ngang nhau (%s) – đã chọn chỗ đầu; ghi #AutomationId hoặc \"@ Vùng\" để chắc chắn" % (
+                alts_of(text)[0] if alts_of(text) else text, len(same), desc)
+            if loud:
+                self._say("⚠ " + self.last_pick)
+        return nd.wrap()
+
+    def find_any(self, text, types=None, timeout=10, roots=None, exclude=None, need_enabled=False, mdi_pref=1):
+        """Phần tử khớp `text` tốt nhất (xem `candidates`). need_enabled: nút đang mờ thì chờ (tối đa 5 giây) cho bật;
+        vẫn mờ thì vẫn trả về và ghi cảnh báo."""
         wants = [norm_label(x) for x in alts_of(text)]
         types = types or self.MENU_TYPES
-        end = time.time() + timeout
+        self.last_pick = ""
+        t0 = time.time()
+        end = t0 + timeout
         while True:
-            for root in (roots or self.roots()):
-                nodes = uia_scan(root)
-                if nodes is not None:                   # nhanh: một lần quét, so tên/giá trị trên dữ liệu đọc sẵn
-                    best = None
-                    ex = [getattr(x, "element_info", None) for x in (exclude or [])]
-                    for t in types:
-                        for nd in nodes:
-                            if nd.ct != t or not nd.visible:
-                                continue
-                            names = [norm_label(nd.name)]
-                            if t in ("TreeItem", "DataItem", "ListItem", "Custom", "Text") or not nd.name:
-                                names.append(norm_label(nd.val))
-                            names = [n for n in names if n]
-                            if not names:
-                                continue
-                            hit = any(n == w for n in names for w in wants)
-                            near = any(n.startswith(w) and len(w) >= 3 for n in names for w in wants)
-                            if not (hit or near):
-                                continue
-                            w_ = nd.wrap()
-                            if ex and w_.element_info in ex:
-                                continue
-                            if hit:
-                                return w_
-                            best = best or w_
-                    if best is not None:
-                        return best
+            cs = self.candidates(text, types, roots, exclude, mdi_pref=mdi_pref, first_root=True)
+            if cs:
+                if need_enabled and not cs[0][1].en and time.time() < min(end, t0 + 5):
+                    time.sleep(0.5)
                     continue
+                el = self._pick(text, cs, loud=need_enabled)
+                if need_enabled and not cs[0][1].en:
+                    self.last_pick = ("\"%s\" đang mờ (không bật) – vẫn bấm thử. " % text) + self.last_pick
+                    self._say("⚠ " + self.last_pick)
+                return el
+            if cs is not None:
+                if time.time() > end:
+                    raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
+                time.sleep(0.5)
+                continue
+            for root in (roots or self.roots()):     # cách cũ (không quét nhanh được)
                 best = None
                 for t in types:
                     try:
@@ -1746,13 +1934,56 @@ class Edusoft:
                 raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
             time.sleep(0.5)
 
+    def map_ids(self, label, kind="o"):
+        """AutomationId cho nhãn `label` (nhiều tên cách nhau |, bỏ qua tên #…) theo bảng `ui_map` của kịch bản:
+        {đường dẫn menu: [[nhãn, id, "o" (ô nhập) | "nut" (nút)], …]}. Menu vừa mở xét trước. Khớp đúng (sau khi viết đủ
+        chữ viết tắt) / bỏ dấu → mọi id khớp (màn hình quyết định id nào đang hiện); chỉ khớp đầu nhãn → chỉ nhận khi ra đúng
+        một id (tránh "Ngày" khớp cả Ngày lập / Ngày hiệu lực). Không có → []."""
+        wants = [expand_abbr(x) for x in alts_of(label) if not x.strip().startswith("#")]
+        wants = [w for w in wants if w]
+        if not wants or not self.ui_map:
+            return []
+        def pick(rows_list):
+            best, out = 0, []
+            for rows in rows_list:
+                for row in rows or []:
+                    try:
+                        lb, aid, k = row[0], row[1], (row[2] if len(row) > 2 else "o")
+                    except Exception:
+                        continue
+                    if k != kind or not aid:
+                        continue
+                    q, _ = match_q([expand_abbr(lb)], wants)
+                    if q > best:
+                        best, out = q, []
+                    if q and q == best and aid not in out:
+                        out.append(aid)
+            return [] if best == 1 and len(out) > 1 else out
+
+        key = lambda m: re.sub(r"\s*/\s*", "/", norm(m))
+        cur = [rows for m, rows in self.ui_map.items() if key(m) == key(self.last_menu)]
+        return (pick(cur) if cur else []) or pick(self.ui_map.values())
+
     def field_for(self, label, timeout=8):
         """Ô nhập cho nhãn `label` (có thể nhiều tên cách nhau bằng |). Trả về (ô, nhãn); ô = None nếu
-        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn."""
+        giao diện là lưới dọc (ô chỉ hiện khi bấm vào dòng) – khi đó gõ theo vị trí bên phải nhãn.
+        Nhãn có trong bảng nhãn → AutomationId của kịch bản (`ui_map`) thì tìm ô theo id trước (nhãn ô Edusoft thường
+        không có trong cây UIA nên đoán theo vị trí hay trúng ô bên cạnh); không thấy id trên màn hình thì tìm theo nhãn như cũ."""
         ids = [x[1:].strip() for x in alts_of(label) if x.strip().startswith("#")]
         if ids:                                   # "#SoQDSV": tên control (automationId) – nhãn Edusoft không có trong UIA
             el = self.by_id(ids, timeout=timeout)
             return el, el
+        mids = self.map_ids(label)
+        if mids:
+            try:
+                el = self.by_id(mids, timeout=min(timeout, 5))
+                got = getattr(self, "last_id", "") or mids[0]
+                self.map_notes.append("%s → #%s (danh mục màn hình%s)" % (
+                    alts_of(label)[0], got, "; cùng nhãn: " + ", ".join("#" + x for x in mids if x != got) if len(mids) > 1 else ""))
+                return el, el
+            except LookupError:
+                self.map_notes.append("%s: danh mục ghi #%s nhưng màn hình không có – tìm theo nhãn" % (
+                    alts_of(label)[0], "|#".join(mids)))
         lab = self.find_any(label, types=("Text", "Custom", "Pane", "Group", "TreeItem", "ListItem", "DataItem"), timeout=timeout)
         lr = lab.rectangle()
         lm = (lr.top + lr.bottom) / 2
@@ -1794,6 +2025,7 @@ class Edusoft:
                         k = next((n for n, nd in enumerate(nodes) if nd.aid == i and nd.visible), None)
                         if k is None:
                             continue
+                        self.last_id = i
                         self.last_outer = el = nodes[k].wrap()
                         ol, ot, or_, ob = nodes[k].rect
                         for nd in nodes[k + 1:k + 12]:      # ô soạn thảo thật nằm ngay sau trong cây, trong khung ô
@@ -1807,6 +2039,7 @@ class Edusoft:
                     if not hits:
                         continue
                     el = hits[0]
+                    self.last_id = i
                     self.last_outer = el                  # ô ngoài (có nút mở danh sách "Open" của ô tra cứu)
                     try:
                         inner = [e for e in el.descendants() if ".EDIT." in (e.element_info.class_name or "") and e.is_visible()]
@@ -1908,40 +2141,60 @@ class Edusoft:
             how += " · danh sách vẫn mở"
         return self.field_value(inner), how
 
+    AREA_TYPES = ("Table", "Group", "Pane", "Custom", "Tree", "List", "Text")
+
     def area_el(self, area, timeout=6):
-        return self.find_any(area, types=("Table", "Group", "Pane", "Custom", "Tree", "List", "Text"), timeout=timeout)
+        return self.find_any(area, types=self.AREA_TYPES, timeout=timeout)
+
+    def _button_up_from(self, base, wants):
+        """Từ vùng `base` lên dần các khung cha tới cửa sổ chứa nó, tầng gần nhất có nút khớp thắng; cùng tầng thì
+        nút đang bật + khớp đúng tên trước. Không có → None."""
+        top = self.root_handle(base)
+        for _ in range(30):
+            try:
+                hits = []
+                for t in ("Button", "MenuItem", "SplitButton"):
+                    for el in base.descendants(control_type=t):
+                        try:
+                            q, extra = match_q([norm_label(el.window_text())], wants)
+                            if q >= 2 and el.is_visible():
+                                hits.append(((0 if el.is_enabled() else 1, -q, extra), el))
+                        except Exception:
+                            continue
+                if hits:
+                    hits.sort(key=lambda x: x[0])
+                    return hits[0][1]
+                try:
+                    if top and base.element_info.handle == top:
+                        return None
+                except Exception:
+                    pass
+                base = base.parent()
+                if base is None:
+                    return None
+            except Exception:
+                return None
+        return None
 
     def find_in_area(self, text, area, timeout=10):
         """Nút `text` thuộc vùng `area` (tên lưới/khung, vd "Danh sách sinh viên"): tìm trong vùng rồi lên dần các
-        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con)."""
+        khung cha (thanh nút nằm cạnh lưới) – phân biệt các nút trùng tên (Thêm của danh sách trái / của lưới con).
+        Nhiều chỗ cùng tên vùng (vd mục cây menu "Danh sách lớp" và form popup "Danh sách lớp") → thử lần lượt, chỗ tốt nhất
+        trước (hộp thoại / form con, khớp đúng tên, lưới / khung trước chữ) – trước đây chỉ lấy chỗ đầu tiên nên báo không thấy nút."""
         wants = [norm_label(x) for x in alts_of(text)]
         end = time.time() + timeout
+        self.last_pick = ""
         while True:
-            try:
-                base = self.area_el(area, timeout=2)
-            except LookupError:
-                base = None
             # Lên dần tới tận cửa sổ chứa vùng (form popup "Danh sách lớp": lưới nằm sâu 8 tầng, thanh nút Export/Chọn/Đóng
             # là con trực tiếp của cửa sổ – lượt 03/11 01:14 chỉ lên 4 tầng nên không thấy nút "Chọn"). Tầng gần nhất thắng.
-            top = self.root_handle(base) if base is not None else None
-            for _ in range(30):
-                if base is None:
-                    break
-                try:
-                    for t in ("Button", "MenuItem", "SplitButton"):
-                        for el in base.descendants(control_type=t):
-                            if norm_label(el.window_text()) in wants and el.is_visible():
-                                return el
-                    try:
-                        if top and base.element_info.handle == top:
-                            break
-                    except Exception:
-                        pass
-                    base = base.parent()
-                except Exception:
-                    break
+            bases = self.find_all(area, types=self.AREA_TYPES)
+            for base in bases[:6]:
+                el = self._button_up_from(base, wants)
+                if el is not None:
+                    return el
             if time.time() > end:
-                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"" % (text, area))
+                raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"%s" % (
+                    text, area, "" if bases else " (không thấy vùng \"%s\")" % area))
             time.sleep(0.5)
 
     def grid_cell(self, col, area="", timeout=6):
@@ -2201,11 +2454,236 @@ EX_PAT = re.compile(r"exception|object reference|stack ?trace|lỗi hệ thống
 
 
 # ---------------------------------------------------------------- lượt chạy
+# ------------------------------------------------------------------ test web (Netweb, app web mới)
+WEB_SCAN = r"""() => {
+  const T=t=>String(t||'').replace(/\s+/g,' ').trim(), vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>1&&r.height>1&&c.visibility!=='hidden'&&c.display!=='none'&&+c.opacity>0.05;};
+  const S='button,a[href],a.btn,[role=button],input:not([type=hidden]),select,textarea,ng-select,mat-select,p-dropdown,[role=combobox],[role=tab],[role=menuitem],[role=option],.ng-option,[role=checkbox],[role=switch],th,[role=columnheader],[contenteditable=true]';
+  document.querySelectorAll('[data-aqid]').forEach(e=>e.removeAttribute('data-aqid'));
+  const own=e=>{const c=e.cloneNode(true);c.querySelectorAll('input,select,textarea,button,svg,i,[data-aqid]').forEach(x=>x.remove());return T(c.textContent);};
+  const nhan=e=>{let a=T(e.getAttribute('aria-label'));if(a)return a;
+    const by=e.getAttribute('aria-labelledby');if(by){a=T(by.split(/\s+/).map(i=>{const x=document.getElementById(i);return x?x.textContent:'';}).join(' '));if(a)return a;}
+    if(e.id){const l=document.querySelector('label[for="'+CSS.escape(e.id)+'"]');if(l&&T(l.textContent))return T(l.textContent);}
+    const l=e.closest('label');if(l&&own(l))return own(l);
+    let p=e.parentElement;for(let i=0;i<4&&p;i++,p=p.parentElement){if(p.querySelectorAll('input:not([type=hidden]),select,textarea,ng-select,mat-select').length>(e.matches('ng-select,mat-select,[role=combobox]')?2:1))break;
+      const q=p.querySelector('label,legend,[class*=label i]');if(q&&!q.contains(e)&&own(q))return own(q);}
+    a=T(e.getAttribute('placeholder')||(e.querySelector&&(e.querySelector('[placeholder],.ng-placeholder')||{}).placeholder)||T((e.querySelector('.ng-placeholder')||{}).textContent)||e.getAttribute('title'));if(a)return a;
+    const pr=e.previousElementSibling||(e.parentElement&&e.parentElement.previousElementSibling);const t=pr&&!pr.querySelector('input,select,button')?T(pr.textContent):'';return t.length<=60?t:'';};
+  const out=[];let n=0;
+  document.querySelectorAll(S).forEach(e=>{if(!vis(e))return;const tg=e.tagName.toLowerCase(),ro=e.getAttribute('role')||'',ty=(e.type||'').toLowerCase();
+    if(e.parentElement&&e.parentElement.closest('ng-select,mat-select,p-dropdown'))return;
+    let k='nut',t='';if(tg==='th'||ro==='columnheader')k='cot';else if(ro==='tab')k='tab';else if(ro==='option'||e.classList.contains('ng-option')||ro==='menuitem')k='muc';
+    else if(ty==='checkbox'||ty==='radio'||ro==='checkbox'||ro==='switch')k='tick';else if(tg==='select'||tg==='ng-select'||tg==='mat-select'||tg==='p-dropdown'||ro==='combobox'||e.getAttribute('aria-haspopup')==='listbox')k='chon';
+    else if((tg==='input'&&!/^(button|submit|reset|image)$/.test(ty))||tg==='textarea'||e.isContentEditable)k='o';else if(tg==='a')k='link';
+    t=(k==='o'||k==='chon'||k==='tick')?nhan(e):T(e.innerText||e.value||e.getAttribute('aria-label')||e.getAttribute('title'));
+    const id='a'+(++n);e.setAttribute('data-aqid',id);const b=e.getBoundingClientRect(),dl=e.closest('[role=dialog],.modal.show,.modal.in,mat-dialog-container,[aria-modal=true]');
+    let vg='',q=e.parentElement;for(let i=0;i<9&&q&&!vg;i++,q=q.parentElement){const h=q.querySelector(':scope > .card-header,:scope > .modal-header,:scope > header h1,:scope > h1,:scope > h2,:scope > h3,:scope > h4,:scope > h5,:scope > legend');if(h&&!h.contains(e))vg=T(h.textContent).slice(0,90);}
+    out.push({id,k,t:t.slice(0,140),khoa:e.getAttribute('formcontrolname')||e.name||e.id||'',mat:ty==='password',tat:!!(e.disabled||e.getAttribute('aria-disabled')==='true'),dl:!!dl,vg,x:Math.round(b.x),y:Math.round(b.y),gt:ty==='password'?'':(k==='o'?String(e.value||'').slice(0,80):k==='tick'?String(!!e.checked):'')});});
+  return out;}"""
+WEB_DOI = re.compile(r"^(lưu|ghi|cập nhật|xóa|xoá|gửi|nộp|đăng ký|hủy|huỷ|duyệt|xác nhận|thanh toán|đóng học phí|thu |khóa|khoá|mở khóa|gia hạn|từ chối|đồng ý|"
+                     r"thêm|tạo|import|tải lên|save|delete|submit|confirm|pay|approve|register)", re.I)
+WEB_CAM = re.compile(r"xóa|xoá|thanh toán|đóng học phí|delete|\bpay\b", re.I)
+
+
+class Web:
+    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so: người test TỰ đăng nhập
+    một lần, bộ test không đọc / không lưu mật khẩu. Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
+
+    def __init__(self, goc):
+        self.goc = str(goc or "").strip()
+        self.host = self.host_of(self.goc)
+        self.pw = self.ctx = self.page = None
+
+    @staticmethod
+    def host_of(u):
+        m = re.match(r"^https?://([^/?#]+)", str(u or ""), re.I)
+        return m.group(1).lower() if m else ""
+
+    def start(self):
+        if self.page:
+            return
+        if not self.host:
+            raise RuntimeError("Kịch bản chưa có địa chỉ trang web test (webUrl)")
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            import subprocess
+            CAP.show("Cài thư viện test web", "Lần đầu chạy web: đang cài Playwright (khoảng 1 phút)…")
+            subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "playwright"], check=False, timeout=600)
+            try:
+                from playwright.sync_api import sync_playwright
+            except ImportError:
+                raise RuntimeError("Chưa cài được thư viện test web – mở cmd chạy: python -m pip install playwright")
+        self.pw = sync_playwright().start()
+        opt = dict(headless=bool(os.environ.get("AQ_WEB_AN")), viewport=None if not os.environ.get("AQ_WEB_AN") else {"width": 1366, "height": 850},
+                   args=["--start-maximized"], locale="vi-VN")
+        loi = []
+        cach = [{"executable_path": os.environ["AQ_BROWSER"]}] if os.environ.get("AQ_BROWSER") else [{"channel": "msedge"}, {"channel": "chrome"}]
+        for c in cach:
+            try:
+                self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                break
+            except Exception as e:
+                loi.append(str(e).splitlines()[0][:120])
+        if not self.ctx:
+            raise RuntimeError("Không mở được Edge / Chrome để test web: " + " · ".join(loi))
+        self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
+        self.page.set_default_timeout(15000)
+
+    def cho_yen(self, giay=12):
+        """Chờ trang tải xong: hết yêu cầu mạng (tối đa 5 giây), hết vòng xoay chờ."""
+        try:
+            self.page.wait_for_load_state("networkidle", timeout=5000)
+        except Exception:
+            pass
+        han = time.time() + giay
+        while time.time() < han:
+            try:
+                if not self.page.evaluate("()=>[...document.querySelectorAll('ngx-spinner .ngx-spinner-overlay,.spinner-border,[class*=Loader-root],[class*=LoadingOverlay],[aria-busy=true]')].some(e=>{const r=e.getBoundingClientRect();return r.width>1&&r.height>1&&getComputedStyle(e).visibility!=='hidden';})"):
+                    return
+            except Exception:
+                pass
+            time.sleep(0.3)
+
+    def mo(self, u):
+        self.start()
+        u = str(u or "").strip()
+        if re.match(r"^https?://", u, re.I):
+            if self.host_of(u) != self.host:
+                raise RuntimeError("Không mở %s – chỉ test trên %s (địa chỉ trang test của plan)" % (self.host_of(u), self.host))
+        elif u.startswith("#"):
+            u = self.goc.split("#")[0].rstrip("/") + "/" + u
+        elif u.startswith("/"):
+            u = re.match(r"^https?://[^/?#]+", self.goc, re.I).group(0) + u
+        else:
+            u = self.goc
+        self.page.goto(u, wait_until="domcontentloaded", timeout=60000)
+        self.cho_yen()
+        if self.host_of(self.page.url) != self.host and not self.can_dang_nhap():
+            raise RuntimeError("Trang tự chuyển sang " + self.host_of(self.page.url) + " – không test tiếp")
+        return u
+
+    def can_dang_nhap(self):
+        """Đang ở trang đăng nhập (có ô mật khẩu, hoặc đã sang máy chủ đăng nhập)."""
+        try:
+            return self.host_of(self.page.url) != self.host or self.page.locator("input[type=password]:visible").count() > 0
+        except Exception:
+            return False
+
+    def quet(self):
+        """Component đang hiện trên trang: [{id, k: nut|link|o|chon|tick|tab|cot|muc, t: nhãn, khoa, vg: vùng, dl: trong hộp thoại, tat}]"""
+        return self.page.evaluate(WEB_SCAN)
+
+    def tim(self, ten, loai=None, vung="", timeout=12):
+        """Tìm component theo nhãn: hộp thoại trước → khớp đúng > bỏ dấu > đầu tên > chứa → đang bật → vị trí."""
+        han, vet = time.time() + timeout, []
+        while True:
+            ds = [c for c in self.quet() if not loai or c["k"] in loai]
+            if any(c["dl"] for c in ds):
+                trong = [c for c in ds if c["dl"]]
+            else:
+                trong = ds
+            for nhom in ([trong, ds] if trong is not ds else [ds]):
+                if vung:
+                    nhom = [c for c in nhom if any(fold(v) in fold(c["vg"]) for v in alts_of(vung))]
+                diem = []
+                for c in nhom:
+                    for i, n in enumerate(alts_of(ten)):
+                        if n.startswith("#"):
+                            d = 0 if c["khoa"] == n[1:] else None
+                        else:
+                            a, b = norm_label(c["t"]), norm_label(n)
+                            fa, fb = fold(a), fold(b)
+                            d = None if not a else 0 if a == b else 1 if fa == fb else 2 if fa.startswith(fb) else 3 if len(fb) >= 3 and fb in fa else None
+                        if d is not None:
+                            diem.append(((d, i, c["tat"], c["y"], c["x"]), c))
+                if diem:
+                    diem.sort(key=lambda x: x[0])
+                    top = diem[0]
+                    trung = [c for k, c in diem if k[:3] == top[0][:3] and c["id"] != top[1]["id"]]
+                    c = dict(top[1])
+                    c["ghi"] = "⚠ \"%s\" có %d chỗ ngang nhau – lấy chỗ đầu (vùng %s)" % (ten, len(trung) + 1, c["vg"] or "?") if trung else ""
+                    return c
+                vet = ds
+            if time.time() > han:
+                co = ", ".join(dict.fromkeys(c["t"][:40] for c in vet if c["t"]))[:400]
+                raise LookupError("Không thấy \"%s\"%s trên trang. Đang có: %s" % (ten, " @ " + vung if vung else "", co or "(trống)"))
+            time.sleep(0.4)
+
+    def el(self, c):
+        return self.page.locator('[data-aqid="%s"]' % c["id"]).first
+
+    def bam(self, c):
+        if c["tat"]:
+            raise RuntimeError("Nút \"%s\" đang mờ, không bấm được" % c["t"])
+        self.el(c).scroll_into_view_if_needed()
+        self.el(c).click()
+        self.cho_yen()
+
+    def go(self, c, v):
+        if c["mat"]:
+            raise RuntimeError("Bộ test không gõ mật khẩu – người test tự đăng nhập")
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        e.fill(v)
+        e.press("Tab")
+        self.cho_yen(3)
+
+    def chon(self, c, v):
+        e = self.el(c)
+        e.scroll_into_view_if_needed()
+        if e.evaluate("e=>e.tagName") == "SELECT":
+            ds = e.evaluate("e=>[...e.options].map(o=>o.text.trim())")
+            k = [x for x in ds if norm(x) == norm(v)] or [x for x in ds if fold(v) in fold(x)]
+            if not k:
+                raise LookupError("Danh sách \"%s\" không có \"%s\". Có: %s" % (c["t"], v, ", ".join(ds)[:200]))
+            e.select_option(label=k[0])
+        else:
+            e.click()
+            time.sleep(0.4)
+            try:
+                m = self.tim(v, ("muc",), timeout=2.5)
+            except LookupError:                        # danh sách dài / nạp dần: gõ để lọc
+                self.page.keyboard.type(v, delay=30)
+                m = self.tim(v, ("muc",), timeout=6)
+            self.el(m).click()
+        self.cho_yen(5)
+
+    def chu(self):
+        return self.page.evaluate("()=>document.body.innerText+'\\n'+[...document.querySelectorAll('input,textarea')].filter(e=>e.type!=='password').map(e=>(e.value||'')+' '+(e.placeholder||'')).join('\\n')")
+
+    def co_chu(self, t, timeout=10):
+        han = time.time() + timeout
+        while True:
+            b = norm(self.chu())
+            if any(norm(x) in b for x in alts_of(t)):
+                return True
+            if time.time() > han:
+                return False
+            time.sleep(0.4)
+
+    def dong_bang(self, ma):
+        """Dòng của bảng có ô bằng / chứa mã → {cột: giá trị}."""
+        return self.page.evaluate(r"""(ma)=>{const T=e=>e.innerText.replace(/\s+/g,' ').trim();for(const tb of document.querySelectorAll('table')){
+          const rs=[...tb.querySelectorAll('tbody tr')];for(const r of rs){const o=[...r.children].map(T);if(!o.some(x=>x===ma)&&!o.some(x=>x.includes(ma)))continue;
+            const g=[];[...tb.querySelectorAll('thead tr')].forEach((h,i)=>{let c=0;g[i]=g[i]||[];[...h.children].forEach(x=>{while(g[i][c])c++;const w=x.colSpan||1,k=x.rowSpan||1;for(let a=0;a<k;a++){g[i+a]=g[i+a]||[];for(let b=0;b<w;b++)g[i+a][c+b]=T(x);}c+=w;});});
+            const hd=g.length?g[g.length-1]:[];const out={};let c=0;[...r.children].forEach(x=>{out[hd[c]||('Cột '+(c+1))]=T(x);c+=x.colSpan||1;});return out;}}return null;}""", ma)
+
+    def dong(self):
+        for f in (lambda: self.ctx.close(), lambda: self.pw.stop()):
+            try:
+                f()
+            except Exception:
+                pass
+        self.pw = self.ctx = self.page = None
+
+
 class Run:
     def __init__(self, sc, es):
         self.sc = sc
         self.es = es
         es.say_cb = self.say
+        es.ui_map = sc.get("uiMap") if isinstance(sc.get("uiMap"), dict) else {}
+        es.map_notes = []
         ts = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         self.id = "sc-%s-%s" % (sc["code"].lower(), ts)
         self.dir = BASE / "results" / self.id
@@ -2249,9 +2727,104 @@ class Run:
         self.log.append(stamp() + "  " + line)
         print("  ", line)
 
+    # ---------- lệnh web_… (test Netweb / app web, xem class Web) ----------
+    def web_verb(self, verb, arg):
+        w = getattr(self, "web", None)
+        if not w:
+            w = self.web = Web(self.sc.get("webUrl") or CFG.get("webUrl"))
+        notes = []
+        if verb == "web":
+            u = w.mo(arg)
+            if w.can_dang_nhap():
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở (bộ test không đọc mật khẩu), "
+                                   "vào được trang chính rồi bấm Đạt.") != "ok":
+                    raise RuntimeError("Chưa đăng nhập được trang web test")
+                w.page = [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1:] and [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1] or w.page
+                u = w.mo(arg)
+                if w.can_dang_nhap():
+                    raise RuntimeError("Mở lại trang vẫn đòi đăng nhập – tài khoản không có quyền trang này hoặc phiên chưa lưu")
+            return ["Mở trang " + u]
+        if not w.page:
+            raise RuntimeError("Chưa mở trang web nào – thêm lệnh web: <đường dẫn> trước")
+        if verb in ("web_click", "web_save"):
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("nut", "link", "tab", "muc"), vung)
+            if WEB_CAM.search(c["t"]) or (verb == "web_click" and WEB_DOI.search(c["t"]) and c["k"] == "nut"):
+                res = self.ask_manual("%s · nút đổi dữ liệu" % self.sc.get("code", ""), "Nút \"%s\" có thể đổi dữ liệu. Kiểm lại đúng dữ liệu test rồi TỰ BẤM nút này, xong chọn Đạt." % c["t"])
+                if res == "bad":
+                    raise RuntimeError("Người test báo lỗi khi bấm " + c["t"])
+                w.cho_yen()
+                return [("Bỏ qua nút " if res == "skip" else "Người test đã bấm ") + c["t"]]
+            w.bam(c)
+            notes.append("Bấm " + c["t"])
+        elif verb in ("web_type", "web_choose"):
+            ten, _, v = arg.partition("=")
+            ten, vung = split_col(ten.strip())
+            c = w.tim(ten, ("o", "chon") if verb == "web_type" else ("chon", "o"), vung)
+            (w.go if verb == "web_type" else w.chon)(c, v.strip())
+            notes.append("%s = %s" % (c["t"] or ten, v.strip()))
+        elif verb == "web_tick":
+            ten, vung = split_col(arg)
+            c = w.tim(ten, ("tick",), vung)
+            w.el(c).check(force=True)
+            notes.append("Tick " + c["t"])
+        elif verb == "web_expect":
+            if not w.co_chu(arg):
+                raise RuntimeError("Trang không có chữ \"%s\"" % arg)
+            notes.append("Thấy \"%s\"" % alts_of(arg)[0])
+        elif verb == "web_absent":
+            time.sleep(1)
+            if w.co_chu(arg, 0):
+                raise RuntimeError("Trang vẫn còn chữ \"%s\"" % arg)
+            notes.append("Không còn \"%s\"" % arg)
+        elif verb == "web_has":                                    # component phải có: nút / ô / cột (cách nhau ;)
+            for x in [y.strip() for y in arg.split(";") if y.strip()]:
+                ten, vung = split_col(x)
+                c = w.tim(ten, None, vung)
+                notes.append("Có %s \"%s\"%s" % ({"nut": "nút", "link": "liên kết", "o": "ô", "chon": "ô chọn", "tick": "ô tick", "tab": "tab", "cot": "cột", "muc": "mục"}[c["k"]], c["t"], " (đang mờ)" if c["tat"] else ""))
+        elif verb == "web_row":                                    # mã => Cột = giá trị; Cột != trống
+            ma, _, dk = arg.partition("=>")
+            d = w.dong_bang(ma.strip())
+            if d is None:
+                raise RuntimeError("Bảng không có dòng \"%s\"" % ma.strip())
+            cot = {fold(k): (k, v) for k, v in d.items()}
+            sai = []
+            for x in [y.strip() for y in dk.split(";") if y.strip()]:
+                m = re.match(r"^(.+?)\s*(!=|=)\s*(.*)$", x)
+                ten, ss, mong = (m.group(1), m.group(2), m.group(3).strip()) if m else (x, "", "")
+                k = cot.get(fold(ten)) or next((v for q, v in cot.items() if fold(ten) in q), None)
+                if not k:
+                    sai.append("không có cột " + ten)
+                    continue
+                gt = "" if fold(mong) == "trong" else mong
+                if ss and ((norm(k[1]) == norm(gt)) != (ss == "=")):
+                    sai.append("%s = \"%s\", cần %s \"%s\"" % (k[0], k[1], ss, mong))
+                notes.append("%s: %s" % k)
+            if sai:
+                raise RuntimeError("Dòng %s sai: %s" % (ma.strip(), "; ".join(sai)))
+        elif verb == "web_scan":                                   # đọc component của trang → web-<tên>.json (để viết kịch bản / cập nhật danh mục)
+            ds = w.quet()
+            slug = re.sub(r"[^a-z0-9]+", "-", fold(arg or "trang")).strip("-") or "trang"
+            (self.dir / ("web-%s.json" % slug)).write_text(json.dumps({"url": w.page.url.split("?")[0], "tieu_de": w.page.title(),
+                                                                       "component": [{k: v for k, v in c.items() if k not in ("id", "gt", "mat")} for c in ds]}, ensure_ascii=False, indent=1), "utf-8")
+            dem = {}
+            for c in ds:
+                dem[c["k"]] = dem.get(c["k"], 0) + 1
+            notes.append("Đọc %d component: %s → web-%s.json" % (len(ds), ", ".join("%d %s" % (v, k) for k, v in dem.items()), slug))
+        elif verb == "web_shot":
+            self.shot_into(notes, arg or "web")
+        else:
+            raise RuntimeError("Không hiểu lệnh " + verb)
+        return notes + ([c["ghi"]] if verb in ("web_click", "web_save", "web_type", "web_choose", "web_tick") and c.get("ghi") else [])
+
     def shot(self, name):
         try:
             box = None
+            w = getattr(self, "web", None)
+            if w and w.page:                                       # đang test web: chụp đúng trang, không chụp cả màn hình
+                slug = re.sub(r"[^a-z0-9-]+", "-", fold(name)).strip("-") or "anh"
+                w.page.screenshot(path=str(self.dir / (slug + ".png")))
+                return slug + ".png"
             target = self.es.main if self.es.main is not None else self.es.login
             if target is not None:
                 r = target.rectangle()
@@ -2317,7 +2890,10 @@ class Run:
           type: #TenControl = giá trị     gõ vào ô theo tên control (automationId trong ui-*.txt, vd #SoQDSV) –
                                          dùng cho màn hình Edusoft vì nhãn ô không có trong cây giao diện
           select: Nhãn|#Ten = giá trị     ô tra cứu/danh sách: gõ giá trị rồi CHỌN dòng khớp trong danh sách thả xuống
-                                         (ô theo #Ten; ô theo nhãn thì gõ rồi Enter như cũ)
+                                         (ô theo #Ten, hoặc nhãn có trong bảng nhãn → id; còn lại gõ rồi Enter như cũ)
+          · Nhãn ô / nút ghi bằng chữ: console gửi kèm kịch bản bảng `uiMap` (nhãn → AutomationId, tra edusoft-catalog.json theo
+            các menu kịch bản mở) – bộ test tìm ô / nút theo id trước ("Lý do quyết định" → #IDLDQDSV, viết tắt QĐ/SV… được hiểu),
+            ghi "Ô … → #Id" vào ghi chú bước; không có id trên màn hình thì tìm theo nhãn như cũ
           choose: #Ten = giá trị         mở danh sách của ô (nút ▾) rồi bấm chọn dòng khớp, không gõ trước
           cell: Cột = giá trị @ Lưới     gõ vào ô của cột ở dòng đang nhập (dòng dưới cùng) của lưới "Lưới"
           cellbtn: Cột @ Lưới            bấm nút "…" của ô (dòng dưới cùng) – mở cửa sổ chọn (vd Danh sách lớp → find_row → Chọn)
@@ -2355,11 +2931,22 @@ class Run:
           slide: Tiêu đề | nội dung      (video hướng dẫn) cảnh tĩnh phủ màn hình đang quay, giữ tới bước sau
           point: Tên|Tên khác, Tên 2     (video hướng dẫn) đưa chuột tới phần tử + viền đỏ, không bấm; không thấy thì bỏ qua
           rec_pause / rec_resume         (video hướng dẫn) tạm dừng / quay tiếp – vd lúc người test gõ mật khẩu web
+          web: #/home/hocphi             (test web) mở trang của trang web test (webUrl của kịch bản); đòi đăng nhập thì người test tự đăng nhập
+          web_click: Nút @ Vùng          bấm nút / link / tab theo nhãn; nút đổi dữ liệu (Lưu, Đăng ký…) → nhắc người test tự bấm
+          web_save: Lưu                  bấm nút Lưu của DỮ LIỆU TEST (Xóa / Thanh toán vẫn do người test bấm)
+          web_type: Nhãn = giá trị       · web_choose: Nhãn = mục · web_tick: Nhãn
+          web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
+          web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
+          web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
         notes = []
         n = 0
+        es.map_notes = []                               # ghi chú nhãn → #Id còn sót từ bước lỗi trước không sang bước này
         for a in actions:
+            if es.map_notes:                            # nhãn → #Id của lệnh trước (ghi để người viết kịch bản biết id thật)
+                notes += ["Ô " + x for x in es.map_notes]
+                es.map_notes = []
             a = self.expand(a).strip()
             if not a:
                 continue
@@ -2374,7 +2961,9 @@ class Run:
                 except LookupError as e:
                     notes.append("(bỏ qua: %s)" % e)
                 continue
-            if verb == "menu":
+            if verb == "web" or verb.startswith("web_"):  # test web: Netweb / app web
+                notes += self.web_verb(verb, arg)
+            elif verb == "menu":
                 es.open_menu(arg)
             elif verb == "menu_time":                   # mở menu + đo thời gian tới khi màn hình hiện xong (case "mở menu lâu")
                 name = (menu_segs(arg) or [arg])[-1]
@@ -2395,7 +2984,9 @@ class Run:
                              "Mở menu %s: %.1f giây (bộ test đo; Edusoft chưa hiện thời gian sau Ctrl+Shift+T)" % (name, secs))
             elif verb == "time_click":                  # bấm nút rồi đo tới khi dữ liệu hiện xong (vd Chọn ở Danh sách sinh viên)
                 arg2, area = split_col(arg)
-                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15)
+                el = es.find_in_area(arg2, area, timeout=15) if area else es.find_any(arg2, timeout=15, need_enabled=True)
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 if not self.ctrl_t:                     # Ctrl+Shift+T bật hiện thời gian – chỉ nhấn một lần mỗi lượt
                     self.press_ctrl_t()
                 before = es.handles()
@@ -2434,10 +3025,24 @@ class Run:
             elif verb in ("click", "dclick"):
                 es.snap = es.handles()
                 arg, area = split_col(arg)
-                el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15)
+                bids = [] if area else es.map_ids(arg, kind="nut")
+                el = None
+                es.last_pick = ""
+                if bids:                                # nút có tên control trong danh mục form → theo id trước (chữ trên nút có thể khác)
+                    try:
+                        el = es.by_id(bids, timeout=0)
+                        notes.append("Nút %s → #%s (danh mục màn hình)" % (alts_of(arg)[0], getattr(es, "last_id", bids[0])))
+                    except LookupError:
+                        el = None
+                if el is None:
+                    el = es.find_in_area(arg, area, timeout=15) if area else es.find_any(arg, timeout=15, need_enabled=True)
+                warn = es.last_pick
                 es.click(el, double=(verb == "dclick"))
+                if warn:
+                    notes.append("⚠ " + warn)
                 time.sleep(1)
-            elif verb in ("select", "choose") and arg.lstrip().startswith("#") or verb == "choose":
+            elif verb == "choose" or verb == "select" and (arg.lstrip().startswith("#") or es.map_ids(arg.partition("=")[0])):
+                # ô tra cứu theo #Tên, hoặc theo nhãn mà bảng nhãn → AutomationId có id: mở/gõ rồi CHỌN dòng khớp
                 lab, _, val = arg.partition("=")
                 lab, val = lab.strip(), val.strip()
                 es.last_outer = None
@@ -2513,7 +3118,10 @@ class Run:
             elif verb == "save":
                 es.snap = es.handles()
                 st0 = es.status_msg()
-                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10))
+                es.click(es.find_any(arg or "Lưu", types=("Button", "MenuItem", "SplitButton", "Custom", "Text", "ListItem"), timeout=10,
+                                     need_enabled=True))
+                if es.last_pick:
+                    notes.append("⚠ " + es.last_pick)
                 time.sleep(2.5)
                 ds = es.new_windows(es.snap)
                 for d in ds:
@@ -2654,6 +3262,9 @@ class Run:
                 notes.append(arg)
             else:
                 raise ValueError("Lệnh không hiểu: " + a)
+        if es.map_notes:
+            notes += ["Ô " + x for x in es.map_notes]
+            es.map_notes = []
         return notes
 
     SAFE_NAMES = ["Mot", "Hai", "Ba", "Bon", "Nam", "Sau", "Bay", "Tam", "Chin", "Muoi"]   # không dính tổ hợp Telex
@@ -3763,6 +4374,9 @@ class Run:
             CAP.unslide()
             vid_stop(self)
             obs_stop(self)
+            if getattr(self, "web", None):
+                self.web.dong()
+                self.web = None
         res = [s["res"] for s in self.steps + self.alts]
         main_res = [s["res"] for s in self.steps]
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")

@@ -317,8 +317,8 @@ async function init() {
   gopDuLieuMau();
   fs.mkdirSync(RIENG, { recursive: true });
   acs = setupAcs({ BrowserWindow, ipcMain, session, ICON, getWin: () => win, log, RIENG });   // đăng nhập & gọi API ACS (module Test sau sửa lỗi)
-  setupTfs({ BrowserWindow, ipcMain, session, ICON, getWin: () => win, log });
-  if (!SMOKE) relay = await startRelay({ acs, log });
+  const tfs = setupTfs({ BrowserWindow, ipcMain, session, ICON, getWin: () => win, log });
+  if (!SMOKE) relay = await startRelay({ acs, tfs, log });
   try {
     port = await choosePort();
     splashText('Đang chạy máy chủ nội bộ…');

@@ -108,6 +108,14 @@ TOOLS = [
     {"name": "acs_case", "description": "Đọc đầy đủ một case ACS (chỉ đọc), đã tách: trường (theo KB), phân hệ, YÊU CẦU KH, BA PHÂN TÍCH, DEV XỬ LÝ, bản sửa, case gốc, "
                                         "gợi ý dạng case, diễn biến. Bước đầu của mọi phân tích case.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case, vd 64501")}, "required": ["ma_case"]}},
+    {"name": "case_code", "description": "CODE ĐÃ SỬA của case: nhánh / pull request trên TFS mang mã case (Source.NET, AQNewWeb) → trạng thái merge, từng file đổi + diff, "
+                                         "màn hình / menu ảnh hưởng, chữ mới trên màn hình, gợi ý cần kiểm. Chỉ đọc. Dùng sau acs_case, trước khi viết đầu ra.",
+     "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "link": {"type": "array", "items": {"type": "string"}, "description": "link pull request dán trong case (nếu có)"},
+                                                      "co_diff": {"type": "boolean", "description": "kèm nội dung diff (mặc định có)"}}, "required": ["ma_case"]}},
+    {"name": "man_hinh", "description": "Component của màn hình Edusoft / trang web AQTech (đọc từ source): ô nhập + id, nút, cột lưới, tab, đường dẫn. "
+                                        "Dùng để viết bước test và đầu ra trỏ đúng tên ô, nút, cột có thật – không đoán tên.",
+     "inputSchema": {"type": "object", "properties": {"tim": _s("tên / mã menu, tiêu đề hoặc đường dẫn trang, vd 'Danh mục form đánh giá', '#/hocphi'"),
+                                                      "noi": _s("chỉ tìm ở", ["edusoft", "web"])}, "required": ["tim"]}},
     {"name": "acs_anh", "description": "XEM ảnh trong một case ACS (ảnh KH / BA / Dev chụp, chỉ đọc). so = số thứ tự trong acs_case.anh; "
                                        "không truyền = các ảnh đầu (tối đa 4). Ảnh thu nhỏ để đọc được chữ trên màn hình.",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case"), "so": {"type": "array", "items": {"type": "integer"}, "description": "vd [1, 2]"}},
@@ -128,10 +136,13 @@ TOOLS = [
          "du_lieu": _s("dữ liệu case đụng tới, phải có trước, ảnh hưởng tới"),
          "case_lien_quan": {"type": "array", "items": {"type": "object", "properties": {"ma": {"type": "string"}, "ly_do": {"type": "string"}, "nen": {"type": "string"}},
                                                      "required": ["ma", "ly_do"]}},
+         "dau_ra": {"type": "array", "description": "ĐẦU RA của case: mỗi dòng một kết quả nhìn thấy / đo được sau khi sửa. Mỗi mong muốn của KH và mỗi chỗ code đổi phải có ít nhất một dòng.",
+                    "items": {"type": "object", "properties": {"noi_dung": _s("kết quả phải thấy, cụ thể (màn hình, ô, giá trị)"), "cach_kiem": _s("thao tác để thấy kết quả đó"),
+                                                               "nguon": _s("căn cứ", ["KH", "BA", "Dev", "Code", "KB"])}, "required": ["noi_dung", "cach_kiem", "nguon"]}},
          "cau_hoi_mo": {"type": "array", "items": {"type": "string"}, "description": "điều chưa rõ cần hỏi BA / Dev / KH"},
          "anh": {"type": "array", "description": "điều thấy trong từng ảnh của case (acs_anh)",
                  "items": {"type": "object", "properties": {"so": {"type": "integer"}, "nguon": {"type": "string"}, "mo_ta": {"type": "string"}}, "required": ["so", "mo_ta"]}}},
-         "required": ["ma_case", "truong", "phan_he", "kh_muon", "ba_chot", "dev_da_lam"]}},
+         "required": ["ma_case", "truong", "phan_he", "kh_muon", "ba_chot", "dev_da_lam", "dau_ra"]}},
     {"name": "case_doc_phan_tich", "description": "Đọc phiếu phân tích đã lưu của một case (nếu có).",
      "inputSchema": {"type": "object", "properties": {"ma_case": _s("mã case")}, "required": ["ma_case"]}},
     {"name": "retest_ds", "description": "Danh sách phiếu test sau sửa lỗi trong app (case, trạng thái, nền tảng, tiến độ) và các plan nháp Claude đã ghi.",
@@ -230,7 +241,7 @@ def t_kb_tim(S, a):
             if all(kb_graph_slug(w) in n for w in words):
                 imgs.append(f.relative_to(base).as_posix())
     cases = []                                  # phiếu phân tích case cũ (kể cả mô tả ảnh)
-    for x in S.list_docs("caseAnalyses"):
+    for x in S.my_docs("caseAnalyses"):
         d = x["data"]
         low = json.dumps(d, ensure_ascii=False).lower()
         if all(w in low for w in words):
@@ -408,15 +419,33 @@ def t_kb_ghi(S, a):
             "nhac": "Người dùng chạy dong-bo.bat để đưa thay đổi KB lên git cho máy khác."}
 
 
-def _catalog(S):
+def catalog_all(S):
+    """{menus, khung} của danh mục màn hình (khung = lớp cha / khung con → menu dùng nó)."""
     c = getattr(S, "_CAT", None)
     if c is None:
         try:
-            c = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))["menus"]
+            d = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))
+            c = {"menus": d["menus"], "khung": d.get("khung") or {}}
         except Exception:
-            c = []
+            c = {"menus": [], "khung": {}}
         S._CAT = c
     return c
+
+
+def web_all(S):
+    """Danh mục trang web (web/web-catalog.json, tools/danh_muc_web.py): [{sp, url, td, o, nut, cot, tab, src}]"""
+    c = getattr(S, "_WCAT", None)
+    if c is None:
+        try:
+            c = json.loads((S.WEB / "web-catalog.json").read_text("utf-8"))["trang"]
+        except Exception:
+            c = []
+        S._WCAT = c
+    return c
+
+
+def _catalog(S):
+    return catalog_all(S)["menus"]
 
 
 def find_menu(S, text, mod):
@@ -928,7 +957,8 @@ def t_acs_case(S, a):
         "anh": [{"so": i + 1, "nguon": f["nguon"], "ten": f["ten"], "xem_duoc": f["loai"] != "ngoai"} for i, f in enumerate(ims)],
         "dinh_kem_khac": [{"ten": f["ten"], "nguon": f["nguon"]} for f in files if not f["anh"]][:20],
         "dien_bien": hist,
-        "tiep_theo": ("Kiểm tra phiếu ACS: thiếu %s – nêu cho người dùng trước. " % ", ".join(x["muc"] for x in chk if not x["du"]) if any(not x["du"] for x in chk) else "") + ("Case có %d ảnh – XEM bằng acs_anh trước khi kết luận hiện trạng (ảnh cho thấy đúng màn hình / chỗ lỗi). " % len(ims) if ims else "") + "Phân tích theo '00 Cách phân tích case.md': trường → phân hệ → KH → BA → Dev → đối chiếu → dạng case → dữ liệu (kb_phan_tich) → acs_case_lien_quan → case_ghi_phan_tich.",
+        "tiep_theo": ("Kiểm tra phiếu ACS: thiếu %s – nêu cho người dùng trước. " % ", ".join(x["muc"] for x in chk if not x["du"]) if any(not x["du"] for x in chk) else "") + ("Case có %d ảnh – XEM bằng acs_anh trước khi kết luận hiện trạng (ảnh cho thấy đúng màn hình / chỗ lỗi). " % len(ims) if ims else "") + "Phân tích theo '00 Cách phân tích case.md': trường → phân hệ → KH → BA → Dev → đối chiếu → dạng case → dữ liệu (kb_phan_tich) → acs_case_lien_quan → case_code (code đã sửa trên TFS: màn hình ảnh hưởng, đã merge chưa) → "
+                     "case_ghi_phan_tich kèm dau_ra (mỗi mong muốn của KH và mỗi chỗ code đổi có một kết quả kiểm được + cách kiểm). Có công cụ KB4CS (doc_case, tim_case_tuong_tu) thì đọc thêm case tương tự.",
     }
 
 
@@ -1023,27 +1053,66 @@ def t_case_ghi_phan_tich(S, a):
         raise ToolError("Mã case phải là số")
     if SECRET.search(json.dumps(a, ensure_ascii=False)):
         raise ToolError("Nội dung có vẻ chứa mật khẩu / token – bỏ ra rồi ghi lại.")
-    keep = ("truong", "phan_he", "kh_thay", "kh_muon", "du_lieu_kh", "loai", "ba_chot", "dev_da_lam", "doi_chieu", "dang_case", "du_lieu", "case_lien_quan", "cau_hoi_mo", "anh")
+    keep = ("truong", "phan_he", "kh_thay", "kh_muon", "du_lieu_kh", "loai", "ba_chot", "dev_da_lam", "doi_chieu", "dang_case", "du_lieu", "case_lien_quan", "cau_hoi_mo", "anh", "dau_ra")
     now = datetime.datetime.now(datetime.timezone.utc).isoformat()
     doc = {k: a[k] for k in keep if a.get(k) not in (None, "", [])}
     doc.update({"caseId": cid, "by": "claude", "at": now, "updatedAt": now})
     if len(json.dumps(doc, ensure_ascii=False)) > 60000:
         raise ToolError("Phiếu quá dài – viết gọn lại.")
     with S.LOCK:
-        S.write_doc(S.doc_file("caseAnalyses", "c" + cid), doc)
+        S.save_my("caseAnalyses", S.my_case_id("caseAnalyses", cid), doc)
     return {"ok": True, "thong_bao": "Đã lưu phiếu phân tích case #%s – người test xem ở app: Test case ACS → case #%s → bước 1." % (cid, cid)}
+
+
+def t_case_code(S, a):
+    import code_case
+    c = catalog_all(S)
+    try:
+        return code_case.doc_case(str(a.get("ma_case") or "").strip(), a.get("link") or [], c["menus"], a.get("co_diff") is not False, c["khung"], web_all(S))
+    except code_case.LoiTfs as e:
+        raise ToolError(str(e))
+
+
+def t_man_hinh(S, a):
+    """Component của màn hình Edusoft / trang web theo tên – để viết bước test trỏ đúng ô, nút, cột có thật."""
+    import code_case
+    q = code_case.bo_dau(a.get("tim") or "")
+    if len(q) < 3:
+        raise ToolError("Nhập ít nhất 3 ký tự: tên menu, mã menu, tiêu đề hoặc đường dẫn trang")
+    noi, tu, out = a.get("noi") or "", set(q.split()), []
+
+    def diem(t):
+        t = code_case.bo_dau(t)
+        return 100 if q == t else 60 if q in t else 40 * len(tu & set(t.split())) // max(1, len(tu))
+    if noi != "web":
+        try:
+            d = json.loads((S.WEB / "edusoft-catalog.json").read_text("utf-8"))
+        except Exception:
+            d = {"menus": [], "views": {}, "forms": {}}
+        for s, m in sorted(((max(diem(m["path"].split("/")[-1]), diem(m["ma"]), diem(m["path"]) - 5), m) for m in d["menus"]), key=lambda x: -x[0])[:4]:
+            if s < 30:
+                break
+            f = d["forms"].get(m.get("fm") or "", {})
+            out.append({"noi": "edusoft", "ma": m["ma"], "menu": m["path"], "o": [{"ten": x[2] if len(x) > 2 else "", "id": x[0]} for x in f.get("o", [])][:40],
+                        "nut": [x[1] for x in f.get("nut", [])][:30],
+                        "luoi": [{"ten": g.get("td"), "cot": [c[0] for c in g.get("cot", [])][:40], "o_nhap": g.get("o", [])[:40]} for v in m.get("views", [])[:3] for g in d["views"].get(v, {}).get("luoi", [])]})
+    if noi != "edusoft":
+        for s, t in sorted(((max(diem(t.get("td") or ""), diem(t["url"]), diem(t.get("src") or "") - 5), t) for t in web_all(S)), key=lambda x: -x[0])[:4]:
+            if s < 30:
+                break
+            out.append({"noi": "web", "san_pham": t["sp"], "url": t["url"], "tieu_de": t.get("td"), "o": t.get("o", []), "nut": t.get("nut", []), "cot": t.get("cot", []), "tab": t.get("tab", [])})
+    return {"ket_qua": out, "luu_y": "Nhãn đọc từ source – trường có bản riêng hoặc chỉnh định có thể khác."} if out else {"ket_qua": [], "luu_y": "Không thấy màn hình / trang nào khớp."}
 
 
 def t_case_doc_phan_tich(S, a):
     cid = str(a.get("ma_case") or "").strip()
-    f = S.doc_file("caseAnalyses", "c" + cid)
-    return S.read_doc(f) if f.exists() else {"co": False, "nhac": "Chưa có phiếu phân tích – làm theo 00 Cách phân tích case.md rồi case_ghi_phan_tich."}
+    return S.my_case_doc("caseAnalyses", cid) or {"co": False, "nhac": "Chưa có phiếu phân tích – làm theo 00 Cách phân tích case.md rồi case_ghi_phan_tich."}
 
 
 # ------------------------------------------------------------------ plan test nháp
 def latest_retest(S, cid):
     best = None
-    for x in S.list_docs("retests"):
+    for x in S.my_docs("retests"):
         d = x["data"]
         if str(d.get("caseId")) == cid and (best is None or (d.get("round") or 1) > (best["data"].get("round") or 1)):
             best = x
@@ -1052,7 +1121,7 @@ def latest_retest(S, cid):
 
 def t_retest_ds(S, a):
     seen = {}
-    for x in S.list_docs("retests"):
+    for x in S.my_docs("retests"):
         d = x["data"]
         k = str(d.get("caseId"))
         if k not in seen or (d.get("round") or 1) > (seen[k].get("round") or 1):
@@ -1063,15 +1132,14 @@ def t_retest_ds(S, a):
         items.append({"ma_case": k, "tieu_de": d.get("title"), "truong": d.get("school"), "phan_he": d.get("module"), "trang_thai": d.get("state"),
                       "nen_tang": d.get("platform"), "lan": d.get("round"), "da_test": sum(1 for i in it if i.get("res")), "so_muc": len(it)})
     drafts = [{"ma_case": str(x["data"].get("caseId")), "luc": x["data"].get("updatedAt"), "so_muc": len(x["data"].get("items") or [])}
-              for x in S.list_docs("retestDrafts")]
+              for x in S.my_docs("retestDrafts")]
     return {"phieu": items, "plan_nhap": drafts}
 
 
 def t_retest_doc_plan(S, a):
     cid = str(a.get("ma_case") or "").strip()
-    f = S.doc_file("retestDrafts", "c" + cid)
     cur = latest_retest(S, cid)
-    return {"plan_nhap": S.read_doc(f) if f.exists() else None, "phieu": cur["data"] if cur else None}
+    return {"plan_nhap": S.my_case_doc("retestDrafts", cid), "phieu": cur["data"] if cur else None}
 
 
 def t_retest_ghi_plan(S, a):
@@ -1102,9 +1170,9 @@ def t_retest_ghi_plan(S, a):
     if any(re.search(r'mật\s*khẩu|password', x["k"], re.I) for x in doc["inputs"]):
         raise ToolError("can_cung_cap chỉ hỏi mã tài khoản / dữ liệu – không hỏi mật khẩu.")
     with S.LOCK:
-        S.write_doc(S.doc_file("retestDrafts", "c" + cid), doc)
+        S.save_my("retestDrafts", S.my_case_id("retestDrafts", cid), doc)
     cur = latest_retest(S, cid)
-    has_an = S.doc_file("caseAnalyses", "c" + cid).exists()
+    has_an = S.my_case_doc("caseAnalyses", cid) is not None
     note = "Đã ghi plan nháp cho case #%s (%d mục). Người test mở app → Test case ACS → chọn case #%s → bước 2 Plan test để duyệt rồi Nhận test." % (cid, len(items), cid)
     if cur and cur["data"].get("state") in ("testing", "queued", "running", "review"):
         note += " Lưu ý: case đang có phiếu test (" + str(cur["data"].get("state")) + ") – plan nháp không thay phiếu đang test; nói người test đối chiếu và sửa plan của phiếu nếu cần."
@@ -1320,10 +1388,10 @@ def learn_cases(S, rows, only=None):
             continue
         groups.setdefault(ma, {})[str(x["case_id"])] = x
     an = {}
-    for d in S.list_docs("caseAnalyses"):
+    for d in S.my_docs("caseAnalyses"):
         an[str(d["data"].get("caseId") or "")] = d["data"]
     rts = {}
-    for d in S.list_docs("retests"):
+    for d in S.my_docs("retests"):
         v = d["data"]
         k = str(v.get("caseId") or "")
         if k and (k not in rts or (v.get("round") or 1) > (rts[k].get("round") or 1)):
@@ -1392,7 +1460,7 @@ def t_truong_hoc_case(S, a):
 
 HANDLERS = {"kb_tim": t_kb_tim, "kb_doc": t_kb_doc, "kb_anh": t_kb_anh, "kb_luu_anh": t_kb_luu_anh, "acs_anh": t_acs_anh, "kb_ghi": t_kb_ghi, "kb_phan_tich": t_kb_phan_tich, "kb_du_lieu": t_kb_du_lieu,
             "acs_toi": t_acs_toi, "acs_tim_case": t_acs_tim_case, "acs_case": t_acs_case, "acs_case_lien_quan": t_acs_case_lien_quan,
-            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich,
+            "case_ghi_phan_tich": t_case_ghi_phan_tich, "case_doc_phan_tich": t_case_doc_phan_tich, "case_code": t_case_code, "man_hinh": t_man_hinh,
             "retest_ds": t_retest_ds, "retest_doc_plan": t_retest_doc_plan, "retest_ghi_plan": t_retest_ghi_plan,
             "truong_hoc_case": t_truong_hoc_case}
 

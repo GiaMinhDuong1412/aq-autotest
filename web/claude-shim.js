@@ -3,6 +3,7 @@
  * Dữ liệu đi qua server.py (lưu file JSON trong data/). Thay đổi từ máy khác (git pull) được
  * nhận nhờ thăm dò /api/rev mỗi 2 giây.
  * Trên server (window.AQ_SERVER, server.py --public): người dùng là tài khoản đăng nhập, không có cầu nối.
+ * "Aqtech MCP" (đọc ACS) đi qua server.py → acs_mcp.py, mỗi người một phiên đăng nhập.
  * App AQ Auto Test (window.AQ_AUTH): cũng đăng nhập thật, nhưng là máy chạy test (có /api/kit).
  * tới máy chạy test (nút Chạy tải file lệnh về máy người bấm, Agent nhận từ thư mục Tải về). */
 (function () {
@@ -16,7 +17,7 @@
     var r = await fetch(url, { method: method, headers: headers || H, body: body === undefined ? undefined : (body instanceof Blob ? body : JSON.stringify(body)) });
     var j = null; try { j = await r.json(); } catch (e) { j = null; }
     if (r.status === 401 && AUTH) { location.href = 'login'; throw err('login', 'Cần đăng nhập lại'); }
-    if (!r.ok) throw err(r.status === 404 ? 'not_found' : r.status === 422 ? 'tool_error' : 'bad_request', (j && j.error) || ('HTTP ' + r.status));
+    if (!r.ok) throw err(j && /^(denied|login|need_client|offline)$/.test(j.code || '') ? j.code : r.status === 404 ? 'not_found' : r.status === 422 ? 'tool_error' : 'bad_request', (j && j.error) || ('HTTP ' + r.status));
     return j;
   }
   function q(o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); }
@@ -86,7 +87,7 @@
       var o = {}; (ids || []).forEach(function (id) { o[id] = { id: id, name: all[id] ? all[id].name : id === LOCAL.userId ? (LOCAL.userName || '') : '' }; }); return o;
     },
     search: async function () { return []; },
-    isOwner: function () { return true; }, canEdit: function () { return true; }, can: async function () { return true; }
+    isOwner: function () { return AUTH ? !!(window.AQ_AUTH || window.AQ_SERVER || {}).admin : true; }, canEdit: function () { return true; }, can: async function () { return true; }
   };
 
   /* ---------------- assets ---------------- */
@@ -108,15 +109,19 @@
     }
   };
 
-  /* ---------------- mcp: chỉ host:aq-autotest (server.py làm trực tiếp) ---------------- */
+  /* ---------------- mcp: host:aq-autotest (server.py làm trực tiếp) + Aqtech MCP (ACS, chỉ đọc) ---------------- */
   var mcp = {
     callTool: async function (server, tool, input) {
+      if (server === 'Aqtech MCP') { var am = await api('POST', 'api/acs-mcp/call', { tool: tool, args: input || {} }); return { content: am.content, structuredContent: am.structuredContent, payload: am.payload }; }
       if (SERVER) throw err('server_not_connected', 'Console trên server không nối trực tiếp máy chạy test – nút Chạy tải file lệnh về máy này.');
       if (server !== 'host:aq-autotest') throw err('server_not_connected', 'Bản localhost không có kết nối ' + server);
       var out = await api('POST', 'api/kit/' + encodeURIComponent(tool), input || {});
       return { content: [{ type: 'text', text: JSON.stringify(out) }], structuredContent: out, payload: out };
     },
-    listTools: async function () { if (SERVER) return { servers: [] }; return { servers: [{ server: 'host:aq-autotest', authStatus: 'connected', tools: [] }] }; },
+    listTools: async function () { var l = SERVER ? [] : [{ server: 'host:aq-autotest', authStatus: 'connected', tools: [] }];
+      try { var s = await api('POST', 'api/acs-mcp/status', {}), t = []; if (s.dang_nhap) t = (await api('POST', 'api/acs-mcp/tools', {})).tools;
+        l.push({ server: 'Aqtech MCP', authStatus: s.dang_nhap ? 'connected' : 'needs_auth', tools: t }); } catch (e) { l.push({ server: 'Aqtech MCP', authStatus: e.code === 'login' ? 'needs_auth' : 'error', error: e.message, tools: [] }); }
+      return { servers: l }; },
     server: async function (name) { return new Proxy({}, { get: function (_, t) { return function (input) { return mcp.callTool(name, t, input).then(function (r) { return r.payload; }); }; } }); }
   };
 

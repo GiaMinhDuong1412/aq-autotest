@@ -68,10 +68,22 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   **Popup app**: màn hình chờ khi mở (`showSplash` trong `desktop/src/main.js`), hộp cập nhật giữ mở có thanh tiến trình, "Có gì mới"
   sau khi cập nhật (`thay-doi.json` = tên các PR, `dong_goi_app.py` tạo lúc build; `aqDesktop.getInfo` → bản trước), hướng dẫn người mới
   (màn chào mừng 4 bước lần đầu, thẻ "Bắt đầu" trên Tổng quan, menu tài khoản: Hướng dẫn sử dụng / Có gì mới).
-- **Giao diện mặc định = AQTech** (chốt 25/11, demo artifact https://claude.ai/artifact/65uWijtnf5gHE9UwnK4fMZ; theme `:root:not([data-theme])`): xanh logo `#2B5898`,
-  thanh bên gradient xanh đậm, mục đang chọn là thẻ trắng nổi, logo AQ thật (`.aq-logo` – SVG nét vẽ, theo `currentColor`) ở thanh bên / trang đăng nhập (vẽ một lần khi mở),
-  phông Be Vietnam Pro; Test case ACS: case dạng thẻ sáng, 4 bước dạng vòng số (bước xong nền xanh). Mẫu A cũ = `data-theme="mau-a"`, "AQ Xanh" = `data-theme="aq-xanh"`;
-  máy cũ tự chuyển sang AQTech một lần (localStorage `aq-mau-aq`).
+- **Giao diện "Bàn test"** (24/12, thay mọi theme cũ; CSS khối cuối `<style>` "GIAO DIỆN BÀN TEST"): chỉ hai màu Sáng (mặc định) / Tối (`data-theme="dark"`), xanh logo `#2B5898`, phông Be Vietnam Pro.
+  Dải biểu tượng trái (`.rail [data-g]`: ban, kb, ed, video, may, nd; logo = Tổng quan) → trang con ở `.subnav .nav-item[data-g][data-page]` (`railSync`/`navSync`); mở app vào Bàn test. Trang mới: `runs` Lượt chạy, `users`, `build`, `tfs`.
+  **Bàn test** (`btCases` + `rtWork`): 3 tab – *Đọc & lập plan* (hai bên: Nội dung case / Ảnh / Code đã sửa / Phiếu ACS | Cần đạt / Bảng kiểm tra / Duyệt / Chấm / Luồng), *Chạy*, *Kết luận*; khoá chặng cũ (`RT_STG`: cap, soan, cham, duyet, tuyen, chay, ket) vẫn dùng.
+  **Trình xem bước** `tvHtml(khoá, bước, {edit})` dùng chung cho Chạy và Lượt chạy: danh sách bước, ảnh lớn, so trước / sau, dải ảnh, phím ↑ ↓; sự kiện qua `data-tvc` (`data-tv` là của hộp hướng dẫn).
+  Vẽ bằng `paint(el, html)`: không đổi thì không vẽ, giữ vị trí cuộn (`data-sk`) và `<details>` đang mở.
+- **Dữ liệu theo người (24/12)**: chủ bản ghi = `owner` → `createdBy` → `assignedBy` → `runnerId` → `updatedBy` (`server.owner_of`, trang `ownOf`); người thường chỉ thấy / sửa của mình (server chặn), quản trị thấy hết + ô "Dữ liệu của" (`VU.uid`).
+  Danh mục màn hình, KB, thiết lập, người test, video dùng chung. Trang **Người dùng** (`api/users/stats`, `api/account`), **Dọn dữ liệu test** (`POST api/data/clear {confirm:"XOA"}`, sao lưu .zip vào `<local>/sao-luu`). Trên claude.ai chỉ lọc ở trang (chủ artifact = quản trị).
+  Hai người cùng làm một case thì mỗi người một phiếu (`c<case>-<lần>-<mã người>`). `CHUNG-001` dựng sẵn trong trang (`LOGIN_SCEN`), kho trống vẫn chạy thử đăng nhập được.
+- **ACS qua MCP (24/12, đối chiếu với ACS thật 25/12)**: `acs_mcp.py` (OAuth, mỗi người một phiên, chỉ công cụ đọc) ← `api/acs-mcp/*`; trang: khối `AM`, `amRoute` đổi lời gọi đọc của trang sang công cụ MCP:
+  danh sách case = `run_sql` trên `kb.cases` (`amWhere` dựng WHERE từ clauses, hiểu `mo`/`dong`, `@Me` `@Today±n` `@None`, cột cố định `AM_F`), Query đã lưu = `cs.queries` (chung + của mình), trao đổi `cs.case_comments`, lịch sử `cs.case_history`,
+  nội dung = `doc_case {ma}` (chữ, tách mục `[Tên mục]` – `amCaseOf`), ảnh = `xem_anh_case` (`mcp-anh/<case>/<TÊN_ẢNH>.png`). `chay_query {ten, ma}` chỉ chạy Query có sẵn, tối đa 50 dòng → chỉ dùng khi không dựng được điều kiện.
+  Mỗi kết quả bị ACS cắt ở 20.000 ký tự (đọc theo trang, lỗi `cut` thì chia nhỏ). Email / tên dạng email bị che `[email]`: so trong câu lệnh, **không** tìm cách hiện ra. `acs_mcp.sql_ok` chỉ cho SELECT trên bảng trong `BANG`.
+  `rtCall` = đọc (MCP trước, phiên ACS trong app sau); **ghi luôn qua `rtCallS`** (phiên trong app, người dùng bấm) – không gọi công cụ ghi của MCP (`case_sua`, `case_tao`, `case_binh_luan`…). Tự đọc lại mỗi 60 giây khi đang mở trang.
+  claude.ai dùng connector `Aqtech MCP` của người xem (khai báo capability, xin phép `mcp:Aqtech MCP`). App: ACS chưa cho tự đăng ký → cần Client ID / Secret do người quản lý ACS cấp.
+- **Đọc ngược bản đang cài** (`doc_nguoc.py`, `api/kit/doc_nguoc`, trang Bản đang cài): đọc metadata / tài nguyên của Edusoft .exe / .dll do người dùng khai báo (chỉ đọc, bỏ `*.config`, chuỗi kết nối) → màn hình, ô, nút, cột, câu báo; so với danh mục source; `kitAddUiMap` lấy id của bản cài.
+  Kết quả ở máy người dùng, **không** đưa vào repo. **TFS mới nhất** (`code_case.moi_nhat`, `api/kit/tfs_moi`): PR và nhánh vừa đẩy, gọi TFS lúc xem (chỉ GET).
   **Logo AQ tự vẽ**: popup cập nhật (`AQ_LOGO_BIG`, lớp `.aq-logo.loop` khi đang tải, `.draw` khi có bản / đã tải xong – giữ nguyên nút logo khi chỉ đổi %);
   app (`desktop/src/main.js`): màn hình chờ `SPLASH_HTML` (vẽ, tối thiểu `SPLASH_MIN_MS`), tắt app / Thoát / cài bản mới → `showBye` (logo thu nét ~1,4 giây) rồi mới đóng;
   `updater.act` chờ `beforeInstall` (async) trước `quitAndInstall`.
@@ -143,7 +155,17 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   Phần vẽ tay của form (ô lọc, nút, **ràng buộc**: ô bắt buộc / điều kiện chặn + câu báo) ghép từ bản trích source:
   `tools/gan_form_tay.py <trich-tat-ca.zip>` (chạy sau `lap_danh_muc.py`); ô bắt buộc (*) + độ dài tối đa của lưới dựng từ CSDL:
   `tools/gan_bat_buoc.py <aqdata>` (AQFileField.AllowNull = 0). Nghiệp vụ từng phân hệ: skill `tailieu-edusoft/nghiep-vu/`.
-  Bản claude.ai publish kèm file này (`files: {"edusoft-catalog.json": "web/edusoft-catalog.json"}`).
+  Bản claude.ai publish kèm file này (`files`: `edusoft-catalog.json` và `web-catalog.json` từ `web/`).
+- **Đọc source (24/12)** – source thật trên TFS (chỉ GET; từ cloud dùng `https://portal.aqtech.vn/tfs/AQ` cổng 443, gọi repo theo **id**):
+  `tools/lien_ket_view.py <src> --trich <zip> --json web/edusoft-catalog.json` (chạy sau `gan_form_tay.py`) nối menu → view từ `CallSourceView` / `ViewList.X` / lớp cha, ghi `khung`;
+  `tools/danh_muc_web.py <src>` → `web/web-catalog.json` (Netweb Angular + app web Next.js: trang → đường dẫn, tiêu đề, ô, nút, cột, tab; tab "Trang web" ở Màn hình Edusoft).
+  **Không** chép source vào repo, chỉ nhãn / tên điều khiển.
+  **Code theo case**: `code_case.py` (CLI `python code_case.py <mã case>`; MCP `case_code`; `api/kit/case_code`) tìm nhánh / PR mang mã case ở Source.NET, AQNewWeb, edunetcore → phần đã sửa, menu, trang web
+  (`trang_mo`), chữ mới, đã merge chưa. App gọi TFS bằng phiên đăng nhập của người dùng (`desktop/src/tfs.js` `get`, chỉ `/_apis/git/`), máy chủ / cloud dùng `TFS_TOKEN`. Bỏ qua `*.config`, che dòng giống mật khẩu.
+  Trang Test case ACS: khung "Code đã sửa" (`rtCodeHtml`), nguồn S từ code, luật L8, chấm C9; MCP `case_ghi_phan_tich` bắt buộc `dau_ra` [{noi_dung, cach_kiem, nguon}]; MCP `man_hinh` tra ô / nút / cột có thật.
+- **Test web** (kit, class `Web`; `noEdusoft` + `webUrl` trong kịch bản): lệnh `web:`, `web_click:`, `web_save:`, `web_type:`, `web_choose:`, `web_tick:`, `web_has:`, `web_expect:`, `web_absent:`, `web_row:`, `web_scan:`
+  (đọc mọi component trang đang mở → `web-<tên>.json`), `web_shot:`. Dùng Playwright + Edge / Chrome có sẵn (tự `pip install` lần đầu), hồ sơ trình duyệt riêng `<bộ test>/web-ho-so`; người test **tự đăng nhập**, bộ test không đọc /
+  gõ mật khẩu; chỉ mở cùng máy chủ với `webUrl`; nút đổi dữ liệu → nhờ người test bấm (`web_save` tự bấm Lưu của dữ liệu test, Xóa / Thanh toán luôn do người). Plan web → `rtAdhocWeb`. Thử: `python tools/thu_web.py`.
 - `kb/` – **knowledge base nghiệp vụ** (vault Obsidian): phân hệ **liên kết qua dữ liệu** – `00 Bản đồ phân hệ.md` (chuỗi + sơ đồ mermaid),
   `Phan-he/<mã ACS>.md` (Properties `nhan_tu`/`dua_sang`, mục Nhận dữ liệu từ / Tạo ra / Đưa sang / Sửa ở đây → kiểm lại, phần Edusoft / web),
   `Du-lieu/<tên>.md` (`tao_o`, `dung_o`, menu, trên web), `San-pham/`, `Truong/`, `Repo-coder/`, `Cach-test/`; `test_tren`: web|edusoft|app|api|mau-in;
@@ -217,6 +239,14 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   không đòi thanh trạng thái – sau đó `save: Lưu`); nhập trên lưới `cell: Cột = giá trị @ Lưới`, nút "…" của ô `cellbtn: Cột @ Lưới`; nút trùng tên ghi vùng `click: Thêm @ Danh sách sinh viên`;
   test xong chức năng nào tắt màn hình đó bằng nút X trên tab: `close: Tên màn hình`;
   thêm `?` sau tên lệnh (vd `select?:`) để bỏ qua khi không thấy phần tử. Nhiều tên thay thế cách nhau `|`.
+- **Chọn phần tử** (kit `2026.12.02-…`): `find_any` gom mọi ứng viên rồi xếp (hộp thoại trước cửa sổ chính → khớp đúng > bỏ dấu > đầu tên
+  → nút đang bật → loại → vị trí: thao tác form ưu tiên trong màn hình đang mở `MDICLIENT`, `open_menu` (`mdi_pref=-1`) ưu tiên ribbon /
+  cây chức năng; dừng ở cửa sổ đầu tiên có ứng viên); ngang điểm thì ghi "⚠ … chỗ ngang nhau" vào ghi chú bước;
+  `@ Vùng` thử lần lượt mọi vùng cùng tên; `Edusoft.click` kiểm cửa sổ trên cùng tại điểm bấm (`WindowFromPoint`) – popup bộ test thì
+  ẩn tạm, hộp thoại khác che thì báo lỗi, không bấm nhầm. **Bảng nhãn → AutomationId** (`uiMap` trong file kịch bản gửi đi, console
+  `kitUiMap` tra `edusoft-catalog.json` theo menu của kịch bản: ô = `views.luoi.o` + nhãn cột, `forms.o`; nút = `forms.nut`): lệnh ghi
+  nhãn tìm theo id trước (`Edusoft.map_ids`, hiểu viết tắt `ABBR` – QĐ, SV…; menu đang mở trước; khớp đầu nhãn ra nhiều id thì bỏ),
+  ghi "Ô nhãn → #Id" vào ghi chú bước. Kiểm bằng `python tools/thu_chon_phan_tu.py` (cây giao diện giả, `kiem_tra.py` chạy kèm).
 - Mỗi bước tự mở menu của nó (`menu:`) – có `menu:` trong `auto` thì không mở trước menu chính; quy trình chuẩn thêm–sửa–xóa
   (kiểm tra trùng → thu thập danh mục → thêm → kiểm tra → sửa → xóa) ở skill `tailieu-edusoft`, mẫu QLSV-001.
 - Luồng thay thế: `auto`, `needs: "main"` (chỉ chạy khi luồng chính đạt), `always: true`, `after: [lệnh dọn]`.

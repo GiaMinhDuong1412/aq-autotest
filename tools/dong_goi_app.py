@@ -23,13 +23,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PY_URL = "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"
-DATA_MAU = ("scenarios", "testPlans", "releases", "releaseItems", "members", "settings", "videoScripts")  # không gồm runs/bugs/runners (riêng từng máy)
+DATA_MAU = ("members", "settings", "videoScripts")  # dùng chung; kịch bản / lượt chạy / lỗi / kế hoạch là của từng người, không đi kèm app
 
 
 def ds_ma():
     """[(đường dẫn trong app/, bytes)]."""
     out = []
-    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py"):
+    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "acs_mcp.py", "doc_nguoc.py"):
         out.append((f, (ROOT / f).read_bytes()))
     for p in sorted((ROOT / "kb").rglob("*")):              # KB đi kèm app – server.app_kb() chép ra KB ghi được của app
         rel = p.relative_to(ROOT / "kb").as_posix()
@@ -38,7 +38,7 @@ def ds_ma():
             out.append(("kb/" + rel, p.read_bytes()))
     sys.path.insert(0, str(ROOT))
     import kb_graph
-    for f in ("index.html", "claude-shim.js", "edusoft-catalog.json"):
+    for f in ("index.html", "claude-shim.js", "edusoft-catalog.json", "web-catalog.json"):
         if (ROOT / "web" / f).exists():
             b = (ROOT / "web" / f).read_bytes()
             if f == "index.html":                                # bản đồ nghiệp vụ lấy từ ghi chú kb/ mới nhất (người test có thể vừa sửa trong Obsidian)
