@@ -9843,13 +9843,13 @@ KỊCH BẢN HIỆN CÓ
 - Kịch bản mới: lần chạy đầu có thể dừng ở bước giao diện chưa khớp; script ghi file ui-*.txt
   (cây giao diện Edusoft lúc đó) vào thư mục lượt chạy để Claude chỉnh lại kịch bản.
 
-THỬ CHẠY TRÊN DESKTOP ẨN (đang thử nghiệm)
-- Trên console (trang Máy chạy thử, bước 3) bấm "Thử desktop ẩn" → Agent tự cập nhật bộ test rồi chạy.
-  Hoặc mở thư mục bộ test, gõ vào thanh địa chỉ:  cmd /c chay-test.bat --thu-desktop-an   (chọn Yes khi hỏi quyền admin).
-- Edusoft chạy trên một màn hình riêng không hiện ra, máy vẫn dùng bình thường; chỉ đăng nhập và chọn tab Sinh viên.
-- Cửa sổ "xem desktop ẩn" tự mở ở màn hình phụ (phóng to hết màn hình đó; không có màn hình phụ thì nằm góc phải dưới)
-  để theo dõi Edusoft đang chạy – chỉ xem, không bấm được; đóng lúc nào cũng được. Không muốn mở: thêm --khong-xem.
-- Xong sẽ có file AQ-desktop-an-<giờ>.zip trong Tải về (ảnh chụp, cây giao diện, không có mật khẩu) – gửi cho Claude.
+CHẠY ẨN – KHÔNG CHIẾM CHUỘT, BÀN PHÍM
+- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (đóng Edusoft đang mở trước; khoảng 2 phút,
+  không đổi dữ liệu). Hoặc gõ ở thư mục bộ test:  cmd /c chay-test.bat --thu-desktop-an
+- Đạt thì các lượt test sau tự chạy ẩn: Edusoft mở trên một màn hình riêng, bạn vẫn dùng máy bình thường.
+- Khung "AQ Autotest – Edusoft đang chạy ẩn" cho xem Edusoft. Bước cần bạn làm tay: bấm và gõ ngay trong khung này.
+- Chưa đạt: bộ test chạy trên màn hình như trước. Lý do nằm trong AQ-ket-qua-<giờ>.zip và nen-log.txt.
+- Quay video và test web không chạy ẩn. Tắt hẳn: Máy chạy thử › bước 1 › Thêm › bỏ tick "Chạy ẩn, không chiếm chuột".
 
 QUAY VIDEO HƯỚNG DẪN (HDSD)
 - Trên console: Máy chạy thử → bước 1 → "Thêm…" → tick "Quay video hướng dẫn (HDSD)", nhập Mã MODULE (vd DKMH_OFF,
@@ -12814,7 +12814,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   /* còn thiếu gì thì chưa tự chạy */
   function agThieu(id){var c=rtCase(id),dr=RT.draft[id];if(!c||!dr)return ['chưa có bảng kiểm tra'];var E=rtEnvOf(c,dr),o=[],f=(rtGates(id,dr.items,null)||[]).filter(function(x){return x.st==='f';});
     if(!E.es&&!E.web)o.push('nơi test này bộ test chưa tự chạy được');
-    if(f.length)o.push('bảng còn mục trượt '+f.map(function(x){return x.id;}).join(', '));
+    if(f.length&&String(dr.boQua||'').trim().length<10)o.push('mục trượt ở bảng chấm ('+f.map(function(x){return x.id+': '+String(x.s).slice(0,90);}).join('; ')+')');
     if(E.es&&!String(E.path).trim())o.push('file Edusoft bản test');if(E.web&&!/^https?:\/\//i.test(String(E.url)))o.push('địa chỉ trang web test');if(E.es&&!String(E.acc).trim())o.push('tài khoản Edusoft');
     (dr.inputs||[]).forEach(function(x){if(!x.opt&&!String(x.v||'').trim())o.push(x.k);});if(!o.length&&!E.accOk)o.push('tài khoản test');
     if(((dr.claude||{}).hoi||[]).some(function(q){return q.chan;}))o.push('câu trả lời cho câu hỏi bên dưới');
@@ -13135,7 +13135,8 @@ if(typeof module!=='undefined')module.exports=PLAN;
       envOk:(!es||!!String(path).trim())&&(!web||/^https?:\/\/\S+/i.test(String(url).trim()))&&(es||web||!!String(dr.env||'').trim()),
       accOk:(!es||!!String(acc).trim())&&insOk&&(es||!web||insReq.length>0||wtk.length>0),
       envText:([es?'Edusoft: '+path:'',web?'Web: '+url:''].filter(Boolean).join(' · ')||dr.env)+(dr.env&&/bản sửa/.test(dr.env)&&(es||web)?' ('+dr.env.slice(dr.env.indexOf('bản sửa'))+')':'')};}
-  function rtReadyUpd(){var bar=document.querySelector('#rtMain .rt2-ready'),c=rtCase(RT.cur),dr=RT.draft[RT.cur];if(!bar||!c||!dr)return;var E=rtEnvOf(c,dr),sp=bar.querySelectorAll('span');
+  function rtReadyUpd(){var ag=document.querySelector('#rtMain .rt3-ask.ag');if(ag&&RT.draft[RT.cur]){var agH=agHtml(RT.cur,RT.draft[RT.cur],rtCurDoc());if(agH)ag.outerHTML=agH;}
+    var bar=document.querySelector('#rtMain .rt2-ready'),c=rtCase(RT.cur),dr=RT.draft[RT.cur];if(!bar||!c||!dr)return;var E=rtEnvOf(c,dr),sp=bar.querySelectorAll('span');
     var nChk=(dr.items||[]).filter(function(x){return x.g==='check'&&String(x.t||'').trim();}).length,ok=[E.envOk,E.accOk,nChk>0,!(rtGates(RT.cur,dr.items,null)||[]).some(function(x){return x.st==='f';})||String(dr.boQua||'').trim().length>=10];
     ['Môi trường','Tài khoản','Đầu ra','Chấm'].forEach(function(k,i){if(sp[i]){sp[i].className=ok[i]?'ok':'no';sp[i].textContent=(ok[i]?'✓ ':'○ ')+k;}});
     var b=bar.querySelector('[data-rt="take"]');if(b)b.disabled=RT.busy||!SC.canWrite||!(ok[0]&&ok[1]&&ok[2]&&ok[3]);}
@@ -13226,7 +13227,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     return '<button type="button" class="rt-crow'+(on?' on':'')+'" data-rtpick="'+esc(row.case_id)+'" aria-pressed="'+on+'">'+
       '<span class="id mono">#'+esc(row.case_id)+'</span>'+
       '<span class="mn"><span class="tt">'+esc(row.title||'(không tiêu đề)')+'</span>'+
-        '<span class="mt">'+((RT.cdr||{})[row.case_id]&&!rtActive(last)?'<span class="tg soft" title="Claude Desktop đã soạn plan nháp">plan Claude</span>':'')+(again?'<span class="tg red">Lần '+((last.round||1)+1)+'</span>':'')+(prio&&hi?'<span class="tg red">'+esc(prio)+'</span>':'')+
+        '<span class="mt">'+((RT.cdr||{})[row.case_id]&&!rtActive(last)?'<span class="tg soft" title="Đã có plan nháp">plan '+(RT.cdr[row.case_id].by==='antigravity'?'Antigravity':'Claude')+'</span>':'')+(again?'<span class="tg red">Lần '+((last.round||1)+1)+'</span>':'')+(prio&&hi?'<span class="tg red">'+esc(prio)+'</span>':'')+
           (row.test_state?'<span class="tg soft">'+esc(row.test_state)+'</span>':'')+[row.school_code?'<b>'+esc(row.school_code)+'</b>':'',row.module?'<span class="md">'+esc(row.module)+'</span>':'','Coder '+esc(rtShort(row.assignee_raw)||'—'),
           row.tester_raw&&RT.users.indexOf(row.tester_raw)<0?'Tester '+esc(rtShort(row.tester_raw)):''].filter(Boolean).join(' · ')+'</span></span>'+
       '<span class="sd"><span class="when mono" title="Xử lý xong">'+esc(rtWhen(row.resolved_at||row.changed))+'</span>'+
@@ -13440,6 +13441,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
         x.href=u;x.download='acs-khao-sat.json';document.body.appendChild(x);x.click();setTimeout(function(){URL.revokeObjectURL(u);x.remove();},2000);}catch(err){RT.sv.err='Không tải được file.';renderRetest();}return;}
     });
     pg.addEventListener('change',function(e){var t=e.target;
+      if(t.matches('[data-rtin],[data-rtenvp],[data-rtacct],[data-rtenvu]')){var ag0=RT.cur,agd=RT.draft[ag0];if(agd&&agd.claude&&agd.claude.ag&&!rtCurDoc())setTimeout(function(){if(RT.cur===ag0&&!AG.cd)agCount(ag0);},250);}   /* vừa nhập đủ thông tin còn thiếu → bắt đầu đếm */
       if(t.id==='rtSeen'){RT.seen=t.checked;return;}
       if(t.id==='rtPassOk'){RT.passOk=t.checked;return;}
       if(t.hasAttribute('data-rtmerge')){rtMergeShots(t.getAttribute('data-rtmerge'),t.files);t.value='';return;}

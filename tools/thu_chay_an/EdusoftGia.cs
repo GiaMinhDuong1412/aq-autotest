@@ -1,9 +1,9 @@
 // Edusoft giả để thử chạy ẩn trên CI: đăng nhập, tab, cây chức năng, màn hình có lưới + dòng lọc, hộp thông báo, phím tắt.
 // Mọi việc nhận được ghi vào nhat-ky.txt cạnh file .exe – bài thử so với nhật ký này.
 using System; using System.Drawing; using System.IO; using System.Text; using System.Windows.Forms;
-class Luoi : DataGridView {   // như lưới DevExpress: End trong ô lọc là về cuối chữ, không nhảy sang cột cuối
+class Luoi : DataGridView {   // như lưới DevExpress: End trong ô lọc là về cuối chữ (không nhảy sang cột cuối), Enter là lọc ngay (kể cả khi lưới hết dòng)
   protected override bool ProcessDataGridViewKey(KeyEventArgs e) { return e.KeyCode != Keys.End && base.ProcessDataGridViewKey(e); }
-  protected override bool ProcessDialogKey(Keys k) { return (k & Keys.KeyCode) != Keys.End && base.ProcessDialogKey(k); }
+  protected override bool ProcessDialogKey(Keys k) { if ((k & Keys.KeyCode) == Keys.Enter) { EndEdit(); return true; } return (k & Keys.KeyCode) != Keys.End && base.ProcessDialogKey(k); }
 }
 static class P {
   public static void Ghi(string s) { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nhat-ky.txt"), s + "\n", new UTF8Encoding(false)); }

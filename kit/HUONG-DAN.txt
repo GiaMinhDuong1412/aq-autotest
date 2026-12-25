@@ -43,13 +43,13 @@ KỊCH BẢN HIỆN CÓ
 - Kịch bản mới: lần chạy đầu có thể dừng ở bước giao diện chưa khớp; script ghi file ui-*.txt
   (cây giao diện Edusoft lúc đó) vào thư mục lượt chạy để Claude chỉnh lại kịch bản.
 
-THỬ CHẠY TRÊN DESKTOP ẨN (đang thử nghiệm)
-- Trên console (trang Máy chạy thử, bước 3) bấm "Thử desktop ẩn" → Agent tự cập nhật bộ test rồi chạy.
-  Hoặc mở thư mục bộ test, gõ vào thanh địa chỉ:  cmd /c chay-test.bat --thu-desktop-an   (chọn Yes khi hỏi quyền admin).
-- Edusoft chạy trên một màn hình riêng không hiện ra, máy vẫn dùng bình thường; chỉ đăng nhập và chọn tab Sinh viên.
-- Cửa sổ "xem desktop ẩn" tự mở ở màn hình phụ (phóng to hết màn hình đó; không có màn hình phụ thì nằm góc phải dưới)
-  để theo dõi Edusoft đang chạy – chỉ xem, không bấm được; đóng lúc nào cũng được. Không muốn mở: thêm --khong-xem.
-- Xong sẽ có file AQ-desktop-an-<giờ>.zip trong Tải về (ảnh chụp, cây giao diện, không có mật khẩu) – gửi cho Claude.
+CHẠY ẨN – KHÔNG CHIẾM CHUỘT, BÀN PHÍM
+- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (đóng Edusoft đang mở trước; khoảng 2 phút,
+  không đổi dữ liệu). Hoặc gõ ở thư mục bộ test:  cmd /c chay-test.bat --thu-desktop-an
+- Đạt thì các lượt test sau tự chạy ẩn: Edusoft mở trên một màn hình riêng, bạn vẫn dùng máy bình thường.
+- Khung "AQ Autotest – Edusoft đang chạy ẩn" cho xem Edusoft. Bước cần bạn làm tay: bấm và gõ ngay trong khung này.
+- Chưa đạt: bộ test chạy trên màn hình như trước. Lý do nằm trong AQ-ket-qua-<giờ>.zip và nen-log.txt.
+- Quay video và test web không chạy ẩn. Tắt hẳn: Máy chạy thử › bước 1 › Thêm › bỏ tick "Chạy ẩn, không chiếm chuột".
 
 QUAY VIDEO HƯỚNG DẪN (HDSD)
 - Trên console: Máy chạy thử → bước 1 → "Thêm…" → tick "Quay video hướng dẫn (HDSD)", nhập Mã MODULE (vd DKMH_OFF,

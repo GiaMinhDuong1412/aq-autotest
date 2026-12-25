@@ -22,9 +22,10 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `chay-test.bat`, `quen-mat-khau.bat`, `HUONG-DAN.txt`. Cửa sổ đen của lượt test: Agent mở ẨN (STARTUPINFO), `aqrun.con_show` chỉ hiện
   khi cần nhập (mật khẩu, thiếu popup) hoặc lỗi script; chạy xong không lỗi script thì tự đóng (không chờ Enter). Chạy xong `aqrun.py` gói các lượt vừa chạy thành `AQ-ket-qua-<giờ>.zip`
   trong Tải về – cách chạy không cần cầu nối: console tải file lệnh → Agent/`chay-test.bat` chạy → "Nhập kết quả…" chọn file .zip.
-  **Desktop ẩn (thử nghiệm)**: `chay-test.bat --thu-desktop-an` tạo desktop `AQTest` (CreateDesktop), chạy `aqrun.py --ben-trong`
-  trên đó, thử gõ không cần phím thật (WM_KEYDOWN/WM_CHAR, WM_SETTEXT, ValuePattern), bấm Đăng nhập, chụp PrintWindow → gói
-  `AQ-desktop-an-*.zip`. **Quay video hướng dẫn (HDSD)** (config `video`: enabled/module/dir/voice – console: Máy chạy thử › Thêm › "Quay video hướng dẫn"):
+  **Chạy ẩn – không chiếm chuột (25/12)**: `nen_ngoai` (tiến trình ngoài, màn hình người dùng: popup + khung xem `KhungXem`) tạo desktop riêng (CreateDesktop), mở `aqrun.py --nen-trong` trên đó; class `Nen` thay hàm nhập liệu của pywinauto
+  bằng thông điệp cửa sổ (PostMessage / SendMessage, SetKeyboardState), chụp bằng PrintWindow. Hai tiến trình nói chuyện qua cổng 127.0.0.1 có khoá ngẫu nhiên (mật khẩu chỉ đi qua đây). Bước `tay:` = người test bấm / gõ ngay trong khung xem.
+  `chay_an()`: chỉ chạy ẩn khi máy đã đạt bài kiểm tra (`chay-test.bat --thu-desktop-an` → `kiem_an` → `kiem-an.json`, `status.kiemAn`) và không tắt trên console (`chayNen:false`); video, kịch bản có lệnh `web…` thì không. Chạy thường vẫn giữ nguyên.
+  Thử trên Windows: CI `chay-an-windows` (`tools/thu_chay_an/`, Edusoft giả + đo chuột / cửa sổ / phím của người dùng). **Quay video hướng dẫn (HDSD)** (config `video`: enabled/module/dir/voice – console: Máy chạy thử › Thêm › "Quay video hướng dẫn"):
   `Recorder` quay màn hình chứa Edusoft bằng ffmpeg gdigrab (chưa có thì `ffmpeg_exe` cài winget Gyan.FFmpeg), demo chậm hơn, `glide_to` đưa chuột tới phần tử,
   popup bộ test `exclude_from_capture` (WDA_EXCLUDEFROMCAPTURE), mỗi bước `vid_mark` → `phu-de.srt` ghép cứng (+ giọng edge-tts nếu `voice`) →
   `Tải về\AQ-Video-HDSD\<MODULE>\<MODULE>_<STT>_<tên menu>.mp4` (result `videoFile`); `chay-test.bat --chi-quay` = chỉ quay (phần web tự thao tác).
@@ -37,7 +38,7 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   (không vào video). Quay → kịch bản tạm `VID-<MÃ>` (`kind:'video'`, `video:{module,name}`, `caps`/`voice`/`secs`, `noEdusoft` khi không bước nào trên Edusoft – kit không
   mở Edusoft, quay màn hình dưới con trỏ) qua `kitRunReq(codes,{files,cfg})`; kit tạo trước giọng đọc (`speak_all`, đo độ dài) để bước giữ đủ lâu, `Recorder.pause/resume`
   (nhiều đoạn → concat). Kết quả về `importRun` → `vhAfterRun` (status `da-quay`, `videoFile`), không ghi lỗi vào menu Lỗi. Trạng thái: chua / da-quay / da-upload (link upload).
-  Cửa sổ xem (`hd_viewer`, tkinter) ở màn hình phụ hiện `xem.jpg` do tiến trình con ghép ~1,5 hình/giây (`hd_frame`). Trên desktop ẩn **không** dùng `pkb.send_keys`/`click_input` (phím/chuột thật đi vào màn hình người dùng).
+  Mã trong kit dùng `pkb.send_keys` / `mouse.click` / `click_input` như thường (`Nen.gan` đã thay); **không** gọi thẳng SendInput / SetCursorPos / SetForegroundWindow.
 - `data/` – dữ liệu dùng chung, đồng bộ qua git: `scenarios/`, `runs/`, `bugs/`, `runners/`, `releases/`, `releaseItems/`,
   `testPlans/`, `settings/`, `members/` (Danh mục user: tên gọi = tên ở cột Phân công, `modules` = phân hệ phụ trách dạng
   `edusoft:QLSV`, menu mới đưa vào phân công tự giao cho người phụ trách), `assets/` (ảnh). Mỗi bản ghi = `data/<collection>/<doc_id>.json`.
@@ -174,6 +175,11 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   Cách test trong KB chỉ thay bảng khi có **ma trận dòng test**; còn lại lấy từ case. `code_case` đọc từng commit của PR, bỏ commit của case khác (`loc_commit`), sai phân hệ → `lan` (không dùng). Mục Bỏ qua **không** tính là đã test.
   Lượt chạy theo **cụm** (`cum`/`nhom` trong kịch bản, class `Cum` của kit): bước thao tác lỗi chỉ bỏ các bước sau cùng cụm, cụm 0 (Chuẩn bị) lỗi thì dừng hết, mục kiểm sai không dừng gì. Một kịch bản chạy được cả Edusoft lẫn web (`webUrl`).
   `tools/gop_menu_bo_sung.py` (chạy sau `lap_danh_muc.py`) thêm menu từ bảng phân quyền: `bs` = bổ sung, `xn` = đường dẫn cần xác nhận.
+- **Antigravity phân tích case (25/12)**: `agy.py` gọi chương trình `agy` chính thức trên máy người dùng (`agy -p … --output-format json --json-schema`, chặn mọi công cụ, chạy ở thư mục trống `<local>/agy`) ← `api/kit/agy`
+  (status / dang_nhap / xem / chay / theo_doi / huy; mỗi lúc một case). `che()` thay tên người, mã SV, email, SĐT, mật khẩu, đường dẫn bằng nhãn **trước khi gửi**, `mo_che` đổi lại (mật khẩu không bao giờ); không gửi ảnh, code. **Không** đọc token, không gọi API Antigravity, không tự gọi lại khi 403.
+  Kết quả qua `soat`: dòng phải có câu trích trong case (không thì vào `bo`), bù đầu ra thiếu theo `plan_rules`, `lenh` chỉ gồm lệnh kit trong danh sách cho phép với nhãn có thật – nút đổi dữ liệu → người làm (`tay_vi`). Lưu `retestDrafts` (`by:'antigravity'`).
+  Trang: khối `AG` (`agHtml` trên tab Đọc & lập plan, chỉ khi `AQ_LOCAL`), `rtHow` = "Máy mở menu… / Bạn làm…", `rtLenh` đưa `lenh` thẳng vào kịch bản tạm. Đủ thông tin (`agThieu` rỗng) → đếm 10 giây → `rtTake` + `rtRunPlan`; sửa chữ một dòng thì bỏ `lenh` của dòng đó.
+  Thử: `python tools/thu_agy.py` (agy giả).
 - **ILSpy (25/12)**: `ilspy.py`, `api/kit/ilspy` (status/tai/tim/dich/co_sua), khung "Đọc mã trong DLL" ở trang Bản đang cài, MCP `doc_ma_nguon`: tải `ilspycmd` đã ghim từ nuget.org (kiểm sha256) về `<local>/ilspy/`, dịch từng lớp của bản **người dùng khai báo**
   ra C#. Mã chỉ ở bộ nhớ, không ghi file, không đưa vào repo / KB / case; dòng mật khẩu / chuỗi kết nối bị che. Bàn test › Code đã sửa có nút kiểm bản đang cài đã có phần sửa của PR chưa (so chữ mới).
 - **Test web** (kit, class `Web`; `noEdusoft` + `webUrl` trong kịch bản): lệnh `web:`, `web_click:`, `web_save:`, `web_type:`, `web_choose:`, `web_tick:`, `web_has:`, `web_expect:`, `web_absent:`, `web_row:`, `web_scan:`

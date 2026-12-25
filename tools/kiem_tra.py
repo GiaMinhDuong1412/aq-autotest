@@ -62,7 +62,7 @@ except Exception as e:
 THU = (("thu_chon_phan_tu.py", "Bộ chọn phần tử"),       # của kit, trên cây giao diện giả
        ("thu_web.py", "Test web"),                      # lệnh web_… trên trang giả; máy không có Playwright thì tự bỏ qua
        ("thu_server.py", "Dữ liệu theo user / ACS MCP"), ("thu_doc_nguoc.py", "Đọc ngược DLL"),
-       ("thu_plan_rules.py", "Quy tắc phân tích case"))
+       ("thu_plan_rules.py", "Quy tắc phân tích case"), ("thu_agy.py", "Antigravity (agy giả)"))
 _p = [(t, n, subprocess.Popen([sys.executable, str(ROOT / "tools" / t)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for t, n in THU]   # chạy cùng lúc
 for _t, _n, _c in _p:
     _o = _c.communicate()[0].decode("utf-8", "replace")
