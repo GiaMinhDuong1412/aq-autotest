@@ -20,5 +20,10 @@ for bid, fn in KIT_BLOCKS.items():
     html = html[: i + len(tag)] + body + html[j:]
 ver = kit_version(KIT)
 html = re.sub(r"var KITVER='[^']*';", "var KITVER='%s';" % ver, html, count=1)
-p.write_text(html, "utf-8")
+from plan_rules import nhung  # noqa: E402  – quy tắc phân tích case: dữ liệu (#plan-rules) + mã JavaScript (#plan-js)
+html = nhung(html)
+tag = '<script id="plan-js">\n'
+i = html.index(tag)
+html = html[: i + len(tag)] + (WEB / "plan-rules.js").read_text("utf-8") + html[html.index("</script>", i):]
+p.write_text(html, "utf-8", newline="\n")
 print("Đã nhúng %d file bộ test, KITVER = %s" % (len(KIT_BLOCKS), ver))

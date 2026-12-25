@@ -76,7 +76,7 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
     if (!PATH_OK.test(String(p || ''))) throw new Error('Đường dẫn ACS không được phép: ' + p);
     if (!(await ensureWorker())) throw new Error('Không mở được trang ACS');
     const code = `(async()=>{const init={method:${JSON.stringify(method)},credentials:'same-origin',cache:'no-store',headers:{}};
-      ${body !== undefined ? `init.headers['Content-Type']='application/json';init.body=${JSON.stringify(JSON.stringify(body))};` : ''}
+      ${body !== undefined && body !== null && !['GET', 'HEAD'].includes(String(method || 'GET').toUpperCase()) ? `init.headers['Content-Type']='application/json';init.body=${JSON.stringify(JSON.stringify(body))};` : ''}
       const r=await fetch(${JSON.stringify(p)},init);let t='';try{t=await r.text();}catch(e){}
       let d=null;try{d=t?JSON.parse(t):null;}catch(e){d=t.slice(0,2000);}return {status:r.status,data:d};})()`;
     try {

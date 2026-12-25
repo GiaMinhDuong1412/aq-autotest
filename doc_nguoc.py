@@ -220,7 +220,10 @@ class Net:
         self._goi, self._truong = {}, {}
         n, nm = self.rows.get(2, 0), self.rows.get(6, 0)
         ds = [self.dong(2, i) for i in range(1, n + 1)]
+        self.trong = {self.dong(41, i)[0] for i in range(1, self.rows.get(41, 0) + 1)}      # số thứ tự các lớp nằm trong lớp khác
+        self.stt = 0
         for i, r in enumerate(ds):
+            self.stt = i + 1
             het = ds[i + 1][5] if i + 1 < n else nm + 1
             hs = []
             for k in range(r[5], het):

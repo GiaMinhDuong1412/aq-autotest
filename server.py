@@ -460,6 +460,80 @@ def k_run_direct(a):
     return {"ok": True, "codes": codes}
 
 
+# ---------- kiểm tra đăng nhập Netweb: app tự mở trình duyệt, tự đăng nhập tài khoản test người dùng đã khai báo ----------
+WEB_DN = {"p": None, "td": "", "kq": None, "loi": "", "luc": 0}
+
+
+def kit_python(base):
+    """Python của bộ test (cai-dat.bat / chay-test.bat ghi python-path.txt); máy phát triển thì dùng Python đang chạy server."""
+    try:
+        p = (base / "python-path.txt").read_text("utf-8", errors="replace").strip().strip('"') if base else ""
+        if p and Path(p).is_file():
+            return p
+    except OSError:
+        pass
+    if os.name == "nt":
+        for g in (os.environ.get("LOCALAPPDATA", "") + r"\Programs\Python", os.environ.get("ProgramFiles", "")):
+            for v in ("313", "312", "311", "310"):
+                p = Path(g) / ("Python" + v) / "python.exe"
+                if p.is_file():
+                    return str(p)
+        if (ROOT / ".git").exists():                 # chạy từ repo bằng Python đã cài thư viện
+            return sys.executable
+        raise RuntimeError("Máy chưa có Python của bộ test – bấm Cài tự động ở Máy chạy thử rồi kiểm tra lại.")
+    return sys.executable
+
+
+def k_web_login(a):
+    """Bắt đầu kiểm tra: {url, tk:[{vai, ma, mk}]}. Mật khẩu đưa cho bộ test qua stdin – không lên dòng lệnh, không ghi file, không ghi log."""
+    url = str(a.get("url") or "").strip()
+    tk = [{"vai": x.get("vai"), "ma": str(x.get("ma") or "").strip(), "mk": str(x.get("mk") or "")} for x in a.get("tk") or [] if isinstance(x, dict) and x.get("vai") in ("sv", "gv") and x.get("ma") and x.get("mk")]
+    if not re.match(r"^https?://[^\s/]+", url, re.I):
+        raise ValueError("Đường dẫn Netweb cần bắt đầu bằng http:// hoặc https://")
+    if not tk:
+        raise ValueError("Nhập mã và mật khẩu của ít nhất một tài khoản test")
+    if WEB_DN["p"] and WEB_DN["p"].poll() is None:
+        raise RuntimeError("Đang kiểm tra đăng nhập – chờ xong rồi bấm lại.")
+    try:
+        base = kit_dir()
+    except RuntimeError:
+        base = None
+    env = dict(os.environ, AQ_UPDATED="1", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
+    noi = base or LOCAL
+    env["AQ_BASE"] = str(noi)
+    p = subprocess.Popen([kit_python(base), str(ROOT / "kit" / "aqrun.py"), "--web-dang-nhap"], cwd=str(noi), env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", creationflags=0x08000000 if os.name == "nt" else 0)
+    WEB_DN.update(p=p, td="Đang mở trình duyệt…", kq=None, loi="", luc=time.time())
+
+    def doc():
+        cuoi = ""
+        for d in p.stdout:
+            d = d.rstrip()
+            if d.startswith("TD "):
+                WEB_DN["td"] = d[3:]
+            elif d.startswith("KQ "):
+                try:
+                    WEB_DN["kq"] = json.loads(d[3:])
+                except ValueError:
+                    pass
+            elif d:
+                cuoi = d
+        p.wait()
+        if WEB_DN["kq"] is None:
+            for x in tk:
+                cuoi = cuoi.replace(x["mk"], "***")
+            WEB_DN["loi"] = "Trình kiểm tra dừng giữa chừng: " + (cuoi[:240] or "không rõ lý do")
+    p.stdin.write(json.dumps({"url": url, "tk": tk}, ensure_ascii=False) + "\n")
+    p.stdin.close()
+    threading.Thread(target=doc, daemon=True).start()
+    return {"ok": True}
+
+
+def k_web_login_state(a):
+    chay = WEB_DN["kq"] is None and not WEB_DN["loi"] and WEB_DN["p"] is not None
+    return {"dang_chay": chay, "td": WEB_DN["td"], "kq": WEB_DN["kq"], "loi": WEB_DN["loi"]}
+
+
 SETUP_STEPS = {"uac": 0, "chep": 1, "python": 2, "thu-vien": 3, "agent": 4, "kiem-tra": 5, "xong": 9}
 
 
@@ -814,7 +888,8 @@ def k_case_code(a):
     links = [str(x)[:400] for x in (a.get("links") or [])][:8]
     c = mcp_server.catalog_all(sys.modules[__name__])
     try:
-        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"), web=mcp_server.web_all(sys.modules[__name__]))
+        return code_case.doc_case(str(a.get("caseId") or ""), links, c.get("menus") or [], diff=False, khung=c.get("khung"), web=mcp_server.web_all(sys.modules[__name__]),
+                                  ph=str(a.get("ph") or "")[:40], cua_case=[str(x)[:300] for x in (a.get("menu") or [])][:20], ban_sua=str(a.get("ban") or "")[:30])
     except code_case.LoiTfs as e:
         return {"loi_doc": str(e)}
 
@@ -878,6 +953,42 @@ def k_doc_nguoc(a):
                      "cot": sum(len(f["cot"]) for f in fs), "tb": sum(len(f["tb"]) for f in fs)})
 
 
+IL = {"busy": False, "b": 0, "n": 0, "loi": ""}
+
+
+def k_ilspy(a):
+    """act: status | tai | tim {q} | dich {lop, file} | co_sua {lop[], chu[]}. Dịch lớp trong bản Edusoft đã khai báo ở Đọc ngược; mã chỉ trả về trang, không ghi file."""
+    import ilspy
+    act = a.get("act") or "status"
+    if act == "tai":
+        with LOCK:
+            if IL["busy"]:
+                return dict(IL)
+            IL.update(busy=True, b=0, n=0, loi="")
+
+        def chay():
+            try:
+                ilspy.tai(LOCAL, lambda b, n: IL.update(b=b, n=n))
+            except Exception as e:                  # luồng nền: báo ra trang
+                IL["loi"] = str(e)
+            IL["busy"] = False
+        threading.Thread(target=chay, daemon=True).start()
+        return dict(IL, busy=True)
+    if act == "status":
+        return dict(IL, co=ilspy.file_chay(LOCAL).is_file(), ban=ilspy.BAN)
+    exe = str(dn_doc().get("exe") or "")
+    if not exe:
+        raise RuntimeError("Chưa khai báo Edusoft bản test – bấm Đọc ngược ở trang Bản đang cài trước.")
+    try:
+        if act == "tim":
+            return ilspy.tim(exe, a.get("q"))
+        if act == "co_sua":
+            return ilspy.co_sua(LOCAL, exe, [str(x)[:200] for x in a.get("lop") or []], [str(x)[:200] for x in a.get("chu") or []])
+        return ilspy.dich(LOCAL, exe, a.get("lop"), str(a.get("file") or ""))
+    except ilspy.LoiIlspy as e:
+        raise RuntimeError(str(e))
+
+
 def k_tfs_moi(a):
     """Code vừa đẩy lên TFS: đọc thẳng TFS lúc gọi (GET), không qua bản lưu."""
     import code_case
@@ -887,11 +998,12 @@ def k_tfs_moi(a):
         return {"loi_doc": str(e)}
 
 
-KIT_TOOLS = {"doc_nguoc": k_doc_nguoc, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+KIT_TOOLS = {"doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,
-             "agent_start": k_agent_start, "run_direct": k_run_direct}
+             "agent_start": k_agent_start, "run_direct": k_run_direct,
+             "web_login": k_web_login, "web_login_state": k_web_login_state}
 
 
 # ------------------------------------------------------------------ tài khoản (chế độ --public)

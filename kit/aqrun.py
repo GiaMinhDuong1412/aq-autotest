@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.24-02"
+KIT_VERSION = "2026.12.25-01"
 from pathlib import Path
 
 
@@ -35,7 +35,7 @@ def con_show(on=True):
     except Exception:
         pass
 
-BASE = Path(__file__).resolve().parent
+BASE = Path(os.environ.get("AQ_BASE") or Path(__file__).resolve().parent)     # AQ_BASE: app chạy bản kit đi kèm nhưng dùng thư mục cài
 
 # Toạ độ đúng trên máy nhiều màn hình / tỉ lệ hiển thị khác 100%: bật DPI-aware TRƯỚC khi nạp pywinauto, tkinter.
 if os.name == "nt":
@@ -75,7 +75,7 @@ try:
     from pywinauto.timings import TimeoutError as PwTimeout
     from PIL import ImageGrab
 except Exception:  # pragma: no cover
-    if "--chan-doan" not in sys.argv and "--cap-nhat" not in sys.argv:   # kiểm tra / cập nhật vẫn chạy được khi thiếu thư viện
+    if not {"--chan-doan", "--cap-nhat", "--web-dang-nhap"} & set(sys.argv):   # kiểm tra / cập nhật vẫn chạy được khi thiếu thư viện
         print("Thiếu thư viện. Hãy chạy cai-dat.bat trước (cài pywinauto, pillow, keyboard, keyring).")
         con_show(True)
         input("Nhấn Enter để thoát…")
@@ -2485,13 +2485,16 @@ WEB_CAM = re.compile(r"xóa|xoá|thanh toán|đóng học phí|delete|\bpay\b", 
 
 
 class Web:
-    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so: người test TỰ đăng nhập
-    một lần, bộ test không đọc / không lưu mật khẩu. Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
+    """Trình duyệt test web (Playwright + Edge / Chrome có sẵn trên máy). Hồ sơ trình duyệt riêng ở <bộ test>/web-ho-so.
+    Đăng nhập: tài khoản test người dùng khai báo ở Máy chạy thử › Netweb → tự đăng nhập (mật khẩu nằm trong Windows Credential Manager, không ghi
+    ra file / log, chỉ điền vào đúng máy chủ đã khai báo). Chưa có tài khoản, trang đòi captcha / SSO → người test tự đăng nhập.
+    Chỉ mở địa chỉ cùng máy chủ với trang test của kịch bản (webUrl)."""
 
-    def __init__(self, goc):
+    def __init__(self, goc, rieng=False):
+        self.rieng = self.sach = rieng           # True = phiên sạch (kiểm tra đăng nhập), không dùng hồ sơ web-ho-so
         self.goc = str(goc or "").strip()
         self.host = self.host_of(self.goc)
-        self.pw = self.ctx = self.page = None
+        self.pw = self.ctx = self.page = self.br = None
 
     @staticmethod
     def host_of(u):
@@ -2520,7 +2523,11 @@ class Web:
         cach = [{"executable_path": os.environ["AQ_BROWSER"]}] if os.environ.get("AQ_BROWSER") else [{"channel": "msedge"}, {"channel": "chrome"}]
         for c in cach:
             try:
-                self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                if self.rieng:
+                    self.br = self.pw.chromium.launch(headless=opt["headless"], args=opt["args"], **c)
+                    self.ctx = self.br.new_context(viewport=opt["viewport"], locale="vi-VN")
+                else:
+                    self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
                 break
             except Exception as e:
                 loi.append(str(e).splitlines()[0][:120])
@@ -2568,6 +2575,138 @@ class Web:
             return self.host_of(self.page.url) != self.host or self.page.locator("input[type=password]:visible").count() > 0
         except Exception:
             return False
+
+    WEB_LOI = ".alert-danger,.invalid-feedback,.captcha-error,.toast-error,.swal2-html-container,[role=alert],[class*=Input-error],[class*=Notification-description]"
+
+    def _co_captcha(self):
+        return self.page.locator('[formcontrolname=internalCaptcha]:visible,.captcha-section:visible,iframe[src*="recaptcha/api2/anchor"]:visible,re-captcha:visible,iframe[src*="turnstile"]:visible').count() > 0
+
+    def _nut_dn(self, trong=None):
+        """Nút / liên kết "Đăng nhập" đang hiện (bỏ Đăng nhập bằng Google / Microsoft / SSO)."""
+        for e in (trong or self.page).locator("button:visible,a:visible,input[type=submit]:visible").all():
+            try:
+                t = fold(e.inner_text() or e.get_attribute("value") or "")
+            except Exception:
+                continue
+            if t in ("dang nhap", "login", "sign in", "log in", "dang nhap he thong"):
+                return e
+        return None
+
+    def _tt_dn(self):
+        """Trạng thái: "vao" (đã đăng nhập) | "o" (có ô nhập) | "nut" (mới có nút Đăng nhập) | "sso" (sang máy chủ khác) | "cho" (trang chưa tải xong)."""
+        if self.host_of(self.page.url) != self.host:
+            return "sso"
+        if self.page.locator("input[type=password]:visible,input[name=password]:visible").count():
+            return "o"
+        if self._nut_dn():
+            return "nut"
+        return "vao" if self.page.locator("a:visible,button:visible,[routerlink]:visible").count() >= 3 else "cho"
+
+    def _cho_tt(self, giay):
+        han = time.time() + giay
+        while True:
+            try:
+                t = self._tt_dn()
+            except Exception:
+                t = "cho"
+            if t != "cho" or time.time() > han:
+                return t
+            time.sleep(0.4)
+
+    def thoat(self):
+        """Đổi tài khoản: xoá phiên của máy chủ đang test trong hồ sơ trình duyệt của bộ test."""
+        self.start()
+        try:
+            if self.host_of(self.page.url) == self.host:
+                self.page.evaluate("()=>{try{localStorage.clear();sessionStorage.clear();}catch(e){}}")
+        except Exception:
+            pass
+        self.ctx.clear_cookies()
+        self.page.goto("about:blank")
+        self.sach = True
+
+    def dang_nhap(self, ma, mk, vai=""):
+        """Tự đăng nhập bằng tài khoản test. → {ok, loi, ly_do}: ly_do = captcha | sso | sai | khong-thay (cần người test xem)."""
+        t = self._cho_tt(25)
+        han = time.time() + 15
+        while t in ("vao", "cho") and self.sach and time.time() < han:      # phiên sạch thì chưa thể đăng nhập sẵn: phần đăng nhập đang tải
+            time.sleep(0.5)
+            t = self._tt_dn()
+        if t == "vao" and self.sach:
+            return {"ok": False, "ly_do": "khong-thay", "loi": "Không thấy chỗ đăng nhập trên trang – kiểm lại đường dẫn"}
+        if t == "vao":
+            return {"ok": True, "loi": ""}
+        if t == "nut":
+            self._nut_dn().click()
+            han = time.time() + 10
+            while time.time() < han and self._tt_dn() not in ("o", "sso"):
+                time.sleep(0.3)
+            t = self._tt_dn()
+        if t == "sso":
+            return {"ok": False, "ly_do": "sso", "loi": "Trường này đăng nhập qua máy chủ khác (%s) – bạn tự đăng nhập ở cửa sổ trình duyệt" % self.host_of(self.page.url)}
+        if t != "o":
+            return {"ok": False, "ly_do": "khong-thay", "loi": "Không thấy ô đăng nhập trên trang – kiểm lại đường dẫn"}
+        p = self.page.locator("input[type=password]:visible,input[name=password]:visible").first
+        khung = p.locator("xpath=ancestor::*[.//input[not(@type='password') and not(@type='hidden') and not(@type='checkbox') and not(@type='radio')]][1]")
+        u = self.page.locator("input[name=username]:visible,input[formcontrolname=username]:visible")
+        u = u.first if u.count() else khung.locator("input:not([type=password]):not([type=hidden]):not([type=checkbox]):not([type=radio])").first
+        u.fill(ma)
+        if vai:                                       # HUTE: chọn vai trò trước khi đăng nhập
+            rd = self.page.locator('input[type=radio][value="%s"]:visible' % {"sv": "SINHVIEN", "gv": "GIANGVIEN"}.get(vai, "-"))
+            if rd.count():
+                rd.first.check()
+        if self._co_captcha():
+            return {"ok": False, "ly_do": "captcha", "loi": "Trang đòi mã xác nhận (captcha) – bạn nhập mã rồi bấm Đăng nhập ở cửa sổ trình duyệt"}
+        if self.host_of(self.page.url) != self.host:       # kiểm lần cuối: chỉ điền mật khẩu vào đúng máy chủ đã khai báo
+            return {"ok": False, "ly_do": "sso", "loi": "Trang vừa chuyển sang máy chủ khác – không điền mật khẩu"}
+        cu = set(self.page.locator(self.WEB_LOI).all_inner_texts())      # thông báo có sẵn trước khi bấm – không phải lỗi đăng nhập
+        p.fill(mk)
+        n = self._nut_dn(self.page.locator("form:visible,.modal-content:visible,.modal:visible,app-login:visible").filter(has=p).first) if self.page.locator("form:visible,.modal-content:visible,.modal:visible,app-login:visible").filter(has=p).count() else self._nut_dn()
+        n.click() if n else p.press("Enter")
+        han, yen = time.time() + 30, 0
+        while time.time() < han:
+            time.sleep(0.5)
+            try:
+                if self._co_captcha():
+                    return {"ok": False, "ly_do": "captcha", "loi": "Trang đòi mã xác nhận (captcha) – bạn nhập mã rồi bấm Đăng nhập ở cửa sổ trình duyệt"}
+                t = self._tt_dn()
+                if t == "o":
+                    yen = 0
+                    ds = [re.sub(r"\s+", " ", x).strip() for x in self.page.locator(self.WEB_LOI).all_inner_texts() if x not in cu]
+                    ds = [x for x in ds if x]
+                    if ds:
+                        return {"ok": False, "ly_do": "sai", "loi": ds[0].replace(mk, "***")[:200]}
+                elif t == "vao":
+                    yen += 1
+                    if yen >= 3:                       # đứng yên 1,5 giây ở trang đã đăng nhập
+                        self.cho_yen(6)
+                        if self._tt_dn() == "vao":
+                            self.sach = False
+                            return {"ok": True, "loi": ""}
+            except Exception:                          # trang đang chuyển
+                yen = 0
+        return {"ok": False, "ly_do": "khong-thay", "loi": "Bấm Đăng nhập nhưng 30 giây chưa vào được trang chính"}
+
+    def ban(self):
+        """Phiên bản web ghi ở chân trang (vd "DHNT-V 2026.12O.41") – để so với bản có bản sửa."""
+        try:
+            m = re.search(r"\b20\d\d\.\d\d[A-Z]\.\d\d\b", self.page.inner_text("body"))
+            return m.group(0) if m else ""
+        except Exception:
+            return ""
+
+    def cho_nguoi(self, giay=180):
+        """Captcha / SSO: chờ người test tự đăng nhập xong ở cửa sổ trình duyệt."""
+        han = time.time() + giay
+        while time.time() < han:
+            time.sleep(1)
+            try:
+                if self._tt_dn() == "vao":
+                    self.cho_yen(6)
+                    return True
+            except Exception:
+                pass
+        return False
 
     def quet(self):
         """Component đang hiện trên trang: [{id, k: nut|link|o|chon|tick|tab|cot|muc, t: nhãn, khoa, vg: vùng, dl: trong hộp thoại, tat}]"""
@@ -2621,7 +2760,7 @@ class Web:
 
     def go(self, c, v):
         if c["mat"]:
-            raise RuntimeError("Bộ test không gõ mật khẩu – người test tự đăng nhập")
+            raise RuntimeError("Kịch bản không được gõ mật khẩu – khai báo tài khoản test ở Máy chạy thử › Netweb")
         e = self.el(c)
         e.scroll_into_view_if_needed()
         e.fill(v)
@@ -2669,7 +2808,7 @@ class Web:
             const hd=g.length?g[g.length-1]:[];const out={};let c=0;[...r.children].forEach(x=>{out[hd[c]||('Cột '+(c+1))]=T(x);c+=x.colSpan||1;});return out;}}return null;}""", ma)
 
     def dong(self):
-        for f in (lambda: self.ctx.close(), lambda: self.pw.stop()):
+        for f in (lambda: self.ctx.close(), lambda: self.br.close(), lambda: self.pw.stop()):
             try:
                 f()
             except Exception:
@@ -2728,22 +2867,66 @@ class Run:
         print("  ", line)
 
     # ---------- lệnh web_… (test Netweb / app web, xem class Web) ----------
+    def web_tk(self):
+        """Tài khoản test web của lượt này: (mã, mật khẩu, vai) hoặc None. Mã lấy từ kịch bản / Máy chạy thử, mật khẩu từ Credential Manager."""
+        tk = self.sc.get("webTk") or CFG.get("webTk") or {}
+        v = getattr(self, "web_vai", "") or tk.get("dung") or "sv"
+        ma = tk.get(v) if v in ("sv", "gv") else v
+        host = Web.host_of(self.sc.get("webUrl") or CFG.get("webUrl"))
+        mk = web_mk(host, ma) if ma else None
+        return (ma, mk, v if v in ("sv", "gv") else "") if mk else None
+
+    def web_vao(self, w):
+        """Tự đăng nhập một lần. → ghi chú, hoặc "" khi phải nhờ người test (lý do ở w.ly_do)."""
+        tk, w.ly_do = self.web_tk(), ""
+        if not tk:
+            return ""
+        CAP.show("%s · Đăng nhập web" % self.sc.get("code", ""), "Tài khoản test %s" % tk[0])
+        d = w.dang_nhap(*tk)
+        w.da_vao = tk[0]
+        if d["ok"]:
+            return "Đăng nhập web bằng %s" % tk[0]
+        w.ly_do = d["loi"]
+        return ""
+
     def web_verb(self, verb, arg):
         w = getattr(self, "web", None)
         if not w:
             w = self.web = Web(self.sc.get("webUrl") or CFG.get("webUrl"))
         notes = []
         if verb == "web":
+            moi = not getattr(w, "da_vao", "") and self.web_tk()
+            if moi:                                                  # lượt chạy bắt đầu bằng đúng tài khoản test, không dùng lại phiên cũ
+                w.thoat()
             u = w.mo(arg)
+            self.web_ban = getattr(self, "web_ban", "") or w.ban()
+            if moi or w.can_dang_nhap():
+                ghi = self.web_vao(w)
+                if ghi:
+                    notes.append(ghi)
+                    u = w.mo(arg)
+            self.web_ban = self.web_ban or w.ban()
             if w.can_dang_nhap():
-                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở (bộ test không đọc mật khẩu), "
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "Đăng nhập trang web test trên cửa sổ trình duyệt vừa mở%s, " % (" (%s)" % w.ly_do if getattr(w, "ly_do", "") else "") +
                                    "vào được trang chính rồi bấm Đạt.") != "ok":
                     raise RuntimeError("Chưa đăng nhập được trang web test")
                 w.page = [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1:] and [p for p in w.ctx.pages if w.host_of(p.url) == w.host][-1] or w.page
                 u = w.mo(arg)
                 if w.can_dang_nhap():
                     raise RuntimeError("Mở lại trang vẫn đòi đăng nhập – tài khoản không có quyền trang này hoặc phiên chưa lưu")
-            return ["Mở trang " + u]
+            return notes + ["Mở trang " + u]
+        if verb == "web_login":                                    # web_login: sv | gv | <mã tài khoản> – đổi tài khoản test
+            self.web_vai = arg.strip()
+            if not self.web_tk():
+                raise RuntimeError("Chưa có tài khoản test \"%s\" – khai báo ở Máy chạy thử › Netweb rồi bấm Kiểm tra đăng nhập" % arg.strip())
+            w.thoat()
+            w.mo("")
+            ghi = self.web_vao(w)
+            if not ghi:
+                if self.ask_manual("%s · đăng nhập web" % self.sc.get("code", ""), "%s. Vào được trang chính thì bấm Đạt." % (w.ly_do or "Tự đăng nhập trên trình duyệt")) != "ok":
+                    raise RuntimeError("Không đăng nhập được tài khoản " + arg.strip())
+                ghi = "Người test đã đăng nhập"
+            return [ghi]
         if not w.page:
             raise RuntimeError("Chưa mở trang web nào – thêm lệnh web: <đường dẫn> trước")
         if verb in ("web_click", "web_save"):
@@ -2937,6 +3120,7 @@ class Run:
           web_type: Nhãn = giá trị       · web_choose: Nhãn = mục · web_tick: Nhãn
           web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
           web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
+          web_login: sv | gv | mã        đổi sang tài khoản test khác (khai báo ở Máy chạy thử › Netweb), tự đăng nhập
           web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
@@ -4332,7 +4516,7 @@ class Run:
                     self.say("Không tự mở được menu \"%s\": %s" % (sc["menu"], e))
                     self.dump("menu-loi")         # ghi cây giao diện để sửa tên menu
             autos = sc.get("auto") or []
-            stop = False
+            stop, loi_cum, cum = False, {}, Cum(sc)      # kịch bản có "cum": lỗi chỉ dừng các bước cùng cụm
             for i, text in enumerate(sc.get("steps", [])):
                 acts = autos[i] if i < len(autos) and autos[i] else []
                 if isinstance(acts, str):
@@ -4340,8 +4524,16 @@ class Run:
                 if stop or self.abort:
                     self.steps[i].update(res="skip", note=self.steps[i]["note"] or ("Người test đã dừng test" if self.abort else "Bỏ qua – bước trước lỗi"))
                     continue
+                truoc = cum.bi_chan(i, loi_cum)
+                if truoc is not None:
+                    self.steps[i].update(res="skip", note="Chưa test – bước %d cùng cụm bị lỗi" % (truoc + 1))
+                    continue
                 r = self.run_block("step", i, "Bước %d" % (i + 1), text, acts, self.steps[i])
-                if (r == "bad" and CFG.get("stopOnError", True)) or self.halt:
+                if cum.co:
+                    if r == "bad" and CFG.get("stopOnError", True) or self.halt:
+                        self.halt = False
+                        cum.loi(i, loi_cum)
+                elif (r == "bad" and CFG.get("stopOnError", True)) or self.halt:
                     stop, self.halt = True, False
             main_ok = all(x["res"] == "ok" for x in self.steps)
             self.record_main(main_ok)              # ghi nhận luồng chính xong rồi mới test luồng con
@@ -4393,7 +4585,7 @@ class Run:
         self.say("Kết thúc: %s" % {"pass": "Đạt", "fail": "Không đạt", "blocked": "Bị chặn"}[status])
         out = dict(format="aq-autotest-run/1", runId=self.id, scenarioId=sc["id"], scenarioCode=sc["code"], scenarioTitle=sc.get("title", ""),
                    product=sc.get("product", "edusoft"), module=sc.get("module", ""), runnerId=CFG.get("runnerId"), machine=CFG.get("machine", ""),
-                   path=self.es.exe, version=self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
+                   path=self.es.exe, version=getattr(self, "web_ban", "") or self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
                    steps=self.steps, alts=self.alts, process="\n".join(self.log), actual="\n".join(lines + ([self.summary()] if self.summary() else [])) if lines else (("Tất cả bước đạt. " if status == "pass" else "") + self.summary()),
                    video=self.video, videoFile=self.video_file, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
         (self.dir / "result.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
@@ -4402,6 +4594,25 @@ class Run:
         except Exception as e:
             print("   (Không xuất được Excel: %s)" % e)
         return status
+
+
+class Cum:
+    """Cụm bước (chuẩn bị → thao tác → kiểm). sc["cum"][i] = số cụm (0 = chuẩn bị chung), sc["nhom"][i] = prep | repro | check | reg.
+    Bước thao tác lỗi → bỏ các bước SAU cùng cụm; mục kiểm sai không dừng gì; chuẩn bị chung (cụm 0) lỗi → dừng hết."""
+
+    def __init__(self, sc):
+        self.cum, self.nhom = sc.get("cum") or [], sc.get("nhom") or []
+        self.co = bool(self.cum)
+
+    def so(self, i):
+        return self.cum[i] if i < len(self.cum) else 0
+
+    def loi(self, i, ds):
+        if (self.nhom[i] if i < len(self.nhom) else "") not in ("check", "reg"):
+            ds.setdefault(self.so(i), i)
+
+    def bi_chan(self, i, ds):
+        return ds.get(self.so(i), ds.get(0)) if self.co else None
 
 
 # ---------------------------------------------------------------- test đăng nhập (CHUNG-001)
@@ -5385,6 +5596,59 @@ def get_secret(kind, user, ask):
     return v
 
 
+def web_mk(host, ma, mk=None):
+    """Mật khẩu tài khoản test web trong Windows Credential Manager; mk != None → lưu (và ghi tên máy chủ + mã vào web-tk.json để xoá được)."""
+    if not (keyring and host and ma):
+        return None
+    try:
+        if mk is None:
+            return keyring.get_password("AQ-Autotest:web:" + host, ma)
+        keyring.set_password("AQ-Autotest:web:" + host, ma, mk)
+        f = BASE / "web-tk.json"
+        ds = json.loads(f.read_text("utf-8")) if f.exists() else []
+        if [host, ma] not in ds:
+            f.write_text(json.dumps(ds + [[host, ma]], ensure_ascii=False), "utf-8")
+    except Exception as e:
+        print("(Không dùng được Windows Credential Manager: %s)" % type(e).__name__)
+    return mk
+
+
+def web_dang_nhap():
+    """aqrun.py --web-dang-nhap: kiểm tra đăng nhập Netweb. Nhận JSON qua stdin {url, tk:[{vai, ma, mk}]} (mật khẩu không nằm trên dòng lệnh),
+    in tiến độ "TD <chữ>" và một dòng "KQ <json>" {vai: {ok, loi, ly_do, trang, anh}}. Đăng nhập được thì nhớ mật khẩu để test web tự dùng."""
+    import base64
+    a = json.loads(sys.stdin.readline() or "{}")
+    kq = {}
+
+    def td(t):
+        print("TD " + t, flush=True)
+    for tk in a.get("tk") or []:
+        vai, ma, mk = tk.get("vai") or "sv", str(tk.get("ma") or "").strip(), str(tk.get("mk") or "")
+        ten = "sinh viên" if vai == "sv" else "giảng viên"
+        w, d = Web(a.get("url"), rieng=True), {}
+        try:
+            td("Mở trình duyệt – tài khoản %s" % ten)
+            w.start()
+            w.mo("")
+            td("Đang đăng nhập %s %s" % (ten, ma))
+            d = w.dang_nhap(ma, mk, vai)
+            if not d["ok"] and d.get("ly_do") in ("captcha", "sso") and not os.environ.get("AQ_WEB_AN"):
+                td(d["loi"])
+                if w.cho_nguoi():
+                    d = {"ok": True, "loi": "", "tay": True}
+            d["trang"], d["ban"] = w.page.title(), w.ban()
+            anh = w.page.screenshot(type="jpeg", quality=60, mask=[w.page.locator("input[type=password],input[name=password]")])
+            d["anh"] = "data:image/jpeg;base64," + base64.b64encode(anh).decode()
+            if d["ok"] and not d.get("tay"):
+                web_mk(w.host, ma, mk)
+        except Exception as e:
+            d = {"ok": False, "ly_do": "loi", "loi": (str(e).splitlines() or [type(e).__name__])[0].replace(mk or "\0", "***")[:240]}
+        finally:
+            w.dong()
+        kq[vai] = d
+    print("KQ " + json.dumps(kq, ensure_ascii=False), flush=True)
+
+
 def ask_password(kind, user, reask=False):
     """Mật khẩu Edusoft: lấy từ Windows Credential Manager; chưa có (hoặc reask) thì hỏi 2 lần cho khớp."""
     key = "AQ-Autotest:" + kind
@@ -5420,6 +5684,16 @@ def forget():
                 keyring.delete_password("AQ-Autotest:" + kind, user)
             except Exception:
                 pass
+        try:
+            f = BASE / "web-tk.json"
+            for host, ma in json.loads(f.read_text("utf-8")) if f.exists() else []:
+                try:
+                    keyring.delete_password("AQ-Autotest:web:" + host, ma)
+                except Exception:
+                    pass
+            f.unlink(missing_ok=True)
+        except Exception:
+            pass
     print("Đã xóa mật khẩu đã lưu.")
 
 
@@ -6303,6 +6577,9 @@ def stop_run(msg):
 
 def main():
     args = [a for a in sys.argv[1:]]
+    if "--web-dang-nhap" in args:                # app gọi: kiểm tra đăng nhập Netweb (không cần quyền admin, không mở Edusoft)
+        web_dang_nhap()
+        return
     upd_file = None
     if "--file" in args:                       # Agent đưa đúng file lệnh vừa nhận
         k = args.index("--file")
