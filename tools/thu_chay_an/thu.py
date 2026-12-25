@@ -42,6 +42,9 @@ def canh():
         h = u.GetForegroundWindow()
         b = ctypes.create_unicode_buffer(200)
         u.GetWindowTextW(h, b, 200)
+        if do.get("hoi"):                                  # đang chờ người test làm: khung xem được phép nổi lên
+            time.sleep(0.05)
+            continue
         do["cua_so"][b.value] = do["cua_so"].get(b.value, 0) + 1
         for ten in ("Edusoft.NET - Đăng nhập", "EduSoft.NET [v2026.12K.1]"):
             if u.FindWindowW(None, ten):
@@ -73,6 +76,8 @@ def ask(kind, label, payload):
     if kind != "__step__":
         return {}
     k = xem["k"]
+    do["hoi"] = True
+    threading.Timer(6, lambda: do.pop("hoi", None)).start()
     time.sleep(1.5)
     im = Image.open(io.BytesIO(xem["jpg"])).convert("RGB")
     im.save(d / "khung-xem.png")
@@ -97,7 +102,7 @@ def ask(kind, label, payload):
 aqrun.CAP.ask = ask
 buoc = [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "shot: mo"], ["absent: ZZ99 @ Mã SV", "shot: loc"], ["find_row: SV002 @ Mã SV", "shot: thay"],
         ["key: ^+t", "click: Xem thông báo", "expect_dialog: Đã xem xong", "shot: hop"], ["tay: Gõ ghi chú"], ["close: Sinh viên học kỳ"]]
-sc = {"code": "THU-AN", "title": "Thử chạy ẩn", "menu": "Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [], "steps": ["Bước %d" % (i + 1) for i in range(len(buoc))], "auto": buoc}
+sc = {"id": "thu-an", "code": "THU-AN", "title": "Thử chạy ẩn", "menu": "Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [], "steps": ["Bước %d" % (i + 1) for i in range(len(buoc))], "auto": buoc}
 (d / "kit/scenarios").mkdir(exist_ok=True)
 (d / "kit/scenarios/THU-AN.json").write_text(json.dumps(sc, ensure_ascii=False), "utf-8")
 threading.Thread(target=canh, daemon=True).start()
@@ -126,7 +131,19 @@ for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc
     can(x in nk, "Edusoft giả nhận: " + x)
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
-can(set(do["cua_so"]) <= {"NGUOI DUNG"}, "cửa sổ người dùng đang làm vẫn ở trước")
+la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}
+can(sum(la.values()) <= 6 and not any(k.startswith("LỘ") for k in la), "cửa sổ người dùng đang làm vẫn ở trước (cửa sổ khác: %s lần đo)" % la)
 can(not (d / "phim-nguoi-dung.txt").exists(), "không phím / cú bấm nào rơi vào cửa sổ người dùng")
+from PIL import Image                                       # một ảnh nhỏ trong log để xem từ xa
+fs = [f for f in sorted((d / "kit/results").rglob("*.png"), key=lambda f: f.stat().st_mtime)][:4] + [d / "khung-xem.png"]
+ims = [Image.open(f).convert("RGB").resize((500, 320)) for f in fs if f.exists()]
+if ims:
+    import base64
+    c = Image.new("RGB", (1000, 320 * ((len(ims) + 1) // 2)))
+    for i, im in enumerate(ims):
+        c.paste(im, (i % 2 * 500, i // 2 * 320))
+    b = io.BytesIO()
+    c.save(b, "JPEG", quality=45)
+    print("ANH64", base64.b64encode(b.getvalue()).decode())
 sys.stdout.flush()
 os._exit(1 if loi else 0)

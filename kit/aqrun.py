@@ -193,6 +193,28 @@ def alt_at(alt, n):
     return n - 1
 
 
+def cua_so_truoc():
+    """Cửa sổ người dùng đang làm việc (None khi không đọc được)."""
+    try:
+        import ctypes
+        return ctypes.windll.user32.GetForegroundWindow() or None
+    except Exception:
+        return None
+
+
+def tra_cua_so(h):
+    """Trả lại cửa sổ người dùng đang làm nếu cửa sổ của bộ test vừa giành mất."""
+    try:
+        import ctypes
+        u, pid = ctypes.windll.user32, ctypes.c_ulong()
+        n = u.GetForegroundWindow()
+        u.GetWindowThreadProcessId(n, ctypes.byref(pid))
+        if h and n != h and (not n or pid.value == os.getpid()):
+            u.SetForegroundWindow(h)
+    except Exception:
+        pass
+
+
 class Caption:
     """Popup tiến trình nổi ở góc phải dưới màn hình (tkinter, chạy ở luồng chính): kịch bản, menu đang test,
     thao tác của bước đang chạy và danh sách bước kèm trạng thái. Người test trả lời ngay trên popup
@@ -208,6 +230,7 @@ class Caption:
     def __init__(self):
         self.q = queue.Queue()
         self.root = None
+        self.nhe = False      # True = hiện popup không giành cửa sổ đang dùng (chạy ẩn)
         self.st = dict(code="", title="", menu="", text="", steps=[], alts=[], srec=[], arec=[], cur=None, status="",
                        t0=None, t_end=None, t_step=None, durs={})
         self.small = False
@@ -225,7 +248,10 @@ class Caption:
             worker()
             return
         self.tk = tk
+        truoc = cua_so_truoc() if self.nhe else None
         r = self.root = tk.Tk()
+        if self.nhe:
+            r.withdraw()
         r.overrideredirect(True)
         r.attributes("-topmost", True)
         r.configure(bg=self.C["acc"])
@@ -293,6 +319,12 @@ class Caption:
         jobs["pump"] = r.after(120, pump)
         jobs["tick"] = r.after(500, tick)
         jobs["style"] = r.after(60, lambda: self._style(False))
+        if self.nhe:                                  # chạy ẩn: popup hiện ra mà không giành cửa sổ người dùng đang làm
+            r.update_idletasks()
+            self._style(False)
+            r.deiconify()
+            r.update_idletasks()
+            tra_cua_so(truoc)
         threading.Thread(target=self._run, args=(worker,), daemon=True).start()
         r.mainloop()
 
@@ -6153,9 +6185,9 @@ class Nen:
 
     @classmethod
     def cho(cls, h, ms=3000):
-        """Chờ cửa sổ xử lý xong hàng đợi (hai vòng – thông điệp gửi đi trước thông điệp đã post). False = đang bận / treo."""
+        """Chờ cửa sổ xử lý xong việc vừa gửi. WM_NULL được trả lời giữa hai thông điệp trong hàng đợi, nên hỏi vài vòng. False = đang bận / treo."""
         u, ok = cls.nap(), True
-        for _ in range(2):
+        for _ in range(3):
             ok = bool(u.SendMessageTimeoutW(h, 0, 0, 0, 2, ms, None))
             time.sleep(0.03)
         return ok
@@ -6210,8 +6242,8 @@ class Nen:
                 raise LookupError("Không có ô nào đang nhận phím")
             if ch is not None and not mod:
                 b = ch.encode("utf-16-le")
-                for k in range(0, len(b), 2):
-                    u.PostMessageW(t, 0x102, int.from_bytes(b[k:k + 2], "little"), 1)    # WM_CHAR: không qua bộ gõ Unikey
+                for k in range(0, len(b), 2):                  # WM_CHAR: không qua bộ gõ Unikey; gửi đồng bộ để đúng thứ tự
+                    u.SendMessageTimeoutW(t, 0x102, int.from_bytes(b[k:k + 2], "little"), 1, 2, 5000, None)
                 time.sleep(pause)
                 continue
             if vk is None:
@@ -6221,6 +6253,13 @@ class Nen:
                     mod = mod | {"shift"}
             ma = u.MapVirtualKeyW(vk, 0) & 0xFF
             lp = 1 | (ma << 16) | ((1 << 24) if vk in range(33, 47) else 0)
+            if vk in (8, 35, 36, 46) and not mod:              # xoá / đầu / cuối ô: đồng bộ. Post thì ký tự do Windows sinh ra xếp SAU chữ gõ tiếp → xoá mất chữ
+                u.SendMessageTimeoutW(t, 0x100, vk, lp, 2, 5000, None)
+                if vk == 8:
+                    u.SendMessageTimeoutW(t, 0x102, 8, lp, 2, 5000, None)
+                u.SendMessageTimeoutW(t, 0x101, vk, lp | (3 << 30), 2, 5000, None)
+                time.sleep(pause)
+                continue
             alt = "alt" in mod and "ctrl" not in mod
             if alt:
                 lp |= 1 << 29
@@ -6238,8 +6277,8 @@ class Nen:
             try:
                 u.PostMessageW(t, 0x104 if alt else 0x100, vk, lp)
                 u.PostMessageW(t, 0x105 if alt else 0x101, vk, lp | (3 << 30))
+                cls.cho(t)
                 if mod:
-                    cls.cho(t)
                     time.sleep(0.12)
             finally:
                 if mod:
@@ -6538,6 +6577,7 @@ class KhungXem:
     """Khung xem trực tiếp Edusoft đang chạy ẩn. Lúc máy tự chạy: chỉ xem. Lúc cần người làm: bấm, gõ ngay trong khung."""
     def __init__(self, tk, root, gui):
         self.tk, self.gui, self.anh, self.xy, self.tl, self.tay = tk, gui, None, (0, 0), 1.0, False
+        self.truoc = cua_so_truoc()
         w = self.w = tk.Toplevel(root)
         w.withdraw()
         w.title("AQ Autotest – Edusoft đang chạy ẩn")
@@ -6556,19 +6596,20 @@ class KhungXem:
         w.bind("<Key>", self.go)
         self.che_do(False)
         w.update_idletasks()
-        try:                                                   # hiện ra nhưng không giành cửa sổ người dùng đang làm
-            import ctypes
-            ctypes.windll.user32.ShowWindow(int(w.frame(), 16), 4)
-        except Exception:
-            w.deiconify()
+        w.deiconify()
+        w.update_idletasks()
+        tra_cua_so(self.truoc)
 
     def che_do(self, tay):
         self.tay = tay
         self.l.config(text="Đến lượt bạn: bấm và gõ ngay trong khung này, xong chọn kết quả ở popup" if tay else "Máy đang tự chạy – chuột và bàn phím của bạn vẫn dùng bình thường",
                       bg="#8a5a00" if tay else "#1f2230", fg="#ffffff")
         if tay:
+            self.truoc = cua_so_truoc()
             self.w.deiconify()
             self.w.lift()
+        else:
+            tra_cua_so(self.truoc)
 
     def hinh(self, xy, jpg):
         from PIL import Image, ImageTk
@@ -6717,9 +6758,11 @@ def nen_ngoai(codes, pw):
             k32.TerminateProcess(p, 1)
         k32.CloseHandle(p)
         time.sleep(2)
+    CAP.nhe = True
     try:
         CAP.start(lam)
     finally:
+        CAP.nhe = False
         sv.close()
         u32.CloseDesktop(hd)
         try:
@@ -6740,7 +6783,7 @@ def edusoft_running():
         return False
 
 
-KIEM_AN = {"code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [],
+KIEM_AN = {"id": "kiem-an", "code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [],
            "steps": ["Mở màn hình, chỉ xem", "Gõ vào ô lọc của lưới (không đổi dữ liệu)", "Tắt màn hình"]}
 
 
