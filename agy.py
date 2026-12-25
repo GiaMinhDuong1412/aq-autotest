@@ -185,17 +185,8 @@ def de_bai(text, pt, man_hinh, them=""):
 
 
 # ------------------------------------------------------------------ gọi
-def goi(de, thu_muc, giu=None):
-    """Một lượt `agy -p`. → dict theo KHUON (chưa đổi nhãn)."""
-    f = tim_agy()
-    if not f:
-        raise LoiAgy("Máy chưa có Antigravity CLI.")
-    d = Path(thu_muc)
-    (d / "trong").mkdir(parents=True, exist_ok=True)
-    (d / "khuon.json").write_text(json.dumps(KHUON, ensure_ascii=False), "utf-8")
-    (d / "quyen.json").write_text(json.dumps({"permissions": {"allow": [], "deny": [x + "(*)" for x in ("command", "read_file", "write_file", "read_url", "execute_url", "mcp")]}}), "utf-8")
-    ma, ra, loi = _chay([f, "-p", de, "--output-format", "json", "--json-schema", str(d / "khuon.json"), "--settings", str(d / "quyen.json"), "--print-timeout", "%ds" % CHO],
-                        CHO + 30, str(d / "trong"), giu)
+def doc_tra(ma, ra, loi):
+    """Kết quả một lượt `agy -p --output-format json` → dict; lỗi thì LoiAgy kèm nguyên văn (403 / hết lượt: dừng, không gọi lại)."""
     try:
         j = json.loads(ra[ra.index("{"):])
     except ValueError:
@@ -212,6 +203,21 @@ def goi(de, thu_muc, giu=None):
         if re.search(r"\b429\b|RESOURCE_EXHAUSTED|quota|rate limit", chu + loi, re.I):
             raise LoiAgy("Tài khoản Antigravity đã hết lượt – chờ tới kỳ sau. Nguyên văn: " + chu[:300])
         raise LoiAgy("Antigravity báo lỗi: " + chu[:400])
+    return j
+
+
+def goi(de, thu_muc, giu=None):
+    """Một lượt `agy -p`. → dict theo KHUON (chưa đổi nhãn)."""
+    f = tim_agy()
+    if not f:
+        raise LoiAgy("Máy chưa có Antigravity CLI.")
+    d = Path(thu_muc)
+    (d / "trong").mkdir(parents=True, exist_ok=True)
+    (d / "khuon.json").write_text(json.dumps(KHUON, ensure_ascii=False), "utf-8")
+    (d / "quyen.json").write_text(json.dumps({"permissions": {"allow": [], "deny": [x + "(*)" for x in ("command", "read_file", "write_file", "read_url", "execute_url", "mcp")]}}), "utf-8")
+    ma, ra, loi = _chay([f, "-p", de, "--output-format", "json", "--json-schema", str(d / "khuon.json"), "--settings", str(d / "quyen.json"), "--print-timeout", "%ds" % CHO],
+                        CHO + 30, str(d / "trong"), giu)
+    j = doc_tra(ma, ra, loi)
     kq = j.get("structured_output")
     if not isinstance(kq, dict):
         m = re.search(r"\{.*\}", str(j.get("response") or ""), re.S)

@@ -108,6 +108,51 @@ sc = {"id": "thu-an", "code": "THU-AN", "title": "Thử chạy ẩn", "menu": "S
 threading.Thread(target=canh, daemon=True).start()
 t0 = time.time()
 kq = aqrun.nen_ngoai(["THU-AN"], "Mk@Thu 9")
+# --- Antigravity tự test (phía gọi là giả, bộ test + Edusoft giả là thật): đọc màn hình ẩn → làm theo mã phần tử → kết luận
+sc2 = {"id": "thu-lai", "code": "THU-LAI", "title": "Thử Antigravity lái", "menu": "", "scriptReady": True, "altFlows": [], "tuLai": "lan00001", "nhom": ["repro", "check", "check"],
+       "steps": ["Mở Sinh viên học kỳ, ghi chú", "Lưới có SV002", "Mục để trống"], "auto": [[], [], []]}
+(d / "kit/scenarios/THU-LAI.json").write_text(json.dumps(sc2, ensure_ascii=False), "utf-8")
+lai = {"ra": [], "loi": ""}
+
+
+def agy_gia():
+    from multiprocessing.connection import Client
+    import re
+    f = d / "kit/lai.json"
+    try:
+        for _ in range(240):
+            if f.exists():
+                break
+            time.sleep(0.5)
+        kn = json.loads(f.read_text("utf-8"))
+
+        def goi(ten, **a):
+            c = Client(("127.0.0.1", kn["cong"]), authkey=bytes.fromhex(kn["khoa"]))
+            c.send_bytes(json.dumps({"f": ten, "a": a}).encode("utf-8"))
+            r = json.loads(c.recv_bytes().decode("utf-8"))
+            c.close()
+            lai["ra"].append((ten, a, r))
+            print("LAI", ten, json.dumps(a, ensure_ascii=False)[:200], "=>", json.dumps(r, ensure_ascii=False)[:1500], flush=True)
+            return r
+        goi("lam", muc=1, lenh=["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ"])
+        m = goi("xem")
+        pt = [x for w in m["cua_so"] for x in w["pt"]]
+        gc = next(x["r"] for x in pt if x["id"] == "txtGhiChu")
+        goi("lam", muc=1, lenh=["nhap: @%s = AUTO lai" % gc])
+        tb = next(x["r"] for x in pt if x["t"] == "Xem thông báo")
+        goi("lam", muc=1, lenh=["bam: @" + tb, "ok"])
+        goi("ket_qua", muc=1, ket_luan="dat", thay="Ô ghi chú nhận chữ", bang_chung=["AUTO lai"])
+        lai["bia"] = goi("ket_qua", muc=2, ket_luan="dat", thay="Có dòng SV999 trên lưới", bang_chung=["SV999"])
+        goi("ket_qua", muc=2, ket_luan="dat", thay="Có dòng SV002 trên lưới", bang_chung=["SV002"])
+        goi("ket_qua", muc=3, ket_luan="chua_kiem", thay="Mục này không có gì để kiểm")
+        goi("xong", tom_tat="Xong lượt thử")
+    except Exception as e:
+        lai["loi"] = repr(e)
+        print("LAI LỖI", repr(e), flush=True)
+
+
+threading.Thread(target=agy_gia, daemon=True).start()
+kq2 = aqrun.nen_ngoai(["THU-LAI"], "Mk@Thu 9")
 aqrun.kiem_an("Sinh viên/ Hồ sơ/ Sinh viên học kỳ")
 do["dung"] = True
 nd.kill()
@@ -129,6 +174,12 @@ can(kq == [("THU-AN", "pass")], "kịch bản đạt trên desktop ẩn")
 can(json.loads((d / "kit/kiem-an.json").read_text("utf-8"))["ok"], "bài kiểm tra chạy ẩn đạt")
 for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc [SV002]", "phim Ctrl+Shift+T", "bam Xem thông báo", "dong thong bao", "ghi chu [đã xem ổ]", "dong Sinh viên học kỳ"):
     can(x in nk, "Edusoft giả nhận: " + x)
+k2 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
+k2 = next((r for r in k2 if r["scenarioCode"] == "THU-LAI"), {"steps": []})
+can(not lai["loi"] and [x["res"] for x in k2["steps"]] == ["ok", "ok", "skip"], "Antigravity lái trên desktop ẩn: %s %s" % (kq2, lai["loi"]))
+can(any("ghi chu [AUTO lai]" in x for x in nk), "gõ theo mã phần tử tới đúng ô")
+can(lai.get("bia", {}).get("ok") is False, "căn cứ không có trên màn hình bị trả về")
+can(not (d / "kit/lai.json").exists(), "dọn lai.json")
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
 la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}

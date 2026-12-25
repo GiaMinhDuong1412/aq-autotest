@@ -996,6 +996,63 @@ def k_ilspy(a):
 AGY = {"id": "", "ai": "", "chay": False, "luc": 0, "kq": None, "loi": "", "p": {}, "huy": False}
 
 
+LAI = {"luot": None}              # lượt Antigravity tự test đang chạy / vừa xong (agy_lai.LuotLai)
+MO = {"cong": 0}
+
+
+def _lai_dang():
+    return bool(LAI["luot"] and LAI["luot"].buoc in ("cho", "lai"))
+
+
+def _lai_file():
+    """lai.json do bộ test ghi khi sẵn sàng: thư mục đã khai báo, hoặc thư mục Agent đang đọc."""
+    ds = [kit_dir() / "lai.json"]
+    b = (agent_heartbeat()[1] or {}).get("base")
+    return ds + ([Path(b) / "lai.json"] if b else [])
+
+
+def k_lai(a, act):
+    """act: lai {id, ma, lan, muc: [{g, t, noi}], text, menu: [tên]} | lai_theo_doi {id} | lai_huy | lai_mo – Antigravity xem màn hình và tự làm bảng kiểm tra (agy_lai.py)."""
+    import agy
+    import agy_lai
+    l = LAI["luot"]
+    if act == "lai_huy":
+        if l:
+            l.huy()
+        return {"ok": True}
+    if act == "lai_mo":                                    # mở Antigravity ngay ở thư mục làm việc để người dùng tự chọn tin cậy thư mục
+        f, d = agy.tim_agy(), LOCAL / "agy" / "lai" / "lam"
+        if not f or not d.is_dir():
+            raise RuntimeError("Chưa có lượt nào để mở.")
+        subprocess.Popen([f], cwd=str(d), creationflags=0x10 if os.name == "nt" else 0)
+        return {"ok": True}
+    cid = str(a.get("id") or "").strip()
+    if not re.match(r"^\d{1,10}$", cid):
+        raise ValueError("Mã case phải là số")
+    if act == "lai_theo_doi":
+        if not l or (l.cid, l.uid) != (cid, cur_uid()):
+            return {"buoc": ""}
+        return l.trang_thai()
+    muc = [{"g": str(x.get("g") or "check"), "t": str(x.get("t") or "")[:1200], "noi": str(x.get("noi") or "")} for x in a.get("muc") or [] if isinstance(x, dict)][:80]
+    ma, lan = str(a.get("ma") or ""), str(a.get("lan") or "")
+    if not muc or not re.match(r"^[A-Za-z0-9-]{3,40}$", ma) or not re.match(r"^\w{8,40}$", lan):
+        raise ValueError("Thiếu bảng kiểm tra")
+    st = agy.trang_thai()
+    if not st["co"] or not st["dang_nhap"]:
+        raise RuntimeError("Antigravity chưa cài hoặc chưa đăng nhập.")
+    mh = []
+    for m in [x for x in a.get("menu") or [] if isinstance(x, dict) and x.get("ten")][:6]:
+        mh += _man_hinh_cua(str(m["ten"]).split("/")[-1].strip(), "web" if m.get("web") else "edusoft")[:1]
+    e = mcp_entry()
+    with LOCK:
+        if AGY["chay"] or _lai_dang():
+            raise RuntimeError("Antigravity đang làm case #%s – mỗi lúc một case." % (AGY["id"] if AGY["chay"] else l.cid))
+        l = LAI["luot"] = agy_lai.LuotLai(cid, cur_uid(), ma, lan, muc, str(a.get("text") or "")[:60000], mh, LOCAL / "agy" / "lai", _lai_file,
+                                          (e["command"], e["args"][0]), "http://127.0.0.1:%d/api/mcp-lai" % MO["cong"])
+    threading.Thread(target=l.chay, daemon=True).start()
+    return l.trang_thai()
+
+
 def _man_hinh_cua(ten, noi):
     try:
         return mcp_server.t_man_hinh(sys.modules[__name__], {"tim": ten, "noi": noi})["ket_qua"] if mcp_server else []
@@ -1008,8 +1065,10 @@ def k_agy(a):
     Kết quả lưu thành plan nháp của người đang dùng (retestDrafts) – cùng chỗ với plan Claude Desktop soạn."""
     import agy
     act = a.get("act") or "status"
+    if act.startswith("lai"):
+        return k_lai(a, act)
     if act == "status":
-        return dict(agy.trang_thai(), chay=AGY["id"] if AGY["chay"] else "")
+        return dict(agy.trang_thai(), chay=AGY["id"] if AGY["chay"] else "", lai=LAI["luot"].cid if _lai_dang() and LAI["luot"].uid == cur_uid() else "")
     if act == "huy":
         p = AGY["p"].get("p")
         if AGY["chay"] and p and p.poll() is None:      # chỉ dừng đúng tiến trình agy do app mở
@@ -1046,8 +1105,8 @@ def k_agy(a):
     if act != "chay" or len(text) < 80:
         raise ValueError("Chưa đọc được nội dung case – mở case trên ACS rồi thử lại.")
     with LOCK:
-        if AGY["chay"]:
-            raise RuntimeError("Antigravity đang phân tích case #%s – mỗi lúc một case." % AGY["id"])
+        if AGY["chay"] or _lai_dang():
+            raise RuntimeError("Antigravity đang làm case #%s – mỗi lúc một case." % (AGY["id"] if AGY["chay"] else LAI["luot"].cid))
         AGY.update(id=cid, ai=cur_uid(), chay=True, luc=time.time(), kq=None, loi="", p={}, huy=False)
 
     def chay():
@@ -1069,7 +1128,18 @@ def k_tfs_moi(a):
         return {"loi_doc": str(e)}
 
 
-KIT_TOOLS = {"agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+def k_bao_cao(a):
+    """Báo cáo Word của một lượt test (bao_cao.lap). Ảnh lấy theo mã trong kho ảnh của app."""
+    import bao_cao
+
+    def anh(i):
+        f = next(iter(ASSETS.glob(i + ".*")), None) if re.match(r"^[0-9a-f]{32}$", str(i)) else None
+        return f.read_bytes() if f else None
+    b = bao_cao.lap(a.get("doc") or {}, anh)
+    return {"ok": True, "ket_luan": bao_cao.ket_luan((a.get("doc") or {}).get("muc") or [])[0], "data": base64.b64encode(b).decode("ascii")}
+
+
+KIT_TOOLS = {"bao_cao": k_bao_cao, "agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,
@@ -1407,7 +1477,7 @@ class H(BaseHTTPRequestHandler):
             if host not in ("localhost", "127.0.0.1"):
                 self.send(403, {"error": "forbidden"})
                 return False
-            if not MODE["auth"] and urlparse(self.path).path != "/api/mcp":
+            if not MODE["auth"] and urlparse(self.path).path not in ("/api/mcp", "/api/mcp-lai"):
                 return True
         path = urlparse(self.path).path
         if path == "/api/mcp" and not MODE["public"]:      # aq_mcp.py (Claude Desktop): token trong <local>/mcp.json thay cho đăng nhập
@@ -1416,6 +1486,13 @@ class H(BaseHTTPRequestHandler):
                 CUR.uid = MCP["uid"] or CFG.get("lastUser") or CFG["userId"]
                 return True
             self.send(401, {"error": "token MCP không đúng"})
+            return False
+        if path == "/api/mcp-lai" and not MODE["public"]:      # Antigravity đang tự test: token riêng của lượt, hết lượt là hết hiệu lực
+            tok, l = (self.headers.get("Authorization") or "")[7:], LAI["luot"]
+            if l and l.token and hmac.compare_digest(tok.encode(), l.token.encode()):
+                CUR.uid = l.uid
+                return True
+            self.send(401, {"error": "token không đúng"})
             return False
         try:
             c = SimpleCookie(self.headers.get("Cookie") or "")
@@ -1579,6 +1656,9 @@ class H(BaseHTTPRequestHandler):
                     return self.send(200, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}})
                 res = mcp_server.handle(sys.modules[__name__], msg, os.environ.get("AQ_APP_VERSION", ""))
                 return self.send(202, b"", "text/plain") if res is None else self.send(200, res)
+            if u.path == "/api/mcp-lai" and not MODE["public"]:      # Antigravity tự test (đã kiểm token ở guard)
+                res = LAI["luot"].mcp(self.jbody())
+                return self.send(202, b"", "text/plain") if res is None else self.send(200, res)
             if u.path == "/api/db":                       # add
                 doc_id = uuid.uuid4().hex[:20]
                 with LOCK:
@@ -1716,6 +1796,7 @@ def main():
         print("Không chuẩn bị được KB của app:", e)
     host = a.host or ("0.0.0.0" if a.public else "127.0.0.1")
     srv = ThreadingHTTPServer((host, a.port), H)
+    MO["cong"] = srv.server_address[1]
     if mcp_server and not a.public:
         try:
             MCP["token"] = mcp_server.write_conn_file(sys.modules[__name__], a.port)

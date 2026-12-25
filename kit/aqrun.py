@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.25-02"
+KIT_VERSION = "2026.12.25-03"
 from pathlib import Path
 
 
@@ -292,7 +292,7 @@ class Caption:
                             print("(khung xem: %s)" % e)
                     elif a in ("__hide__", "__unhide__"):
                         r.attributes("-alpha", 0.0 if a == "__hide__" else 1.0)
-                    elif a in ("__step__", "__bug__", "__err__"):
+                    elif a in ("__step__", "__bug__", "__err__", "__quyen__"):
                         getattr(self, "_act" + a[1:-2])(*b)
                     elif a == "__slide__":
                         self._slide_show(*b)
@@ -424,7 +424,7 @@ class Caption:
             time.sleep(0.35 if on else 0)
 
     def ask(self, kind, label, payload):
-        """Hỏi người test trên popup và chờ trả lời. kind: __step__ (Đạt/Lỗi/Bỏ qua), __bug__ (ghi lỗi),
+        """Hỏi người test trên popup và chờ trả lời. kind: __step__ (Đạt/Lỗi/Bỏ qua), __bug__ (ghi lỗi), __quyen__ (Antigravity xin phép),
         __err__ (bước gặp lỗi script chưa xác định). Không có popup → None."""
         if self.root is None:
             return None
@@ -674,6 +674,20 @@ class Caption:
         self._btn(f, "Đạt  F8", lambda: rq.put("ok"), C["ok"]).pack(side="left", padx=(0, 6))
         self._btn(f, "Lỗi  F9", lambda: rq.put("bad"), C["bad"]).pack(side="left", padx=(0, 6))
         self._btn(f, "Bỏ qua  F10", lambda: rq.put("skip"), solid=False).pack(side="left")
+        self._place()
+
+    def _act_quyen(self, label, payload, rq):
+        """Antigravity xin bấm nút có thể đổi dữ liệu. payload = (việc, có nút cho phép suốt lượt không)."""
+        cau, het = payload
+        a = self._act_new()
+        self._lbl(a, "Antigravity xin phép:", 9, self.C["dim"]).pack(fill="x")
+        self._lbl(a, cau, 10, self.C["fg"], True, self.W - 40).pack(fill="x", pady=(2, 0))
+        f = self.tk.Frame(a, bg=self.C["bg"])
+        f.pack(fill="x", pady=(8, 0))
+        self._btn(f, "Cho làm", lambda: rq.put("ok"), self.C["ok"]).pack(side="left", padx=(0, 6))
+        if het:
+            self._btn(f, "Cho suốt lượt này", lambda: rq.put("all"), solid=False).pack(side="left", padx=(0, 6))
+        self._btn(f, "Không cho", lambda: rq.put("no"), solid=False).pack(side="left")
         self._place()
 
     def _act_err(self, label, payload, rq):
@@ -4558,10 +4572,18 @@ class Run:
                     self.dump("menu-loi")         # ghi cây giao diện để sửa tên menu
             autos = sc.get("auto") or []
             stop, loi_cum, cum = False, {}, Cum(sc)      # kịch bản có "cum": lỗi chỉ dừng các bước cùng cụm
+            if sc.get("tuLai"):                          # Antigravity xem màn hình và tự làm từng mục; nó dừng giữa chừng thì làm tiếp như thường
+                xong = Lai(self).chay()
+                for st in self.steps:
+                    st.pop("_t", None)
+                    if xong and not st["res"]:
+                        st.update(res="skip", note="Antigravity chưa kết luận mục này", at=now_iso())
             for i, text in enumerate(sc.get("steps", [])):
                 acts = autos[i] if i < len(autos) and autos[i] else []
                 if isinstance(acts, str):
                     acts = [x for x in acts.split(";")]
+                if self.steps[i]["res"]:                 # Antigravity đã kết luận mục này
+                    continue
                 if stop or self.abort:
                     self.steps[i].update(res="skip", note=self.steps[i]["note"] or ("Người test đã dừng test" if self.abort else "Bỏ qua – bước trước lỗi"))
                     continue
@@ -4635,6 +4657,508 @@ class Run:
         except Exception as e:
             print("   (Không xuất được Excel: %s)" % e)
         return status
+
+
+# ---------------------------------------------------------------- Antigravity lái bộ test (kịch bản có "tuLai")
+LAI_XEM = re.compile(r"^(lọc|tìm|tìm kiếm|tra cứu|xem|xem trước|hiển thị|thống kê|in|xuất|xuất excel|xuất file|chi tiết|đóng|làm mới|tải lại|nạp lại|chọn|bỏ chọn|"
+                     r"chọn tất cả|không|hủy|huỷ|hủy bỏ|bỏ qua|quay lại|trở về|ok|refresh|search|find|preview|print|export|close|cancel|no|open|browse|…|\.\.\.)"
+                     r"(\s+(thông tin|thông báo|lịch sử|dữ liệu|danh sách|báo biểu|báo cáo|kết quả|mẫu in|excel|file|ra excel|ra file|cấu trúc|cấu trúc mẫu in))*$", re.I)
+LAI_XOA = re.compile(r"xóa|xoá|delete|remove|thanh toán|khóa sổ|khoá sổ|hủy (đăng ký|kết quả|phiếu)|huỷ (đăng ký|kết quả|phiếu)", re.I)
+LAI_CAM = re.compile(r"^(đăng xuất|thoát|thoát khỏi chương trình|exit|log ?out|đổi mật khẩu|gửi mail.*)$", re.I)
+LAI_MK = re.compile(r"mật\s*khẩu|password|passwd|matkhau|\bpwd\b", re.I)
+LAI_PHIM = {"ENTER", "TAB", "F5", "UP", "DOWN", "PGUP", "PGDN", "HOME", "END"}
+LAI_LENH = {"menu", "menu_time", "close", "find_row", "click", "dclick", "type", "select", "choose", "date", "cell", "cellbtn", "fieldbtn", "save", "expect",
+            "expect_dialog", "absent", "row", "row_base", "row_check", "delete_row", "unique", "pick", "time_click", "time_check", "key", "wait", "ok", "shot", "bam", "bam2", "nhap", "tep",
+            "web", "web_login", "web_click", "web_save", "web_type", "web_choose", "web_tick", "web_has", "web_expect", "web_absent", "web_row", "web_shot"}
+LAI_KIEM = {"expect", "expect_dialog", "absent", "row_check", "time_check", "web_has", "web_expect", "web_absent", "web_row"}      # chạy không lỗi = máy đã so được
+
+
+class LoiLai(Exception):
+    """Lời đáp cho Antigravity: lệnh không được phép / chưa đủ căn cứ (không phải lỗi phần mềm đang test)."""
+
+
+class Lai:
+    """Antigravity xem màn hình → chọn thao tác → bộ test làm → xem lại, tới khi mọi mục của bảng kiểm tra có kết luận.
+    App gọi qua cổng 127.0.0.1 có khoá ngẫu nhiên (lai.json, xoá khi xong). Bộ test giữ quyền quyết định: chỉ cửa sổ của Edusoft bản test đang mở,
+    chỉ lệnh trong LAI_LENH, nút có thể đổi dữ liệu phải được người test cho phép trên popup, kết luận Đạt phải kèm chữ đang thật sự hiện trên màn hình."""
+    CHO_TRA = 100                  # giây: một lời gọi công cụ trả lời trong khoảng này, chưa xong thì báo "đang làm" để gọi `cho`
+    CHO_GOI = 900                  # giây không có lời gọi nào → coi như Antigravity đã dừng
+
+    def __init__(self, run):
+        self.run, self.es, self.sc = run, run.es, run.sc
+        self.steps, self.text = run.steps, [run.expand(t) for t in run.sc.get("steps", [])]
+        self.nhom = run.sc.get("nhom") or []
+        self.q, self.lk = queue.Queue(), threading.Lock()
+        self.job, self.het, self.loi = None, None, ""
+        self.ref, self.n_ref = {}, 0
+        self.cho_het = False       # người test đã cho phép bấm nút ghi suốt lượt này
+        self.da_lam, self.da_so = {}, {}
+        self.cur, self.luc = None, time.time()
+
+    # ---------- cổng nhận lệnh
+    def chay(self):
+        """→ True khi Antigravity làm xong lượt; False khi nó dừng giữa chừng (bộ test làm tiếp theo cách thường)."""
+        from multiprocessing.connection import Listener
+        import secrets
+        khoa = secrets.token_bytes(24)
+        sv = Listener(("127.0.0.1", 0), authkey=khoa)
+        f = BASE / "lai.json"
+        tmp = BASE / "lai.json.tmp"
+        tmp.write_text(json.dumps({"ma": self.sc["code"], "cong": sv.address[1], "khoa": khoa.hex(), "luc": time.time(), "kit": KIT_VERSION, "lan": self.sc.get("tuLai")}), "utf-8")
+        os.replace(tmp, f)
+        dung = threading.Event()
+
+        def nhan():
+            while not dung.is_set():
+                try:
+                    c = sv.accept()
+                except Exception:
+                    if dung.is_set():
+                        return
+                    time.sleep(0.2)                            # sai khoá / nối hỏng: bỏ lượt nối đó
+                    continue
+                threading.Thread(target=self._phuc_vu, args=(c,), daemon=True).start()
+        threading.Thread(target=nhan, daemon=True).start()
+        self.run.say("Chờ Antigravity điều khiển (đọc màn hình → làm từng mục)")
+        CAP.show("%s · Antigravity đang nhận bảng kiểm tra" % self.sc["code"], "Bạn cứ dùng máy, cần bạn thì popup sẽ hỏi")
+        try:
+            while self.het is None:
+                try:
+                    j = self.q.get(timeout=1)
+                except queue.Empty:
+                    if time.time() - self.luc > self.CHO_GOI:
+                        self.het, self.loi = False, "không có lệnh nào trong %d phút" % (self.CHO_GOI // 60)
+                    continue
+                try:
+                    j["kq"] = dict(getattr(self, "f_" + j["f"])(j["a"]) or {}, ok=True)
+                except LoiLai as e:
+                    j["kq"] = {"ok": False, "loi": str(e)}
+                except Exception as e:                         # lỗi khi thao tác: báo cho Antigravity để nó xem lại màn hình
+                    j["kq"] = {"ok": False, "loi": "%s: %s" % (type(e).__name__, str(e)[:400]) if not isinstance(e, (LookupError, RuntimeError, ValueError)) else str(e)[:600]}
+                self.luc = time.time()
+                j["xong"].set()
+        finally:
+            dung.set()
+            try:
+                f.unlink()
+            except OSError:
+                pass
+            sv.close()
+        if not self.het:
+            self.run.say("Antigravity dừng: %s – bộ test làm tiếp các mục còn lại" % (self.loi or "không rõ lý do"))
+        return bool(self.het)
+
+    def _phuc_vu(self, c):
+        try:
+            m = json.loads(c.recv_bytes(400000).decode("utf-8"))
+            c.send_bytes(json.dumps(self.nhan_goi(str(m.get("f") or ""), m.get("a") or {}), ensure_ascii=False, default=str).encode("utf-8"))
+        except Exception as e:
+            print("(cổng lái: %s)" % e)
+        finally:
+            c.close()
+
+    def nhan_goi(self, f, a):
+        """Chạy ở luồng mạng: đưa việc sang luồng test rồi chờ. Việc lâu / đang chờ người test → {"dang": True}, gọi `cho` để chờ tiếp."""
+        self.luc = time.time()
+        if f == "het":                                         # app báo agy đã kết thúc
+            if self.het is None:
+                self.loi, self.het = str(a.get("loi") or ""), not a.get("loi")
+            return {"ok": True}
+        if f == "tinh_trang":
+            return {"ok": True, "muc": self.cur, "ket_qua": [s["res"] for s in self.steps], "dang": bool(self.job and not self.job["xong"].is_set())}
+        if f != "cho" and not hasattr(self, "f_" + f):
+            return {"ok": False, "loi": "không có công cụ " + f}
+        if self.het is not None:
+            return {"ok": False, "loi": "Lượt test đã kết thúc."}
+        with self.lk:
+            j, moi = self.job, False
+            if f != "cho" and not j:
+                j = self.job = {"f": f, "a": a, "xong": threading.Event(), "kq": None}
+                moi = True
+                self.q.put(j)
+        if not j:
+            return {"ok": True, "ghi_chu": "Không có việc nào đang chờ."}
+        if not j["xong"].wait(self.CHO_TRA):
+            self.luc = time.time()
+            return {"ok": True, "dang": True, "ghi_chu": "Việc trước còn đang làm hoặc đang chờ người test trả lời trên popup. Gọi công cụ cho để chờ tiếp."}
+        with self.lk:
+            if self.job is j:
+                self.job = None
+        self.luc = time.time()
+        r = dict(j["kq"])
+        if not moi and f != "cho":
+            r["ghi_chu"] = "Đây là kết quả của việc trước (%s). Việc vừa gọi chưa làm, gọi lại nếu còn cần." % j["f"]
+        return r
+
+    # ---------- mục đang làm
+    def muc(self, a):
+        try:
+            i = int(a.get("muc")) - 1
+        except (TypeError, ValueError):
+            raise LoiLai("Thiếu muc: số thứ tự mục đang làm (1 đến %d)." % len(self.steps))
+        if not 0 <= i < len(self.steps):
+            raise LoiLai("Không có mục %s, chỉ có 1 đến %d." % (a.get("muc"), len(self.steps)))
+        if i != self.cur:
+            self.cur = i
+            self.steps[i].setdefault("_t", time.time())
+            CAP.at("step", i, self.text[i])
+        return i
+
+    def nhan(self, i):
+        return "Bước %d" % (i + 1)
+
+    def hoi(self, i, viec, cau):
+        """Hỏi quyền trên popup. → "ok" | "all" | "no" (không có popup = không cho)."""
+        r = CAP.ask("__quyen__", "%s · %s" % (self.sc["code"], self.nhan(i)), (cau, viec == "ghi"))
+        self.run.say("%s: %s → %s" % (self.nhan(i), cau, {"ok": "người test cho phép", "all": "người test cho phép suốt lượt"}.get(r, "người test không cho")))
+        return r or "no"
+
+    # ---------- xem màn hình
+    @staticmethod
+    def _mat(nd):
+        """Ô mật khẩu: không bao giờ trả giá trị."""
+        if LAI_MK.search("%s %s" % (nd.aid, nd.name)):
+            return True
+        try:
+            return bool(nd._e.CurrentIsPassword)
+        except Exception:
+            return False
+
+    def _nhan_o(self):
+        """AutomationId → nhãn (từ bảng nhãn của kịch bản; menu đang mở trước)."""
+        out = {}
+        for m, rows in sorted(self.es.ui_map.items(), key=lambda kv: norm(kv[0]) != norm(getattr(self.es, "last_menu", "") or "")):
+            for r in rows or []:
+                try:
+                    out.setdefault(r[1], r[0])
+                except Exception:
+                    continue
+        return out
+
+    def _ma(self, nd):
+        self.n_ref += 1
+        self.ref["e%d" % self.n_ref] = nd
+        return "e%d" % self.n_ref
+
+    def f_xem(self, a):
+        """a: {vung: "" | "menu" | "chinh", tim: chữ lọc, tu_dong: số dòng lưới bắt đầu, noi: "web"} → cấu trúc màn hình (app che dữ liệu cá nhân rồi mới gửi đi)."""
+        w = getattr(self.run, "web", None)
+        if (a.get("noi") == "web" or self.sc.get("noEdusoft")) and not (w and w.page):
+            raise LoiLai("Chưa mở trang web nào. Dùng lam với lệnh \"web: <đường dẫn>\" trước.")
+        self.ref = {}
+        tim, vung = fold(a.get("tim") or ""), str(a.get("vung") or "")
+        if w and w.page and a.get("noi") != "edusoft" and (a.get("noi") == "web" or self.sc.get("noEdusoft")):
+            pt = [dict(l=c["k"], t=c["t"], v="", mo=c["tat"], vung=c.get("vg") or "") for c in w.quet() if not tim or tim in fold(c["t"] + " " + (c.get("vg") or ""))]
+            return {"cua_so": [{"ten": w.page.url.split("#")[-1][:120], "loai": "web", "pt": pt[:300], "cat": max(0, len(pt) - 300), "cot": [], "dong": []}], "chu": w.chu()[:6000], "trang_thai": ""}
+        main_h, roots = getattr(self.es.main, "handle", None), self.es.roots()
+        phu = [r for r in roots if r.handle != main_h]
+        ds, nhan = [], self._nhan_o()
+        for root in (phu if phu and vung not in ("menu", "chinh") else [r for r in roots if r.handle == main_h]):
+            nodes = [n for n in uia_scan(root) or [] if n.visible]
+            chinh, mdi, tab = root.handle == main_h, None, []
+            if chinh:
+                mdi = self.es.mdi_rect(nodes)
+                if mdi:
+                    tab = [n.name for n in nodes if n.ct == "TabItem" and n.name and n.rect[1] >= mdi[1] - 60 and n.rect[3] <= mdi[1] + 40 and n.rect[0] >= mdi[0] - 5]
+                    nodes = [n for n in nodes if n.inside(mdi) != (vung == "menu")]
+            ds.append(dict(self._cua_so(nodes, tim, nhan, int(a.get("tu_dong") or 0)), ten=root.window_text(), loai="chinh" if chinh else "phu", tab=tab[:20]))
+        r = {"cua_so": ds, "trang_thai": self.es.status_msg(), "menu": getattr(self.es, "last_menu", "") or ""}
+        if phu and vung in ("menu", "chinh"):
+            r["ghi_chu"] = "Đang có cửa sổ con mở phía trên: " + "; ".join(x.window_text() or "(không tên)" for x in phu)
+        return r
+
+    LOAI = {"Button": "nut", "SplitButton": "nut", "MenuItem": "nut", "Hyperlink": "nut", "CheckBox": "tick", "RadioButton": "tick", "Edit": "o", "ComboBox": "o", "Document": "o", "Spinner": "o",
+            "TabItem": "tab", "TreeItem": "muc", "ListItem": "muc", "Text": "chu"}
+
+    def _cua_so(self, nodes, tim, nhan, tu):
+        pt, cot, dong, co = [], [], {}, set()
+        for n in nodes:
+            m = re.match(r"^(.*?)\s+row\s*(\d+)$", n.name or "", re.I)
+            if n.ct == "DataItem" and m:
+                if not re.search(r"filter|lọc", m.group(1), re.I):
+                    dong.setdefault(int(m.group(2)), []).append((n.rect[0], m.group(1).strip(), "***" if self._mat(n) else n.val.strip(), n))
+                continue
+            if n.ct in ("HeaderItem", "Header") and n.name:
+                if n.name not in cot:
+                    cot.append(n.name)
+                continue
+            l = self.LOAI.get(n.ct)
+            if not l:
+                continue
+            t = (n.name or "").strip()
+            v = "" if l not in ("o", "muc", "tick") else "***" if self._mat(n) else (n.val or "").strip()
+            if l == "muc" and re.match(r"^Node\d*$", t):       # cây chức năng: chữ nằm ở Value
+                t, v = v, ""
+            lb = nhan.get(n.aid, "") if n.aid else ""
+            if l == "chu" and (not t or t in co):
+                continue
+            if not (t or v or lb or n.aid) or tim and tim not in fold(" ".join((t, v, lb, n.aid))):
+                continue
+            co.add(t)
+            x = dict(l=l, t=t[:200], v=v[:300], id=n.aid if re.match(r"^[A-Za-z_]\w*$", n.aid or "") else "", nhan=lb, mo=not n.en)
+            if l != "chu":
+                x["r"] = self._ma(n)
+            pt.append(x)
+        so = sorted(k for k in dong if k >= tu)
+        rows = []
+        for k in so:
+            o = sorted(dong[k], key=lambda c: c[0])
+            if tim and pt == [] and not any(tim in fold(c[2]) for c in o):
+                continue
+            rows.append({"so": k, "r": self._ma(o[0][3]), "o": [[c[1], c[2][:200]] for c in o]})
+            if len(rows) >= 40:
+                break
+        return {"pt": pt[:260], "cat": max(0, len(pt) - 260), "cot": cot[:80], "dong": rows, "con": max(0, len(so) - len(rows))}
+
+    # ---------- làm lệnh
+    def _phan_tu(self, k):
+        nd = self.ref.get(k.strip().lstrip("@"))
+        if nd is None:
+            raise LoiLai("Mã %s không còn (mã đổi sau mỗi lần xem). Gọi xem rồi dùng mã mới." % k.strip()[:12])
+        return nd
+
+    def _doan_nut(self, ten, nd=None):
+        """Nút này thuộc loại nào: "" (chỉ xem / điều hướng) · "ghi" · "xoa"."""
+        t = re.sub(r"\s*\(.*?\)$", "", norm_label(ten))
+        if LAI_CAM.search(t):
+            raise LoiLai("Nút \"%s\" không dùng khi test." % ten)
+        if LAI_XOA.search(t):
+            return "xoa"
+        if t in ("có", "yes", "đồng ý", "tiếp tục", "ok"):     # trả lời hộp hỏi: xem hộp hỏi việc gì
+            hoi = " ".join(self.es.dialog_text(d) for d in self.es.dialogs()).replace("\n", " ")
+            if LAI_XOA.search(hoi) and t != "ok":
+                return "xoa"
+            return "" if t == "ok" and not re.search(r"\?|có muốn|chắc chắn", hoi) else "ghi"
+        if nd is not None and nd.ct in ("TabItem", "TreeItem", "ListItem", "DataItem", "Edit", "ComboBox", "CheckBox", "RadioButton", "HeaderItem"):
+            return ""
+        if nd is not None and nd.ct in ("MenuItem", "Button", "SplitButton") and self.es.main is not None:   # ribbon: ngoài vùng màn hình = mở menu
+            mdi = self._mdi()
+            if mdi and not nd.inside(mdi) and not self.es.dialogs():
+                return ""
+        return "" if LAI_XEM.match(t) else "ghi"
+
+    def _mdi(self):
+        try:
+            return self.es.mdi_rect(uia_scan(self.es.main) or [])
+        except Exception:
+            return None
+
+    def _quyen(self, verb, arg):
+        """Trước khi làm một lệnh: chặn lệnh ngoài danh sách, xếp loại lệnh đổi dữ liệu. → (loại, câu hỏi người test)."""
+        man = (menu_segs(getattr(self.es, "last_menu", "") or "") or ["màn hình đang mở"])[-1]
+        if verb not in LAI_LENH:
+            raise LoiLai("Không có lệnh \"%s\"." % verb)
+        if re.search(r"\[(?:MK|LINK)\d+\]", arg):
+            raise LoiLai("Không nhập mật khẩu / đường dẫn đã che.")
+        if verb == "key":
+            ks = re.findall(r"\{(\w+)(?:\s+\d{1,2})?\}", arg)
+            if re.sub(r"\{\w+(?:\s+\d{1,2})?\}", "", arg).strip() or not ks or any(k.upper() not in LAI_PHIM for k in ks):
+                raise LoiLai("Chỉ dùng phím: %s (không có Esc vì Esc đóng màn hình)." % ", ".join("{%s}" % k for k in sorted(LAI_PHIM)))
+            if "ENTER" in [k.upper() for k in ks] and self.es.dialogs():
+                raise LoiLai("Đang có hộp thoại: bấm đúng nút bằng lệnh bam / click, không dùng Enter.")
+            return "", ""
+        if verb == "wait" and not re.match(r"^\d{1,2}(\.\d)?$", arg):
+            raise LoiLai("wait: số giây, tối đa 99.")
+        if verb == "menu" and LAI_CAM.search(norm_label((menu_segs(arg) or [arg])[-1])):
+            raise LoiLai("Không mở menu này khi test.")
+        if verb in ("type", "select", "choose", "date", "cell", "web_type") and LAI_MK.search(arg.partition("=")[0]):
+            raise LoiLai("Không nhập ô mật khẩu.")
+        if verb == "nhap" and self._mat(self._phan_tu(arg.partition("=")[0])):
+            raise LoiLai("Không nhập ô mật khẩu.")
+        if verb in ("save", "web_save"):
+            return "ghi", "Bấm %s ở %s" % (arg or "Lưu", man)
+        if verb == "delete_row":
+            return "xoa", "Xóa dòng %s ở %s" % (arg, man)
+        if verb == "web_click":                                # trang web: nút đổi dữ liệu do người test tự bấm (web_verb hỏi)
+            if LAI_CAM.search(norm_label(split_col(arg)[0])):
+                raise LoiLai("Nút này không dùng khi test.")
+            return "", ""
+        if verb in ("click", "dclick", "time_click"):
+            ten = split_col(arg)[0]
+            l = [self._doan_nut(x) for x in alts_of(ten)] or [""]
+            return ("xoa" if "xoa" in l else "ghi" if "ghi" in l else ""), "Bấm nút \"%s\" ở %s" % (ten, man)
+        if verb in ("bam", "bam2"):
+            nd = self._phan_tu(arg)
+            ten = nd.name or nd.val or self._nhan_o().get(nd.aid, "") or nd.aid
+            return self._doan_nut(ten or "không tên", nd), "Bấm nút \"%s\" ở %s" % (ten or "không tên", man)
+        return "", ""
+
+    def f_lam(self, a):
+        """a: {muc, lenh: [lệnh…]} – làm lần lượt, dừng ở lệnh đầu tiên không được."""
+        i = self.muc(a)
+        ds = a.get("lenh") or []
+        ds = [ds] if isinstance(ds, str) else [str(x) for x in ds]
+        if not ds or len(ds) > 8:
+            raise LoiLai("lenh: danh sách 1 đến 8 lệnh.")
+        rec, ra, t0 = self.steps[i], [], time.time()
+        for k, l in enumerate(ds):
+            verb, _, arg = l.strip().partition(":")
+            verb, arg = verb.strip().lower(), arg.strip()
+            try:
+                loai, cau = self._quyen(verb, arg)
+                if loai and not (loai == "ghi" and self.cho_het):
+                    r = self.hoi(i, loai, cau)
+                    if r == "no":
+                        raise LoiLai("Người test không cho làm: %s. Đừng thử lại bằng cách khác; ghi chua_kiem nếu mục này cần thao tác đó." % cau)
+                    self.cho_het = self.cho_het or r == "all"
+                CAP.show("%s · Antigravity" % self.nhan(i), l[:110])
+                self.run._pending_shots = []
+                try:
+                    note = self._mot_lenh(verb, arg)
+                finally:
+                    rec["shots"] += self.run._pending_shots
+                if self.run.check_ex(rec, self.nhan(i), "step", i, self.text[i]):
+                    rec["at"] = now_iso()
+                    raise RuntimeError("Edusoft hiện lỗi hệ thống. Bộ test đã ghi lỗi và chụp ảnh cho mục %d." % (i + 1))
+                self.da_lam.setdefault(i, []).append(l)
+                if verb in LAI_KIEM:
+                    self.da_so.setdefault(i, []).append(l)
+                self.run.say("%s · làm: %s%s" % (self.nhan(i), l[:160], (" → " + " · ".join(note)[:200]) if note else ""))
+                ra.append({"lenh": l, "ok": True, "thay": " · ".join(note)[:500]})
+            except Exception as e:
+                self.run.say("%s · không làm được: %s (%s)" % (self.nhan(i), l[:160], str(e)[:200]))
+                ra.append({"lenh": l, "ok": False, "loi": str(e)[:600] or type(e).__name__})
+                break
+            if time.time() - t0 > 90 and k + 1 < len(ds):
+                break
+        r = {"da_lam": ra, "chua_lam": ds[len(ra):]}
+        if not self.sc.get("noEdusoft"):
+            r["hop_thoai"] = [self.es.dialog_text(d).replace("\n", " ")[:500] for d in self.es.dialogs()]
+            r["trang_thai"] = self.es.status_msg()
+        return r
+
+    def _mot_lenh(self, verb, arg):
+        if verb in ("bam", "bam2"):
+            nd = self._phan_tu(arg)
+            try:
+                self.es.click(nd.wrap(), double=verb == "bam2")
+            except Exception as e:
+                raise RuntimeError("Không bấm được %s (%s) – màn hình có thể đã đổi, gọi xem lại." % (arg, str(e)[:120]))
+            time.sleep(0.8)
+            return ["Bấm " + (nd.name or nd.val or nd.aid or arg)]
+        if verb == "nhap":
+            k, _, v = arg.partition("=")
+            nd, v = self._phan_tu(k), self.run.expand(v.strip())
+            if not self.es.set_field(nd.wrap(), v):
+                raise RuntimeError("Ô %s không nhận giá trị \"%s\" (đang là \"%s\")" % (nd.aid or k.strip(), v, self.es.field_value(nd.wrap())))
+            return ["%s = %s" % (nd.aid or nd.name or k.strip(), v)]
+        if verb == "tep":
+            return self._tep(arg)
+        return self.run.do_actions(["%s: %s" % (verb, arg)], self.nhan(self.cur))
+
+    def _tep(self, ten):
+        """Hộp thoại Lưu / Mở file của Windows: chỉ dùng file trong thư mục của lượt chạy này (vd xuất cấu trúc ở bản này rồi import ở màn hình khác)."""
+        if not re.match(r"^[\w][\w .\-]{0,80}\.(xlsx|xls|csv|xml|repx|pdf|docx|doc|txt|zip|json)$", ten):
+            raise LoiLai("tep: tên file đơn giản kèm đuôi (xlsx, xml, repx, pdf…), không có đường dẫn.")
+        o = None
+        for d in self.es.dialogs():
+            for n in uia_scan(d) or []:
+                if n.ct == "Edit" and n.visible and n.aid in ("1001", "1148"):      # ô "File name" của hộp Lưu / Mở chuẩn Windows
+                    o = (d, n)
+        if not o:
+            raise LoiLai("Chưa thấy hộp thoại chọn file của Windows. Bấm nút Xuất / Import / … trước.")
+        p = self.run.dir / "tep" / ten
+        p.parent.mkdir(exist_ok=True)
+        luu = o[1].aid == "1001"
+        if not luu and not p.exists():
+            raise LoiLai("Không có file %s trong lượt chạy này. Đang có: %s." % (ten, ", ".join(sorted(x.name for x in p.parent.iterdir())) or "chưa có file nào"))
+        if luu and p.exists():
+            raise LoiLai("Đã có file %s, đặt tên khác." % ten)
+        if not self.es.set_field(o[1].wrap(), str(p)):
+            raise RuntimeError("Không điền được tên file vào hộp thoại")
+        b = self.es.dialog_button(o[0], ("save", "lưu", "open", "mở"))
+        if b is None:
+            raise RuntimeError("Không thấy nút Save / Open của hộp thoại")
+        self.es.click(b)
+        for _ in range(20):
+            if not luu or p.exists():
+                break
+            time.sleep(0.5)
+        return [("Lưu file " if luu else "Mở file ") + ten + ("" if not luu or p.exists() else " (chưa thấy file trên đĩa)")]
+
+    # ---------- kết luận
+    def _dang_hien(self):
+        """Mọi chữ đang hiện trên màn hình (để kiểm chứng căn cứ Antigravity nêu)."""
+        out, w = [], getattr(self.run, "web", None)
+        if w and w.page:
+            out.append(w.chu())
+        if self.es.main is not None:
+            for root in self.es.roots():
+                out.append(root.window_text())
+                for n in uia_scan(root) or []:
+                    if n.visible and not self._mat(n):
+                        out += [n.name, n.val]
+            out.append(self.es.status_msg())
+        return "\n" + "\n".join(norm_label(x) for x in out if x) + "\n"
+
+    def f_ket_qua(self, a):
+        """a: {muc, ket_luan: dat | loi | chua_kiem, thay, bang_chung: [chữ đang hiện], mong_doi}."""
+        i = self.muc(a)
+        kl, thay, bc = a.get("ket_luan"), str(a.get("thay") or "").strip(), [str(x).strip() for x in a.get("bang_chung") or [] if str(x).strip()]
+        g = self.nhom[i] if i < len(self.nhom) else "check"
+        rec = self.steps[i]
+        if kl not in ("dat", "loi", "chua_kiem"):
+            raise LoiLai("ket_luan: dat | loi | chua_kiem.")
+        if len(thay) < 8:
+            raise LoiLai("thay: viết một câu nói rõ đã thấy gì trên màn hình (hoặc vì sao chưa kiểm được).")
+        if kl == "dat" and rec["res"] == "bad" and any(b["kind"] == "step" and b["stepIndex"] == i and b["type"] == "ex" for b in self.run.bugs):
+            raise LoiLai("Mục này đã có lỗi hệ thống Edusoft, không đổi thành đạt.")
+        thieu = []
+        if bc:
+            man = self._dang_hien()
+            thieu = [x for x in bc if norm_label(x) not in man]
+        if thieu:
+            raise LoiLai("Không thấy trên màn hình lúc này: %s. Gọi xem, đưa màn hình về đúng chỗ rồi chép nguyên văn chữ đang hiện." % "; ".join('"%s"' % x[:80] for x in thieu[:4]))
+        if kl == "dat" and g in ("check", "reg") and not bc and not self.da_so.get(i):
+            raise LoiLai("Mục này là kết quả cần đạt: cần bang_chung (chữ / số đang hiện) hoặc một lệnh so đã chạy được cho mục này (row_check, expect, absent, time_check, web_row…).")
+        if kl == "dat" and g not in ("check", "reg") and not bc and not self.da_lam.get(i):
+            raise LoiLai("Chưa làm lệnh nào cho mục này.")
+        if kl == "loi" and not bc and not self.da_lam.get(i):
+            raise LoiLai("Báo lỗi cần bang_chung hoặc đã làm thao tác của mục này.")
+        if kl != "chua_kiem":
+            s = self.run.shot("%s-ket-qua" % self.nhan(i).lower())
+            if s and s not in rec["shots"]:
+                rec["shots"].append(s)
+        self._ghi(i, {"dat": "ok", "loi": "bad", "chua_kiem": "skip"}[kl], thay + ((" · Thấy: " + "; ".join(bc)) if bc else "") + ((" · Máy đã so: " + "; ".join(self.da_so[i])) if self.da_so.get(i) and kl == "dat" else ""), "Antigravity")
+        self.run.bugs = [b for b in self.run.bugs if not (b["kind"] == "step" and b["stepIndex"] == i and b["type"] == "func")]      # kết luận lại: bỏ lỗi ghi ở lần trước
+        if kl == "loi":
+            self.run.bugs.append(dict(kind="step", stepIndex=i, stepText=self.text[i], type="func", action="Kiểm tra", expectedData=str(a.get("mong_doi") or self.text[i])[:600], actualData=thay[:600], shots=list(rec["shots"])))
+        return {"con_lai": [k + 1 for k, s in enumerate(self.steps) if not s["res"]]}
+
+    def _ghi(self, i, res, note, ai):
+        rec = self.steps[i]
+        rec.update(res=res, note=("%s: %s" % (ai, note))[:700], at=now_iso(), sec=round(time.time() - rec.get("_t", time.time()), 1), by=ai)
+        self.run.say("%s: %s — %s" % (self.nhan(i), {"ok": "ĐẠT", "bad": "LỖI", "skip": "CHƯA KIỂM"}[res], rec["note"][:200]))
+        CAP.at("step", i, self.text[i])
+
+    def f_nho_nguoi(self, a):
+        """a: {muc, viec} – việc phải do người test làm / nhìn (mẫu in, hình ảnh, thao tác không được phép)."""
+        i = self.muc(a)
+        viec = str(a.get("viec") or "").strip()
+        if len(viec) < 8:
+            raise LoiLai("viec: viết rõ người test cần làm gì hoặc nhìn gì.")
+        r = self.run.ask_manual("%s · %s" % (self.sc["code"], self.nhan(i)), viec[:600])
+        g = self.nhom[i] if i < len(self.nhom) else "check"
+        if g in ("check", "reg"):
+            s = self.run.shot("%s-nguoi-test" % self.nhan(i).lower())
+            if s:
+                self.steps[i]["shots"].append(s)
+            self._ghi(i, {"ok": "ok", "bad": "bad"}.get(r, "skip"), viec, "Người test xem và chọn")
+            if r == "bad":
+                self.run.ask_error(self.steps[i], self.nhan(i), "step", i, self.text[i])
+            return {"nguoi_test": {"ok": "đạt", "bad": "lỗi"}.get(r, "bỏ qua"), "ghi_chu": "Đã ghi kết quả mục %d theo người test." % (i + 1)}
+        self.da_lam.setdefault(i, []).append("tay: " + viec)
+        return {"nguoi_test": {"ok": "đã làm xong", "bad": "báo lỗi", "skip": "không làm"}.get(r, "không làm")}
+
+    def f_xong(self, a):
+        con = [k + 1 for k, s in enumerate(self.steps) if not s["res"]]
+        if con and not a.get("van_dung"):
+            raise LoiLai("Còn mục chưa kết luận: %s. Kiểm tiếp, hoặc ghi chua_kiem kèm lý do cho từng mục." % ", ".join(map(str, con)))
+        if a.get("tom_tat"):
+            self.run.notes.append(str(a["tom_tat"])[:1000])
+            self.run.say("Antigravity tóm tắt: " + str(a["tom_tat"])[:600])
+        self.het = True
+        return {}
 
 
 class Cum:

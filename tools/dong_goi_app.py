@@ -29,7 +29,7 @@ DATA_MAU = ("members", "settings", "videoScripts")  # dùng chung; kịch bản 
 def ds_ma():
     """[(đường dẫn trong app/, bytes)]."""
     out = []
-    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "plan_rules.py", "ilspy.py", "agy.py", "acs_mcp.py", "doc_nguoc.py"):
+    for f in ("server.py", "app_update.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "plan_rules.py", "ilspy.py", "agy.py", "agy_lai.py", "bao_cao.py", "acs_mcp.py", "doc_nguoc.py"):
         out.append((f, (ROOT / f).read_bytes()))
     for p in sorted((ROOT / "kb").rglob("*")):              # KB đi kèm app – server.app_kb() chép ra KB ghi được của app
         rel = p.relative_to(ROOT / "kb").as_posix()
