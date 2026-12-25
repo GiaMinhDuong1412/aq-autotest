@@ -15343,16 +15343,8 @@ if(typeof module!=='undefined')module.exports=PLAN;
     renderRunner();}
   document.addEventListener('input',function(e){if(e.target&&e.target.id==='brDir')KIT.dir=e.target.value;});
   document.addEventListener('click',function(e){var b=e.target.closest('button[data-br]');if(!b||b.disabled)return;var a=b.getAttribute('data-br');
-<<<<<<< web/console-claudeai.html
     if(a==='check'){brCheck(true);}else if(a==='sync'){brSync(true);}else if(a==='kn'){knDownload();}});
-  async function importRun(res,getFile){var notes=[];
-=======
-    if(a==='check'){brCheck(true);}else if(a==='sync'){brSync(true);}
-    else if(a==='dir'||a==='install'){var el=document.getElementById('brKitDir'),v=el?el.value.trim():'';if(!v){BR.code='Nhập đường dẫn thư mục bộ test.';renderRunner();return;}
-      MCP.callTool(BRS,a==='dir'?'set_kit_dir':'install',{dir:v},{cache:false}).then(function(){if(SC.rnCol&&SC.me)SC.rnCol.doc(SC.me).update({installDir:v,updatedAt:new Date().toISOString()}).catch(function(){});KIT.msg=a==='dir'?'Đã lưu thư mục bộ test.':'Đã chép bộ test vào '+v+'. Chạy cai-dat.bat (quyền admin) trong thư mục đó một lần để cài Python, thư viện và Agent.';brCheck(true);},
-        function(e){BR.code=brErr(e);renderRunner();});}});
   async function importRun(res,getFile){var notes=[];if(res.scenarioCode==='KIEM-AN')return {r:'bo',note:''};   /* bài kiểm tra chạy ẩn: kết quả ở status.kiemAn, không phải lượt test */
->>>>>>> web/index.html
         var it=byId(res.scenarioId)||SC.items.filter(function(x){return x.product===(res.product||'edusoft')&&x.code===res.scenarioCode;})[0],tmp=false;
         var vid=null;if(!it&&(vid=vhByScen(res.scenarioCode))){tmp=true;it={id:res.scenarioId,code:res.scenarioCode,title:res.scenarioTitle||vid.title,product:vid.product==='netweb'?'netweb':'edusoft',module:vid.folder||'',menu:'',version:DEFAULT_VERSION};} /* kịch bản video tạm VID-<mã> (trang Video HDSD) */
         if(!it){var rq=(RT.list||[]).filter(function(x){return x.adhoc&&(x.scenarioId===res.scenarioId||x.scenarioCode===res.scenarioCode);})[0]; /* kịch bản tạm ACS-<case> chạy từ plan test – không nằm trong danh sách kịch bản */

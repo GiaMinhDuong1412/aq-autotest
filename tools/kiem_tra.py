@@ -68,6 +68,8 @@ for _t, _n, _c in _p:
     _o = _c.communicate()[0].decode("utf-8", "replace")
     if _c.returncode:
         loi.append("%s (python tools/%s):\n%s" % (_n, _t, _o[-1500:]))
+if re.search(r"^(<{7}|>{7}) ", (ROOT / "web" / "console-claudeai.html").read_text("utf-8"), re.M):
+    loi.append("web/console-claudeai.html còn dấu xung đột khi gộp")
 import plan_rules  # noqa: E402  – trang phải nhúng đúng plan_rules.py + web/plan-rules.js
 _pj = (ROOT / "web" / "plan-rules.js").read_text("utf-8")
 if plan_rules.nhung(_h) != _h or '<script id="plan-js">\n' + _pj + "</script>" not in _h:
