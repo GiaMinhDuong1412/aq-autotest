@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 loi = []
-for f in ["server.py", "app_update.py", "aq-console-server.py", "kit/aqrun.py", "kit/aq-agent.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "plan_rules.py", "ilspy.py", "acs_mcp.py", "doc_nguoc.py"] + \
+for f in ["server.py", "app_update.py", "aq-console-server.py", "kit/aqrun.py", "kit/aq-agent.py", "kb_graph.py", "mcp_server.py", "aq_mcp.py", "code_case.py", "plan_rules.py", "ilspy.py", "agy.py", "acs_mcp.py", "doc_nguoc.py"] + \
         [p.relative_to(ROOT).as_posix() for p in (ROOT / "tools").glob("*.py")]:
     try:
         py_compile.compile(str(ROOT / f), doraise=True)

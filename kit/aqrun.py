@@ -4199,6 +4199,8 @@ class Run:
                     # lưới đã lọc xong mà không còn dòng nào → chắc chắn "chưa có", khỏi chờ đủ 6 giây
                     raise LookupError("Không thấy dòng \"%s\" (cột %s) trong danh sách" % (value, col))
                 if time.time() > end:
+                    if self.sc.get("code") == "KIEM-AN" and not self.grid_empty(y):      # bài kiểm tra chạy ẩn: gõ mã không có mà lưới vẫn đủ dòng = chữ chưa vào ô lọc
+                        raise RuntimeError("Gõ vào ô lọc cột %s không có tác dụng khi chạy ẩn" % col)
                     raise LookupError("Không thấy dòng \"%s\" (cột %s) trong danh sách" % (value, col))
                 time.sleep(0.4)
         el = es.element_with_text(value)              # không ghi cột: chỉ tìm trong các dòng đang hiện
@@ -6783,14 +6785,15 @@ def edusoft_running():
         return False
 
 
-KIEM_AN = {"id": "kiem-an", "code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [],
+KIEM_AN = {"id": "kiem-an", "code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ/ Danh mục lớp", "scriptReady": True, "altFlows": [],
            "steps": ["Mở màn hình, chỉ xem", "Gõ vào ô lọc của lưới (không đổi dữ liệu)", "Tắt màn hình"]}
 
 
 def chay_an(scs):
     """Lượt này có chạy ẩn không: console bật / tắt rõ ràng thì theo console, chưa chọn thì bật khi máy này đã kiểm tra đạt.
     Quay video, test web thì chạy như thường (video cần màn hình thật; trình duyệt test không dùng chuột thật)."""
-    if os.name != "nt" or VIDEO_ON or any(s.get("webUrl") or s.get("noEdusoft") or s.get("kind") == "video" for s in scs):
+    if os.name != "nt" or VIDEO_ON or any(
+            s.get("noEdusoft") or s.get("kind") == "video" or any(str(c).startswith("web") for b in s.get("auto") or [] for c in (b if isinstance(b, list) else [b])) for s in scs):
         return False
     v = CFG.get("chayNen")
     if v is None:
@@ -6808,7 +6811,7 @@ def kiem_an(menu):
         stop_run("Edusoft đang mở – đóng Edusoft rồi bấm kiểm tra lại.")
     sc = dict(KIEM_AN, menu=menu or KIEM_AN["menu"])
     ten = menu_segs(sc["menu"])[-1]
-    sc["auto"] = [["menu: " + sc["menu"], "shot: buoc-1"], ["absent: ZZ99 @ Mã SV|Mã sinh viên", "shot: buoc-2"], ["close: " + ten]]
+    sc["auto"] = [["menu: " + sc["menu"], "shot: buoc-1"], ["absent: ZZ99 @ Mã lớp|Mã SV", "shot: buoc-2"], ["close: " + ten]]
     (BASE / "scenarios").mkdir(exist_ok=True)
     f = BASE / "scenarios" / "KIEM-AN.json"
     f.write_text(json.dumps(sc, ensure_ascii=False, indent=1), "utf-8")

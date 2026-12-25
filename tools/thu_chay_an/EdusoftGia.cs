@@ -1,6 +1,10 @@
 // Edusoft giả để thử chạy ẩn trên CI: đăng nhập, tab, cây chức năng, màn hình có lưới + dòng lọc, hộp thông báo, phím tắt.
 // Mọi việc nhận được ghi vào nhat-ky.txt cạnh file .exe – bài thử so với nhật ký này.
 using System; using System.Drawing; using System.IO; using System.Text; using System.Windows.Forms;
+class Luoi : DataGridView {   // như lưới DevExpress: End trong ô lọc là về cuối chữ, không nhảy sang cột cuối
+  protected override bool ProcessDataGridViewKey(KeyEventArgs e) { return e.KeyCode != Keys.End && base.ProcessDataGridViewKey(e); }
+  protected override bool ProcessDialogKey(Keys k) { return (k & Keys.KeyCode) != Keys.End && base.ProcessDialogKey(k); }
+}
 static class P {
   public static void Ghi(string s) { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nhat-ky.txt"), s + "\n", new UTF8Encoding(false)); }
   [STAThread] static void Main() { Application.EnableVisualStyles(); Application.Run(new DangNhap()); }
@@ -36,7 +40,7 @@ class Chinh : Form {
     P.Ghi("mo " + ten);
     var tp = new TabPage(ten); mdi.TabPages.Add(tp); mdi.SelectedTab = tp;
     var tren = new Panel { Dock = DockStyle.Top, Height = 40 };
-    var g = new DataGridView { Dock = DockStyle.Fill, AllowUserToAddRows = false, EditMode = DataGridViewEditMode.EditOnEnter, RowHeadersVisible = false };
+    var g = new Luoi { Dock = DockStyle.Fill, AllowUserToAddRows = false, EditMode = DataGridViewEditMode.EditOnEnter, RowHeadersVisible = false };
     g.Columns.Add("ma", "Mã SV"); g.Columns.Add("ten", "Họ tên"); g.Columns[1].Width = 220;
     Action<string> loc = v => { P.Ghi("loc [" + v + "]"); while (g.Rows.Count > 1) g.Rows.RemoveAt(1);
       foreach (var x in new[] { "SV001|An", "SV002|Bình", "SV003|Chi" }) if (v == "" || x.StartsWith(v)) g.Rows.Add(x.Split('|')); };

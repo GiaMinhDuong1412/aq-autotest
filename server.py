@@ -641,7 +641,11 @@ def k_status(a):
         cfg = {k: c.get(k) for k in ("exe", "account", "machine", "env", "kitVersion")}
     except Exception:
         pass
-    return {"kitDir": str(base), "kitVersion": kit_version(base), "config": cfg, "agent": {"running": agent_running(), "log": log},
+    try:
+        an = json.loads((base / "kiem-an.json").read_text("utf-8"))
+    except Exception:
+        an = None
+    return {"kitDir": str(base), "kitVersion": kit_version(base), "config": cfg, "kiemAn": an, "agent": {"running": agent_running(), "log": log},
             "computer": os.environ.get("COMPUTERNAME", ""), "local": True, "setup": setup_state(base),
             "scenarios": sorted(p.stem for p in (base / "scenarios").glob("*.json")) if (base / "scenarios").is_dir() else []}
 
@@ -989,6 +993,73 @@ def k_ilspy(a):
         raise RuntimeError(str(e))
 
 
+AGY = {"id": "", "ai": "", "chay": False, "luc": 0, "kq": None, "loi": "", "p": {}, "huy": False}
+
+
+def _man_hinh_cua(ten, noi):
+    try:
+        return mcp_server.t_man_hinh(sys.modules[__name__], {"tim": ten, "noi": noi})["ket_qua"] if mcp_server else []
+    except Exception:
+        return []
+
+
+def k_agy(a):
+    """Antigravity phân tích case (agy.py). act: status | dang_nhap | xem {text} | chay {id, text} | theo_doi {id} | huy.
+    Kết quả lưu thành plan nháp của người đang dùng (retestDrafts) – cùng chỗ với plan Claude Desktop soạn."""
+    import agy
+    act = a.get("act") or "status"
+    if act == "status":
+        return dict(agy.trang_thai(), chay=AGY["id"] if AGY["chay"] else "")
+    if act == "huy":
+        p = AGY["p"].get("p")
+        if AGY["chay"] and p and p.poll() is None:      # chỉ dừng đúng tiến trình agy do app mở
+            AGY["huy"] = True
+            p.kill()
+        return {"ok": True}
+    dm = mcp_server.catalog_all(sys.modules[__name__])["menus"] if mcp_server else []
+    text = str(a.get("text") or "")[:60000]
+    try:
+        if act == "dang_nhap":
+            agy.dang_nhap()
+            return {"ok": True}
+        if act == "xem":
+            return agy.phan_tich(text, dm, _man_hinh_cua, LOCAL / "agy", chi_xem=True)
+    except agy.LoiAgy as e:
+        raise RuntimeError(str(e))
+    cid = str(a.get("id") or "").strip()
+    if not re.match(r"^\d{1,10}$", cid):
+        raise ValueError("Mã case phải là số")
+    if act == "theo_doi":
+        if (AGY["id"], AGY["ai"]) != (cid, cur_uid()):
+            return {"chay": False, "loi": "Lượt phân tích này không còn – bấm Phân tích lại."}
+        if AGY["chay"]:
+            return {"chay": True, "giay": int(time.time() - AGY["luc"])}
+        if AGY["loi"]:
+            return {"chay": False, "loi": AGY["loi"]}
+        k, now = AGY["kq"], datetime.datetime.now(datetime.timezone.utc).isoformat()
+        n = {i["noi"] for i in k["items"]}
+        doc = {"caseId": cid, "platform": "edusoft" if n & {"edusoft", "mau-in"} else next(iter(n & {"web", "app", "api"}), "edusoft"), "kind": "", "env": "", "items": k["items"],
+               "why": k["why"], "by": "antigravity", "at": now, "updatedAt": now, "inputs": k["inputs"], "hoi": k["hoi"], "bo": k["bo"], "bu": k["bu"], "giay": k["giay"]}
+        with LOCK:
+            save_my("retestDrafts", my_case_id("retestDrafts", cid), doc)
+        return {"chay": False, "doc": doc}
+    if act != "chay" or len(text) < 80:
+        raise ValueError("Chưa đọc được nội dung case – mở case trên ACS rồi thử lại.")
+    with LOCK:
+        if AGY["chay"]:
+            raise RuntimeError("Antigravity đang phân tích case #%s – mỗi lúc một case." % AGY["id"])
+        AGY.update(id=cid, ai=cur_uid(), chay=True, luc=time.time(), kq=None, loi="", p={}, huy=False)
+
+    def chay():
+        try:
+            AGY["kq"] = agy.phan_tich(text, dm, _man_hinh_cua, LOCAL / "agy", giu=AGY["p"])
+        except Exception as e:                          # luồng nền: báo ra trang
+            AGY["loi"] = "Đã dừng." if AGY["huy"] else str(e)[:600] or type(e).__name__
+        AGY["chay"] = False
+    threading.Thread(target=chay, daemon=True).start()
+    return {"chay": True, "giay": 0}
+
+
 def k_tfs_moi(a):
     """Code vừa đẩy lên TFS: đọc thẳng TFS lúc gọi (GET), không qua bản lưu."""
     import code_case
@@ -998,7 +1069,7 @@ def k_tfs_moi(a):
         return {"loi_doc": str(e)}
 
 
-KIT_TOOLS = {"doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+KIT_TOOLS = {"agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,
