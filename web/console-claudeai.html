@@ -7541,6 +7541,7 @@ LAI_XEM = re.compile(r"^(lọc|tìm|tìm kiếm|tra cứu|xem|xem trước|hiể
                      r"(\s+(thông tin|thông báo|lịch sử|dữ liệu|danh sách|báo biểu|báo cáo|kết quả|mẫu in|excel|file|ra excel|ra file|cấu trúc|cấu trúc mẫu in))*$", re.I)
 LAI_XOA = re.compile(r"xóa|xoá|delete|remove|thanh toán|khóa sổ|khoá sổ|hủy (đăng ký|kết quả|phiếu)|huỷ (đăng ký|kết quả|phiếu)", re.I)
 LAI_CAM = re.compile(r"^(đăng xuất|thoát|thoát khỏi chương trình|exit|log ?out|đổi mật khẩu|gửi mail.*)$", re.I)
+LAI_KHUNG = re.compile(r"^(close|đóng|minimize|maximize|restore|system|thu nhỏ|phóng to|x)$", re.I)      # nút trên thanh tiêu đề
 LAI_MK = re.compile(r"mật\s*khẩu|password|passwd|matkhau|\bpwd\b", re.I)
 LAI_PHIM = {"ENTER", "TAB", "F5", "UP", "DOWN", "PGUP", "PGDN", "HOME", "END"}
 LAI_LENH = {"menu", "menu_time", "close", "find_row", "click", "dclick", "type", "select", "choose", "date", "cell", "cellbtn", "fieldbtn", "save", "expect",
@@ -7700,6 +7701,15 @@ class Lai:
         except Exception:
             return False
 
+    def _tieu_de(self, nd):
+        """Nút X / thu nhỏ trên thanh tiêu đề cửa sổ chính: bấm vào là tắt cả Edusoft."""
+        if not LAI_KHUNG.match((nd.name or "").strip()) or self.es.main is None:
+            return False
+        try:
+            return nd.rect[1] < self.es.main.rectangle().top + 36
+        except Exception:
+            return True                                       # không đo được thì coi như nút tắt chương trình
+
     def _nhan_o(self):
         """AutomationId → nhãn (từ bảng nhãn của kịch bản; menu đang mở trước)."""
         out = {}
@@ -7737,6 +7747,7 @@ class Lai:
                 if mdi:
                     tab = [n.name for n in nodes if n.ct == "TabItem" and n.name and n.rect[1] >= mdi[1] - 60 and n.rect[3] <= mdi[1] + 40 and n.rect[0] >= mdi[0] - 5]
                     nodes = [n for n in nodes if n.inside(mdi) != (vung == "menu")]
+                nodes = [n for n in nodes if not self._tieu_de(n)]
             ds.append(dict(self._cua_so(nodes, tim, nhan, int(a.get("tu_dong") or 0)), ten=root.window_text(), loai="chinh" if chinh else "phu", tab=tab[:20]))
         r = {"cua_so": ds, "trang_thai": self.es.status_msg(), "menu": getattr(self.es, "last_menu", "") or ""}
         if phu and vung in ("menu", "chinh"):
@@ -7798,6 +7809,8 @@ class Lai:
         t = re.sub(r"\s*\(.*?\)$", "", norm_label(ten))
         if LAI_CAM.search(t):
             raise LoiLai("Nút \"%s\" không dùng khi test." % ten)
+        if LAI_KHUNG.match(t) and not self.es.dialogs() and (nd is None or self._tieu_de(nd)):
+            raise LoiLai("Tắt màn hình chức năng bằng lệnh \"close: Tên màn hình\", không bấm nút X.")
         if LAI_XOA.search(t):
             return "xoa"
         if t in ("có", "yes", "đồng ý", "tiếp tục", "ok"):     # trả lời hộp hỏi: xem hộp hỏi việc gì

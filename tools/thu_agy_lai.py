@@ -46,7 +46,7 @@ def nd(ct, ten, aid="", val="", rect=(10, 200, 60, 220), en=True):
 def quet(root):
     if root.handle == 2:
         return [nd("Text", "Bạn có chắc chắn muốn xóa dòng này?"), nd("Button", "Có"), nd("Button", "Không")]
-    l = [nd("TabItem", "Danh mục lớp", rect=(110, 100, 200, 115)), nd("Button", "Sinh viên học kỳ", rect=(10, 40, 60, 60)), nd("Button", "Lưu"), nd("Button", "Lọc dữ liệu"), nd("Button", "Xóa"), nd("Button", "Đăng xuất"),
+    l = [nd("TabItem", "Danh mục lớp", rect=(110, 100, 200, 115)), nd("Button", "Sinh viên học kỳ", rect=(10, 40, 60, 60)), nd("Button", "Lưu"), nd("Button", "Lọc dữ liệu"), nd("Button", "Xóa"), nd("Button", "Đăng xuất"), nd("Button", "Close", rect=(880, 5, 900, 25)), nd("Button", "Close", "tabX", rect=(200, 102, 212, 114)),
          nd("Edit", "", "txtGhiChu", TT["ghichu"]), nd("Edit", "Mật khẩu", "txtMatKhau", "BiMat#77"), nd("HeaderItem", "Mã SV"), nd("HeaderItem", "Niên khóa"), nd("Text", "Liên hệ mau@truong.edu.vn")]
     for i, (a, b, c) in enumerate(SV):
         for k, (t, v) in enumerate((("Mã SV", a), ("Họ tên", b), ("Lớp", c), ("Niên khóa", "2025-2029"))):
@@ -58,7 +58,7 @@ aqrun.uia_scan = quet
 
 
 class ES:
-    main = types.SimpleNamespace(handle=1, window_text=lambda: "EduSoft.NET")
+    main = types.SimpleNamespace(handle=1, window_text=lambda: "EduSoft.NET", rectangle=lambda: types.SimpleNamespace(top=0))
     ui_map = {"SV / Danh mục lớp": [["Ghi chú", "txtGhiChu"]]}
     last_menu = "SV / Danh mục lớp"
 
@@ -66,7 +66,7 @@ class ES:
         return ([types.SimpleNamespace(handle=2, window_text=lambda: "Xác nhận")] if TT["hop"] else []) + [self.main]
 
     def mdi_rect(self, nodes):
-        return (100, 100, 900, 700) if False else (0, 90, 900, 700)
+        return (0, 90, 900, 700)
 
     def status_msg(self):
         return TT["status"]
@@ -155,10 +155,13 @@ dung("xem: menu", any(x["t"] == "Sinh viên học kỳ" for x in L.f_xem({"vung"
 m = L.f_xem({})
 ma = {x["t"] or x["nhan"]: x.get("r") for x in m["cua_so"][0]["pt"]}
 dung("xem: mật khẩu không ra", "BiMat" not in json.dumps(m, ensure_ascii=False))
+dung("xem: không đưa nút X của cửa sổ chính", not any(x["t"] == "Close" for x in L.f_xem({"vung": "menu"})["cua_so"][0]["pt"]))
+m = L.f_xem({})
+ma = {x["t"] or x["nhan"]: x.get("r") for x in m["cua_so"][0]["pt"]}
 dung("xem: 2 dòng lưới, đủ cột", [len(d["o"]) for d in m["cua_so"][0]["dong"]] == [4, 4])
 lam = lambda muc, *l: L.f_lam({"muc": muc, "lenh": list(l)})["da_lam"]
 for l, tu in (("bam: @" + ma["Đăng xuất"], "không dùng"), ("nhap: @" + ma["Mật khẩu"] + " = x", "mật khẩu"), ("powershell: dir", "Không có lệnh"), ("key: {ESC}", "Chỉ dùng phím"), ("key: %{F4}", "Chỉ dùng phím"),
-              ("bam: @e999", "không còn"), ("click: Thoát", "không dùng"), ("tep: ../../a.xlsx", "tên file"), ("type: Mật khẩu = 1", "mật khẩu"), ("type: Ghi chú = [MK1]", "đã che")):
+              ("bam: @e999", "không còn"), ("click: Thoát", "không dùng"), ("click: Close", "không bấm nút X"), ("tep: ../../a.xlsx", "tên file"), ("type: Mật khẩu = 1", "mật khẩu"), ("type: Ghi chú = [MK1]", "đã che")):
     x = lam(1, l)[0]
     dung("chặn " + l, not x["ok"] and tu in x["loi"], x)
 dung("chặn thì không bấm gì", TT["luu"] == TT["xoa"] == 0)

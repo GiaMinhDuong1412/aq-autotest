@@ -31,6 +31,23 @@ r=tk.Tk();r.title('NGUOI DUNG');r.geometry('300x120+40+40');e=tk.Entry(r);e.pack
 e.bind('<Key>',lambda v:open('phim-nguoi-dung.txt','a').write(repr(v.keysym)+'\\n'));r.bind('<Button>',lambda v:open('phim-nguoi-dung.txt','a').write('chuot\\n'));r.mainloop()"""], cwd=str(d))
 time.sleep(3)
 u.SetCursorPos(333, 222)
+
+
+def truoc():
+    h = u.GetForegroundWindow()
+    b = ctypes.create_unicode_buffer(200)
+    u.GetWindowTextW(h, b, 200)
+    return h, b.value
+
+
+for _ in range(10):                                        # máy CI đôi khi để cửa sổ của chính nó nằm trước từ đầu → thu nhỏ, đưa cửa sổ người dùng lên rồi mới đo
+    if truoc()[1] == "NGUOI DUNG":
+        break
+    print("Đang nằm trước:", truoc()[1])
+    u.ShowWindow(truoc()[0], 6)
+    u.SetForegroundWindow(u.FindWindowW(None, "NGUOI DUNG"))
+    time.sleep(0.5)
+print("Cửa sổ trước khi đo:", truoc()[1])
 do = {"chuot": set(), "cua_so": {}, "dung": False}
 
 
@@ -177,6 +194,7 @@ for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc
 k2 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
 k2 = next((r for r in k2 if r["scenarioCode"] == "THU-LAI"), {"steps": []})
 can(not lai["loi"] and [x["res"] for x in k2["steps"]] == ["ok", "ok", "skip"], "Antigravity lái trên desktop ẩn: %s %s" % (kq2, lai["loi"]))
+can(not any(x["t"] == "Maximize" for t, a, r in lai["ra"] if t == "xem" for w in r["cua_so"] for x in w["pt"]), "không đưa nút của thanh tiêu đề")
 can(any("ghi chu [AUTO lai]" in x for x in nk), "gõ theo mã phần tử tới đúng ô")
 can(lai.get("bia", {}).get("ok") is False, "căn cứ không có trên màn hình bị trả về")
 can(not (d / "kit/lai.json").exists(), "dọn lai.json")
