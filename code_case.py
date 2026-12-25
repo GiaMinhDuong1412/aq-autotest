@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Đọc CODE ĐÃ SỬA của một case: case ACS → nhánh / pull request trên TFS → file đổi → màn hình / menu ảnh hưởng → gợi ý cần test gì.
 
-  python code_case.py 65649 [--link <url pull request>…] [--json]          (cloud / dòng lệnh: cần biến môi trường TFS_TOKEN)
+  python code_case.py 65649 [--link <url pull request>…] [--ph=KSDG] [--ban=2026.12O.07] [--json]          (cloud / dòng lệnh: cần biến môi trường TFS_TOKEN)
   Trong app: gọi qua cầu nối desktop/src/mcp-relay.js (phiên TFS của người dùng – cửa sổ "Mở PR trong app"), không lưu mật khẩu.
 
 CHỈ ĐỌC (GET). Không Approve / Complete, không ghi file source ra đĩa; bỏ qua *.config, che dòng giống mật khẩu / chuỗi kết nối.
@@ -25,7 +25,8 @@ TFS = os.environ.get("TFS_BASE") or "https://portal.aqtech.vn/tfs/AQ"
 REPOS = ("Source.NET", "AQNewWeb", "edunetcore")
 V = "api-version=4.1"
 CODE = (".cs", ".ts", ".tsx", ".js", ".html", ".cshtml", ".sql", ".resx", ".arb", ".json")
-BO_FILE = re.compile(r"\.config$|appsettings|connection|secret|\.env|package-lock|\.min\.js$|\.pfx$|\.snk$", re.I)
+BO_FILE = re.compile(r"\.config$|appsettings|connection|secret|\.env|package-lock|\.min\.js$|\.pfx$|\.snk$"
+                     r"|/_GenCode/|/Common/(?:All|File)Fields\.cs$|/libs\.msg\.ts$|\.g\.cs$", re.I)      # + file máy sinh từ CSDL (rất lớn, không nói lên màn hình nào đổi)
 BO_DONG = re.compile(r"password|passwd|mat_?khau|pwd\s*=|connection\s*string|data source\s*=|user id\s*=|api_?key|secret|token\s*[:=]\s*[\"']|bearer ", re.I)
 RE_PR = re.compile(r"/_git/([^/?#\s\"'<>]+)/pullrequest/(\d+)", re.I)
 MAX_FILE, MAX_DIFF = 40, 160
@@ -178,29 +179,23 @@ def _file(repo, path, commit):
         raise
 
 
-def doc_pr(pr):
-    """Các file đổi của PR (lần đẩy cuối) + diff gọn."""
-    r = "/_apis/git/repositories/%s/pullRequests/%d" % (_rid(pr["repo"]), pr["so"])
-    its = tfs_get(r + "/iterations?" + V)["value"]
-    if not its:
-        return []
-    it = its[-1]
-    ch = tfs_get(r + "/iterations/%d/changes?$top=500&%s" % (it["id"], V)).get("changeEntries", [])
-    sau = (it.get("sourceRefCommit") or {}).get("commitId")
-    truoc = (it.get("commonRefCommit") or it.get("targetRefCommit") or {}).get("commitId")
-    ds = [(c["item"]["path"], c.get("changeType", ""), c.get("originalPath")) for c in ch if (c.get("item") or {}).get("path")]
-
+def _doi(repo, ds):
+    """ds: [(path, changeType, đường dẫn cũ, [(commit trước, commit sau)…])] → file + diff gọn (nhiều commit sửa một file thì nối các diff)."""
     def mot(x):
-        p, loai, cu = x
+        p, loai, cu, cap = x
         f = {"file": p, "kieu": loai}
         if BO_FILE.search(p) or not p.lower().endswith(CODE):
             return f
+        d = []
         try:
-            a = "" if "add" in loai else _file(pr["repo"], cu or p, truoc)
-            b = "" if "delete" in loai else _file(pr["repo"], p, sau)
+            for k, (truoc, sau) in enumerate(cap):
+                a = "" if "add" in loai and k == 0 else _file(repo, (cu if k == 0 and cu else p), truoc)
+                b = "" if "delete" in loai and k == len(cap) - 1 else _file(repo, p, sau)
+                if len(a) + len(b) > 4_000_000:
+                    return dict(f, loi="file quá lớn, không so")
+                d += [y for y in difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=2)][2:]
         except LoiTfs as e:
             return dict(f, loi=str(e))
-        d = [y for y in difflib.unified_diff(a.splitlines(), b.splitlines(), lineterm="", n=2)][2:]
         d = [(y[:1] + " (dòng nhạy cảm – đã che)") if BO_DONG.search(y) else y[:220] for y in d]
         f["them"] = sum(y.startswith("+") for y in d)
         f["bot"] = sum(y.startswith("-") for y in d)
@@ -215,6 +210,60 @@ def doc_pr(pr):
     ds.sort(key=lambda x: bool(BO_FILE.search(x[0]) or not x[0].lower().endswith(CODE)))
     with ThreadPoolExecutor(6) as ex:
         return list(ex.map(mot, ds[:MAX_FILE])) + [{"file": x[0], "kieu": x[1]} for x in ds[MAX_FILE:]]
+
+
+RE_MA = re.compile(r"(?<![\d.])([4-9]\d{4})(?![\d.])")
+
+
+def loc_commit(cs, ma, nguoi=""):
+    """Chọn commit thuộc case trong một PR. cs: [{commitId, comment, parents, tac_gia}]. Bỏ commit gộp (≥ 2 parents), commit ghi mã case khác;
+    PR có commit ghi đúng mã case thì commit không ghi mã chỉ giữ khi cùng tác giả và PR không lẫn commit của case khác. → (giữ, bỏ)"""
+    ma, giu, bo = str(ma), [], []
+    dung = {c.get("tac_gia") for c in cs if ma in RE_MA.findall(c.get("comment") or "") and len(c.get("parents") or []) < 2}
+    lan = any(ma not in so for so in (set(RE_MA.findall(c.get("comment") or "")) for c in cs) if so)
+    for c in cs:
+        so = set(RE_MA.findall(c.get("comment") or ""))
+        if len(c.get("parents") or []) >= 2:
+            bo.append(dict(c, vi="commit gộp"))
+        elif so and ma not in so:
+            bo.append(dict(c, vi="của case " + ", ".join(sorted(so))))
+        elif not so and dung and (lan or c.get("tac_gia") not in dung):
+            bo.append(dict(c, vi="không ghi mã case"))
+        else:
+            giu.append(c)
+    return giu, bo
+
+
+def doc_pr(pr, ma):
+    """→ (file đổi + diff, thông tin lọc). Đọc từng commit của PR vì nhánh hay gộp sẵn code của case khác."""
+    goc = "/_apis/git/repositories/%s" % _rid(pr["repo"])
+    cs = tfs_get(goc + "/pullRequests/%d/commits?$top=300&%s" % (pr["so"], V))["value"]
+
+    def cha(c):
+        o = {"commitId": c["commitId"], "comment": c.get("comment") or "", "tac_gia": (c.get("author") or {}).get("email") or (c.get("author") or {}).get("name")}
+        if re.match(r"\s*(?:Merge (?:branch|remote|commit|pull)|Merged PR \d+)", o["comment"]):
+            o["parents"] = ["", ""]                                   # chữ do git / TFS tự ghi – khỏi hỏi từng commit
+        else:
+            o["parents"] = tfs_get(goc + "/commits/%s?%s" % (c["commitId"], V)).get("parents") or []
+        return o
+    with ThreadPoolExecutor(6) as ex:
+        giu, bo = loc_commit(list(ex.map(cha, cs)), ma)
+    tt = {"commit": len(giu), "bo_commit": len(bo), "bo_vi": list(dict.fromkeys(x["vi"] for x in bo))[:6]}
+    giu = giu[:30][::-1]                                              # TFS trả mới → cũ; đọc theo thứ tự làm
+
+    def doi(c):
+        return c, tfs_get(goc + "/commits/%s/changes?top=500&%s" % (c["commitId"], V)).get("changes") or []
+    ds = collections.OrderedDict()
+    with ThreadPoolExecutor(6) as ex:
+        for c, ch in ex.map(doi, giu):
+            for x in ch:
+                it = x.get("item") or {}
+                if it.get("path") and not it.get("isFolder") and it.get("gitObjectType") != "tree":
+                    k = ds.setdefault(it["path"], [it["path"], x.get("changeType", ""), x.get("sourceServerItem"), []])
+                    if "delete" in x.get("changeType", "") and "delete" not in k[1]:
+                        k[1] = x["changeType"]
+                    k[3].append(((c["parents"] or [""])[0], c["commitId"]))
+    return _doi(pr["repo"], [tuple(x) for x in ds.values()]), tt
 
 
 # ------------------------------------------------------------------ code đổi → test gì
@@ -312,8 +361,23 @@ def phan_tich(files, menus, khung=None, web=()):
     return {"loai": list(loai.values()), "menu": list(menu.values())[:20], "trang_web": trang[:15], "trang_mo": vao[:8], "chu_moi": moi[:15], "chu_bo": bo[:15], "can_test": can}
 
 
-def doc_case(ma, links=(), menus=(), diff=True, khung=None, web=()):
-    """Kết quả gọn cho MCP / trang web."""
+CUNG_PH = {"KSDG": {"DGGD"}, "DGGD": {"KSDG"}, "QLTV": {"CSHP"}, "CSHP": {"QLTV"}, "LTHI": {"DIEM"}, "DMKT": {"HTQL"}}
+
+
+def lan_case(menu, menus, ph="", cua_case=()):
+    """Màn hình tìm được từ code có thuộc phân hệ / menu của case không? True = lẫn code case khác."""
+    if not menu or not (ph or cua_case):
+        return False
+    nhan = {str(ph).split("-")[0].strip().upper()}
+    nhan |= CUNG_PH.get(next(iter(nhan)), set())
+    k = lambda p: re.sub(r"\s*/\s*", "/", str(p).lower()).strip()
+    phan = {m["ma"]: m.get("ph") for m in menus}
+    cc = [k(x) for x in cua_case if x]
+    return not any(phan.get(m["ma"]) in nhan or any(k(m["duong_dan"]).startswith(c) or c.startswith(k(m["duong_dan"])) for c in cc) for m in menu)
+
+
+def doc_case(ma, links=(), menus=(), diff=True, khung=None, web=(), ph="", cua_case=(), ban_sua=""):
+    """Kết quả gọn cho MCP / trang web. ph = mã phân hệ của case, cua_case = menu case nêu, ban_sua = phiên bản Dev ghi (plan_rules.phien_ban)."""
     if not re.match(r"^\d{4,8}$", str(ma)):
         raise LoiTfs("Mã case phải là số")
     prs, loi = tim_pr(ma, links)
@@ -323,26 +387,36 @@ def doc_case(ma, links=(), menus=(), diff=True, khung=None, web=()):
     tat = []
     for pr in prs[-6:]:
         try:
-            fs = doc_pr(pr)
+            fs, tt = doc_pr(pr, ma)
         except LoiTfs as e:
             out["pr"].append(dict(pr, loi=str(e), file=[]))
             continue
-        tat += fs
+        rieng = phan_tich(fs, menus, khung, web)
+        tt["lan"] = lan_case(rieng["menu"], menus, ph, cua_case)
+        if tt["lan"]:
+            tt["ly_do"] = "PR lẫn code case khác, không dùng để phân tích"
+            tt["man_hinh_la"] = [m["duong_dan"] for m in rieng["menu"]][:5]
+        else:
+            tat += fs
         gon = []
         for f in fs:
             g = {k: v for k, v in f.items() if k != "_d"}
             if diff and f.get("_d"):
                 g["diff"] = "\n".join(f["_d"][:MAX_DIFF]) + ("\n… (còn %d dòng)" % (len(f["_d"]) - MAX_DIFF) if len(f["_d"]) > MAX_DIFF else "")
             gon.append(g)
-        out["pr"].append(dict(pr, file=gon))
+        out["pr"].append(dict(pr, file=gon, loc=tt))
     out["phan_tich"] = phan_tich(tat, menus, khung, web)
     cho = [p for p in out["pr"] if p["trang_thai"] == "active"]
     if not prs:
         out["ket_luan"] = "Chưa thấy nhánh / PR nào mang mã case %s trong 1000 PR gần nhất của mỗi repo." % ma
+    elif ban_sua:
+        out["ket_luan"] = "Dev ghi bản có sửa: %s. Bản test phải từ bản này trở lên." % ban_sua + (" (%d PR chưa merge – bản đó có thể được build riêng.)" % len(cho) if cho else "")
     elif cho:
-        out["ket_luan"] = "%d PR chưa merge (%s) – bản test có thể CHƯA có sửa này, hỏi Dev bản đã build." % (len(cho), ", ".join("%s #%d" % (p["repo"], p["so"]) for p in cho))
+        out["ket_luan"] = "Case chưa ghi phiên bản có bản sửa; %d PR chưa merge (%s). Hỏi Dev bản đã build." % (len(cho), ", ".join("%s #%d" % (p["repo"], p["so"]) for p in cho))
     else:
-        out["ket_luan"] = "Mọi PR đã đóng – kiểm bản test build sau %s." % max((p["dong"] or p["tao"]) for p in out["pr"]).replace("T", " ")
+        out["ket_luan"] = "PR đã đóng %s nhưng case chưa ghi phiên bản. Hỏi Dev bản đã build." % max((p["dong"] or p["tao"]) for p in out["pr"]).replace("T", " ")
+    if out["pr"] and all((p.get("loc") or {}).get("lan") for p in out["pr"]):
+        out["lan"] = True
     return out
 
 
@@ -353,8 +427,9 @@ def main():
     cat = json.load(open(cat, encoding="utf-8")) if os.path.exists(cat) else {}
     wf = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web", "web-catalog.json")
     web = json.load(open(wf, encoding="utf-8"))["trang"] if os.path.exists(wf) else []
+    o = {k: x.split("=", 1)[1] for x in sys.argv for k in ("ph", "ban") if x.startswith("--%s=" % k)}
     try:
-        d = doc_case(a[0], links, cat.get("menus") or [], "--json" in sys.argv, cat.get("khung"), web)
+        d = doc_case(a[0], links, cat.get("menus") or [], "--json" in sys.argv, cat.get("khung"), web, o.get("ph", ""), (), o.get("ban", ""))
     except LoiTfs as e:
         raise SystemExit(str(e))
     if "--json" in sys.argv:
@@ -363,6 +438,7 @@ def main():
     print("Case", d["ma_case"], "–", d["ket_luan"])
     for p in d["pr"]:
         print("  %s #%d [%s] %s\n    %s → %s" % (p["repo"], p["so"], p["trang_thai"], p["tieu_de"], p["nhanh"], p["vao"]))
+        print("    lọc:", json.dumps(p.get("loc") or {}, ensure_ascii=False))
         for f in p["file"]:
             print("    %-6s +%s -%s %s %s" % (f["kieu"], f.get("them", "?"), f.get("bot", "?"), f["file"], ", ".join(f.get("ham") or [])[:90]))
     for k, v in d["phan_tich"].items():

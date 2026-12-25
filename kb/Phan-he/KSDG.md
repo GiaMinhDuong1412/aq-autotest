@@ -40,6 +40,7 @@ Chuẩn bị form (form, thang đo, nhóm câu hỏi, câu hỏi) → kỳ đán
 
 ## Tạo ra
 - [[Ket qua khao sat|Kết quả khảo sát]]
+- [[Khao sat viec lam|Kết quả khảo sát việc làm sau tốt nghiệp]] (không cần nhóm học, cần người test xác nhận)
 
 ## Đưa sang
 - [[Ket qua khao sat|Kết quả khảo sát]] → [[DIEM]]

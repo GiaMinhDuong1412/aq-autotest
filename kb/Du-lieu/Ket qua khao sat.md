@@ -1,6 +1,6 @@
 ---
 loai: du-lieu
-ten: Kết quả khảo sát
+ten: Kết quả đánh giá môn học / giảng viên
 tang: 7
 tao_o: "[[KSDG]]"
 dung_o:
@@ -10,7 +10,7 @@ can_co:
   - "[[Vien chuc]]"
   - "[[DS SV hoc ky]]"
 la_dieu_kien_cho: []
-tu_khoa: "khảo sát|đánh giá|câu hỏi|form|đáp viên|thang đo"
+tu_khoa: "khảo sát(?! việc làm| sinh viên tốt nghiệp| SVTN)|đánh giá (môn học|giảng viên|giảng dạy|học phần)|câu hỏi|đáp viên|thang đo"
 tu_khoa_ph:
   - KSDG
   - DGGD
@@ -19,11 +19,13 @@ trang_thai: tu-tai-lieu
 aliases:
   - "Kết quả khảo sát"
 ---
-# Kết quả khảo sát
+# Kết quả đánh giá môn học / giảng viên
+
+> [!note] Khảo sát việc làm sau tốt nghiệp là dữ liệu khác, không cần nhóm học: xem [[Khao sat viec lam]].
 
 **Tạo ở** [[KSDG]] – `Khảo sát đánh giá/ … DS đáp viên → đáp viên trả lời trên web → Khai thác báo biểu/ In kết quả` · tầng 7 trong [[00 Logic nghiệp vụ]] (cần 13 loại dữ liệu có trước)
 
-## Muốn có Kết quả khảo sát thì phải có trước
+## Muốn có Kết quả đánh giá thì phải có trước
 - [[Nhom hoc|Nhóm học – kế hoạch giảng dạy học kỳ (nhóm tổ)]] – đánh giá theo nhóm học / giảng viên
 - [[Vien chuc|Viên chức / cán bộ giảng dạy]] – giảng viên được đánh giá
 - [[DS SV hoc ky|Danh sách sinh viên học kỳ]] – đáp viên
@@ -42,7 +44,7 @@ aliases:
 11. [[Quyet dinh sinh vien|Quyết định vào / ra sinh viên]] – tạo ở [[QLSV]] · menu [[Menu/Quyết định vào mới (S15.04)|Quyết định vào mới]]
 12. [[DS SV hoc ky|Danh sách sinh viên học kỳ]] – tạo ở [[QLSV]] · menu [[Menu/Danh sách sinh viên học kỳ (S12)|Danh sách sinh viên học kỳ]]
 13. [[Nhom hoc|Nhóm học – kế hoạch giảng dạy học kỳ (nhóm tổ)]] – tạo ở [[KHGD]] · menu [[Menu/Danh sách nhóm tổ (K81_1)|Danh sách nhóm tổ]]
-14. **Kết quả khảo sát** – tạo ở [[KSDG]]
+14. **Kết quả đánh giá môn học / giảng viên** – tạo ở [[KSDG]]
 
 ## Là điều kiện cho (có dữ liệu này mới có)
 - (không có dữ liệu nào phụ thuộc trực tiếp)
