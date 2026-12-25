@@ -2502,7 +2502,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.25-01"
+KIT_VERSION = "2026.12.25-02"
 from pathlib import Path
 
 
@@ -2743,6 +2743,11 @@ class Caption:
                         self._render()
                     elif a == "__close__":
                         self._act_clear()
+                    elif a == "__call__":
+                        try:
+                            b()
+                        except Exception as e:          # khung xem lỗi không được làm dừng popup
+                            print("(khung xem: %s)" % e)
                     elif a in ("__hide__", "__unhide__"):
                         r.attributes("-alpha", 0.0 if a == "__hide__" else 1.0)
                     elif a in ("__step__", "__bug__", "__err__"):
@@ -3514,6 +3519,8 @@ class Edusoft:
         khác đang nằm trên). → True nếu đã ẩn popup của bộ test (gọi CAP.hidden(False) sau khi bấm). Vẫn bị che → LookupError
         (trước đây bấm luôn theo toạ độ nên trúng phần tử khác)."""
         hid = False
+        if NEN:                                         # chạy ẩn: cú bấm gửi thẳng tới cửa sổ chứa phần tử, không có gì che
+            return hid
         end = time.time() + wait
         while True:
             b = self.blocker(el)
@@ -8413,14 +8420,12 @@ def bridge_diag(add):
     add("ok", "Cầu nối Claude app", "không cần – console chạy trên localhost (server.py nối thẳng thư mục bộ test)")
 
 
-# ---------------------------------------------------------------- main
-# ---------------------------------------------------------------- thử chạy trên desktop ẩn (chay-test.bat --thu-desktop-an)
-# Bước thử trước khi chuyển cả bộ test sang desktop ẩn: tạo desktop "AQTest" (CreateDesktop, không hiện lên màn hình người dùng),
-# chạy chính aqrun.py trên đó, mở Edusoft, thử từng cách gõ / bấm KHÔNG dùng bàn phím, chuột thật, chụp ảnh bằng PrintWindow.
-# Chỉ đăng nhập rồi mở một tab ribbon – không thêm/sửa/xóa dữ liệu. Không ghi mật khẩu vào báo cáo.
-HD_NAME = "AQTest"
-
-
+# ---------------------------------------------------------------- chạy ẩn: không chiếm chuột, bàn phím của người dùng
+# Edusoft và bộ test chạy trên một desktop riêng (CreateDesktop) – màn hình, chuột, phím của người dùng không bị đụng tới.
+# Trên desktop đó phím / chuột thật không tới được, nên mọi thao tác gửi thẳng vào cửa sổ (PostMessage), giống cách AutoHotkey ControlSend.
+#   Tiến trình ngoài (nen_ngoai): popup tiến trình + khung xem trực tiếp trên màn hình người dùng.
+#   Tiến trình trong (nen_trong): chạy kịch bản; các hàm gõ / bấm / chụp của pywinauto được thay bằng lớp Nen nên mã kịch bản giữ nguyên.
+# Hai bên nói chuyện qua cổng 127.0.0.1 có khoá ngẫu nhiên. Bước cần người làm: người test bấm / gõ ngay trong khung xem.
 _W32 = None
 
 
@@ -8470,15 +8475,6 @@ def _w32():
     return _W32
 
 
-def desk_name(h):
-    ctypes, W, u32, k32, g32 = _w32()
-    buf = ctypes.create_unicode_buffer(256)
-    n = W.DWORD()
-    if h and u32.GetUserObjectInformationW(h, 2, buf, ctypes.sizeof(buf), ctypes.byref(n)):   # UOI_NAME
-        return buf.value
-    return ""
-
-
 def pw_image(hwnd):
     """Ảnh một cửa sổ chụp bằng PrintWindow (chạy được cả khi cửa sổ nằm trên desktop không hiển thị).
     Trả về (ảnh PIL hoặc None, PrintWindow báo thành công, toạ độ cửa sổ)."""
@@ -8504,47 +8500,6 @@ def pw_image(hwnd):
         g32.DeleteDC(mdc)
         u32.ReleaseDC(None, sdc)
     return Image.frombuffer("RGB", (w, h), buf.raw, "raw", "BGRX", 0, 1), ok, (r.left, r.top)
-
-
-def pw_shot(hwnd, path):
-    """Chụp một cửa sổ vào file. Trả về (đã chụp, ảnh toàn đen)."""
-    img, ok, _ = pw_image(hwnd)
-    if img is None:
-        return False, True
-    img.save(path)
-    return ok, all(mx <= 12 for _, mx in img.getextrema())
-
-
-def hd_frame(path):
-    """Một khung hình của desktop ẩn: ghép ảnh mọi cửa sổ đang hiện đúng vị trí và thứ tự chồng
-    (EnumWindows trả từ trên xuống nên dán từ dưới lên). Ghi file tạm rồi thay để cửa sổ xem không đọc dở."""
-    ctypes, W, u32, k32, g32 = _w32()
-    from PIL import Image
-    hs = []
-    PROC = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
-    cb = PROC(lambda h, l: (hs.append(h) if u32.IsWindowVisible(h) and not u32.IsIconic(h) else None) or True)
-    u32.EnumWindows(cb, 0)
-    shots = []
-    for h in reversed(hs):
-        img, ok, xy = pw_image(h)
-        if img is not None and img.width >= 20 and img.height >= 15:
-            shots.append((img, xy))
-    if not shots:
-        return False
-    x0 = min(xy[0] for _, xy in shots)
-    y0 = min(xy[1] for _, xy in shots)
-    x1 = max(xy[0] + im.width for im, xy in shots)
-    y1 = max(xy[1] + im.height for im, xy in shots)
-    can = Image.new("RGB", (min(x1 - x0, 6000), min(y1 - y0, 4000)), (40, 44, 52))
-    for im, xy in shots:
-        can.paste(im, (xy[0] - x0, xy[1] - y0))
-    tmp = Path(str(path) + ".tmp")
-    can.save(tmp, "JPEG", quality=80)
-    try:
-        os.replace(tmp, path)
-    except OSError:
-        pass                     # cửa sổ xem đang đọc file – để lần sau
-    return True
 
 
 def viewer_place():
@@ -8578,333 +8533,685 @@ def viewer_place():
     return x + w - vw - 16, y + h - vh - 16, vw, vh, False
 
 
-def hd_viewer(poll, frame):
-    """Cửa sổ xem trực tiếp desktop ẩn (chỉ xem, không bấm được). poll() → (xong?, dòng đang làm).
-    Đóng cửa sổ không dừng phần thử. Trả về False nếu máy không có tkinter / Pillow ImageTk."""
-    try:
-        import tkinter as tk
-        import io
-        from PIL import Image, ImageTk
-    except Exception:
-        return False
-    x, y, w, h, side = viewer_place()
-    r = tk.Tk()
-    r.title("AQ Autotest – xem desktop ẩn \"%s\" (chỉ xem)" % HD_NAME)
-    r.geometry("%dx%d+%d+%d" % (w, h, x, y))
-    r.configure(bg="#14161c")
-    if side:                               # phóng to trên đúng màn hình phụ (đặt chỗ trước rồi mới phóng to)
-        r.update_idletasks()
-        r.after(150, lambda: r.state("zoomed"))
-    top = tk.Label(r, text="Đang chuẩn bị desktop ẩn…", anchor="w", bg="#1f2230", fg="#e8eaf0",
-                   font=("Segoe UI", 10), padx=10, pady=5)
-    top.pack(fill="x")
-    pic = tk.Label(r, bg="#14161c", fg="#8a93a6", text="Chưa có hình – đang mở Edusoft…", font=("Segoe UI", 11))
-    pic.pack(fill="both", expand=True)
-    st = {"m": None, "src": None, "key": None, "img": None, "end": None}
+NEN = False                      # True trong tiến trình chạy trên desktop ẩn
+VK = {"BACKSPACE": 8, "BS": 8, "TAB": 9, "ENTER": 13, "ESC": 27, "SPACE": 32, "PGUP": 33, "PGDN": 34, "END": 35, "HOME": 36, "LEFT": 37, "UP": 38,
+      "RIGHT": 39, "DOWN": 40, "INS": 45, "INSERT": 45, "DELETE": 46, "DEL": 46}
+VK.update({"F%d" % i: 111 + i for i in range(1, 13)})
 
-    def tick():
-        done, line = poll()
-        if st["end"] is None:
-            top.config(text=line or "Đang chạy…")
+
+def tach_phim(s, with_spaces=False):
+    """"^+e", "%{DOWN}", "{END}{BACKSPACE 3}abc" → [(ký tự | None, mã phím | None, {ctrl, shift, alt})] – cú pháp send_keys của pywinauto."""
+    out, mod, i = [], set(), 0
+    while i < len(s):
+        c = s[i]
+        i += 1
+        if c in "^+%":
+            mod.add({"^": "ctrl", "+": "shift", "%": "alt"}[c])
+            continue
+        n, ch, vk = 1, None, None
+        if c == "{":
+            j = s.index("}", i + 1)
+            ten = s[i:j]
+            i = j + 1
+            if " " in ten.strip() and ten.strip():
+                ten, n = ten.rsplit(None, 1)
+                n = int(n)
+            if ten.upper() in VK:
+                vk = VK[ten.upper()]
+            else:
+                ch = ten
+        elif c == "~" or c == "\n":
+            vk = 13
+        elif c == " " and not with_spaces:
+            continue
+        else:
+            ch = c
+        out += [(ch, vk, frozenset(mod))] * n
+        mod = set()
+    return out
+
+
+class Nen:
+    """Gõ / bấm / chụp bằng thông điệp cửa sổ. Không dùng SendInput, SetCursorPos, SetForegroundWindow."""
+    PHU = re.compile(r"^(button|menuitem|tabitem|treeitem|hyperlink|checkbox|splitbutton|radiobutton)$", re.I)      # loại được thử lại bằng UI Automation
+    GHI = re.compile(r"lưu|xóa|xoá|cập nhật|thực hiện|đồng bộ|thêm|import|chuyển|duyệt|khóa|khoá", re.I)            # nút đổi dữ liệu: chỉ bấm một lần
+    u = None
+    khung = None                 # khung đỏ quanh phần tử vừa thao tác, chỉ vẽ trên khung xem
+    ghi = []                     # cách thao tác khác thường, đưa vào báo cáo kiểm tra
+
+    @classmethod
+    def nap(cls):
+        if cls.u:
+            return cls.u
+        import ctypes
+        from ctypes import wintypes as W
+        u = ctypes.WinDLL("user32", use_last_error=True)      # bản riêng: khai báo kiểu ở đây không đụng ctypes.windll dùng chung
+
+        class GUI(ctypes.Structure):
+            _fields_ = [("cbSize", W.DWORD), ("flags", W.DWORD), ("hwndActive", W.HWND), ("hwndFocus", W.HWND), ("hwndCapture", W.HWND),
+                        ("hwndMenuOwner", W.HWND), ("hwndMoveSize", W.HWND), ("hwndCaret", W.HWND), ("rcCaret", W.RECT)]
+        P, U = ctypes.c_ssize_t, ctypes.c_size_t
+        for ten, kq, ts in (("PostMessageW", W.BOOL, [W.HWND, W.UINT, U, P]), ("SendMessageTimeoutW", P, [W.HWND, W.UINT, U, P, W.UINT, W.UINT, ctypes.c_void_p]),
+                            ("GetAncestor", W.HWND, [W.HWND, W.UINT]), ("ChildWindowFromPointEx", W.HWND, [W.HWND, W.POINT, W.UINT]),
+                            ("ScreenToClient", W.BOOL, [W.HWND, ctypes.POINTER(W.POINT)]), ("GetWindowRect", W.BOOL, [W.HWND, ctypes.POINTER(W.RECT)]),
+                            ("IsWindowVisible", W.BOOL, [W.HWND]), ("IsWindowEnabled", W.BOOL, [W.HWND]), ("IsWindow", W.BOOL, [W.HWND]), ("IsIconic", W.BOOL, [W.HWND]),
+                            ("IsChild", W.BOOL, [W.HWND, W.HWND]), ("SetFocus", W.HWND, [W.HWND]), ("GetWindowTextW", ctypes.c_int, [W.HWND, W.LPWSTR, ctypes.c_int]),
+                            ("GetGUIThreadInfo", W.BOOL, [W.DWORD, ctypes.POINTER(GUI)]), ("GetWindowThreadProcessId", W.DWORD, [W.HWND, ctypes.POINTER(W.DWORD)]),
+                            ("AttachThreadInput", W.BOOL, [W.DWORD, W.DWORD, W.BOOL]), ("GetKeyboardState", W.BOOL, [ctypes.c_void_p]),
+                            ("SetKeyboardState", W.BOOL, [ctypes.c_void_p]), ("MapVirtualKeyW", W.UINT, [W.UINT, W.UINT]), ("VkKeyScanW", ctypes.c_short, [ctypes.c_wchar])):
+            f = getattr(u, ten)
+            f.restype, f.argtypes = kq, ts
+        cls.ct, cls.W, cls.GUI, cls.u = ctypes, W, GUI, u
+        cls.tid = ctypes.WinDLL("kernel32").GetCurrentThreadId
+        return u
+
+    # --- cửa sổ
+    @classmethod
+    def cua_so(cls):
+        """[(handle, pid, luồng, (trái, trên, phải, dưới))] cửa sổ đang hiện trên desktop này, từ trên xuống; bỏ cửa sổ của chính bộ test."""
+        u, W, ct, out = cls.nap(), cls.W, cls.ct, []
+
+        def cb(h, _):
+            if u.IsWindowVisible(h) and not u.IsIconic(h):
+                pid, r = W.DWORD(), W.RECT()
+                t = u.GetWindowThreadProcessId(h, ct.byref(pid))
+                u.GetWindowRect(h, ct.byref(r))
+                if pid.value != os.getpid() and r.right > r.left and r.bottom > r.top:
+                    out.append((h, pid.value, t, (r.left, r.top, r.right, r.bottom)))
+            return True
+        u.EnumWindows(ct.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)(cb), 0)
+        return out
+
+    @classmethod
+    def con_tro(cls, h=None):
+        """Cửa sổ con đang giữ con trỏ bàn phím (của luồng chứa h, hoặc của cửa sổ trên cùng)."""
+        u, ct = cls.nap(), cls.ct
+        ts = [u.GetWindowThreadProcessId(h, None)] if h else []
+        ts += [t for _, _, t, _ in cls.cua_so() if t not in ts]
+        for t in ts:
+            g = cls.GUI()
+            g.cbSize = ct.sizeof(g)
+            if u.GetGUIThreadInfo(t, ct.byref(g)) and (g.hwndFocus or g.hwndActive):
+                return g.hwndFocus or g.hwndActive
+        return None
+
+    @classmethod
+    def cho(cls, h, ms=3000):
+        """Chờ cửa sổ xử lý xong hàng đợi (hai vòng – thông điệp gửi đi trước thông điệp đã post). False = đang bận / treo."""
+        u, ok = cls.nap(), True
+        for _ in range(2):
+            ok = bool(u.SendMessageTimeoutW(h, 0, 0, 0, 2, ms, None))
+            time.sleep(0.03)
+        return ok
+
+    @classmethod
+    def tai_diem(cls, x, y, goc=None):
+        """Cửa sổ con trong cùng tại điểm màn hình (x, y), tính từ `goc` (mặc định: cửa sổ trên cùng chứa điểm đó)."""
+        u, W, ct = cls.nap(), cls.W, cls.ct
+        h = goc or next((h for h, _, _, r in cls.cua_so() if r[0] <= x < r[2] and r[1] <= y < r[3]), None)
+        while h:
+            p = W.POINT(int(x), int(y))
+            u.ScreenToClient(h, ct.byref(p))
+            c = u.ChildWindowFromPointEx(h, p, 1 | 4)          # bỏ cửa sổ ẩn, trong suốt
+            if not c or c == h:
+                break
+            h = c
+        return h
+
+    # --- chuột
+    @classmethod
+    def bam(cls, x, y, double=False, right=False, goc=None):
+        u, W, ct = cls.nap(), cls.W, cls.ct
+        h = cls.tai_diem(x, y, goc)
+        if not h:
+            raise LookupError("Không có cửa sổ nào tại điểm bấm (%d, %d)" % (x, y))
+        tren = u.GetAncestor(h, 2) or h
+        if not u.IsWindowEnabled(tren):                        # người dùng thật cũng không bấm được: đang có hộp thoại chặn
+            raise LookupError("Cửa sổ đang bị một hộp thoại chặn – không bấm được")
+        p = W.POINT(int(x), int(y))
+        u.ScreenToClient(h, ct.byref(p))
+        lp = ((p.y & 0xFFFF) << 16) | (p.x & 0xFFFF)
+        dn, up, db, mk = (0x204, 0x205, 0x206, 2) if right else (0x201, 0x202, 0x203, 1)
+        u.PostMessageW(h, 0x200, 0, lp)
+        for m, w in [(dn, mk), (up, 0)] + ([(db, mk), (up, 0)] if double else []):
+            u.PostMessageW(h, m, w, lp)
+            time.sleep(0.03)
+        return h
+
+    @classmethod
+    def lan(cls, x, y, nac):
+        h = cls.tai_diem(x, y)
+        if h:
+            cls.u.PostMessageW(h, 0x20A, ((int(nac) * 120) & 0xFFFF) << 16, ((int(y) & 0xFFFF) << 16) | (int(x) & 0xFFFF))
+
+    # --- phím
+    @classmethod
+    def phim(cls, keys, pause=0.0, with_spaces=False, h=None, **_):
+        u, ct = cls.nap(), cls.ct
+        for ch, vk, mod in tach_phim(str(keys), with_spaces):
+            t = cls.con_tro(h)                                 # đọc lại từng phím: phím trước có thể đã chuyển ô / mở trình soạn của lưới
+            if not t:
+                raise LookupError("Không có ô nào đang nhận phím")
+            if ch is not None and not mod:
+                b = ch.encode("utf-16-le")
+                for k in range(0, len(b), 2):
+                    u.PostMessageW(t, 0x102, int.from_bytes(b[k:k + 2], "little"), 1)    # WM_CHAR: không qua bộ gõ Unikey
+                time.sleep(pause)
+                continue
+            if vk is None:
+                s = u.VkKeyScanW(ch)
+                vk = s & 0xFF
+                if s & 0x100:
+                    mod = mod | {"shift"}
+            ma = u.MapVirtualKeyW(vk, 0) & 0xFF
+            lp = 1 | (ma << 16) | ((1 << 24) if vk in range(33, 47) else 0)
+            alt = "alt" in mod and "ctrl" not in mod
+            if alt:
+                lp |= 1 << 29
+            luong, goc = u.GetWindowThreadProcessId(t, None), None
+            if mod:                                            # Ctrl / Shift / Alt: đặt trạng thái phím của đúng luồng Edusoft, không phải của máy
+                u.AttachThreadInput(cls.tid(), luong, True)
+                goc = ct.create_string_buffer(256)
+                u.GetKeyboardState(goc)
+                moi = ct.create_string_buffer(goc.raw, 256)
+                for m, k in (("ctrl", (17, 162)), ("shift", (16, 160)), ("alt", (18, 164))):
+                    if m in mod:
+                        for x in k:
+                            moi[x] = b"\x80"
+                u.SetKeyboardState(moi)
+            try:
+                u.PostMessageW(t, 0x104 if alt else 0x100, vk, lp)
+                u.PostMessageW(t, 0x105 if alt else 0x101, vk, lp | (3 << 30))
+                if mod:
+                    cls.cho(t)
+                    time.sleep(0.12)
+            finally:
+                if mod:
+                    u.SetKeyboardState(goc)
+                    u.AttachThreadInput(cls.tid(), luong, False)
+            time.sleep(pause)
+        t = cls.con_tro(h)
+        if t:
+            cls.cho(t)
+
+    # --- con trỏ
+    @classmethod
+    def dat_con_tro(cls, h):
+        u = cls.nap()
+        t = u.GetWindowThreadProcessId(h, None)
+        u.AttachThreadInput(cls.tid(), t, True)
         try:
-            m = frame.stat().st_mtime
-            if m != st["m"]:
-                im = Image.open(io.BytesIO(frame.read_bytes()))
-                im.load()
-                st["src"], st["m"] = im, m
+            u.SetFocus(h)
+        finally:
+            u.AttachThreadInput(cls.tid(), t, False)
+        cls.cho(h)
+
+    @staticmethod
+    def hwnd(el):
+        """Cửa sổ Win32 của CHÍNH phần tử (None: phần tử vẽ trong cửa sổ cha, vd ô lưới, nút ribbon)."""
+        try:
+            return el.element_info.handle or None
         except Exception:
-            pass
-        if st["src"] is not None:
-            pw, ph = max(pic.winfo_width(), 50), max(pic.winfo_height(), 50)
-            if st["key"] != (pw, ph, st["m"]):
-                im = st["src"].copy()
-                im.thumbnail((pw, ph))
-                st["img"] = ImageTk.PhotoImage(im)
-                pic.config(image=st["img"], text="")
-                st["key"] = (pw, ph, st["m"])
-        if done:
-            if st["end"] is None:
-                st["end"] = time.time()
-                top.config(text="Xong phần thử – cửa sổ tự đóng sau 5 giây", bg="#1f9d55")
-            elif time.time() - st["end"] > 5:
-                r.destroy()
-                return
-        r.after(400, tick)
+            return None
 
-    r.after(200, tick)
-    r.mainloop()
-    return True
-
-
-def hd_msg(h, m, wp=0, lp=0):
-    ctypes, W, u32, k32, g32 = _w32()
-    res = ctypes.c_void_p()
-    return u32.SendMessageTimeoutW(h, m, wp, lp, 0x0002, 3000, ctypes.byref(res)), res.value   # SMTO_ABORTIFHUNG
-
-
-def el_hwnd(el):
-    e = el
-    for _ in range(5):
-        try:
-            h = e.handle
+    @classmethod
+    def goc(cls, el):
+        e = el
+        for _ in range(40):
+            h = cls.hwnd(e) if e is not None else None
             if h:
                 return h
-            e = e.parent()
+            try:
+                e = e.parent()
+            except Exception:
+                return None
+        return None
+
+    # --- thay hàm của pywinauto
+    @classmethod
+    def _dau(cls, goc):
+        """Dấu vết giao diện để biết cú bấm có tác dụng: danh sách cửa sổ, ô giữ con trỏ, hình cửa sổ gốc."""
+        import zlib
+        try:
+            im = pw_image(goc)[0]
+            hinh = zlib.crc32(im.tobytes()) if im is not None else 0
         except Exception:
-            break
-    return None
+            hinh = 0
+        return [(h, r) for h, _, _, r in cls.cua_so()], cls.con_tro(goc), hinh
+
+    @classmethod
+    def bam_el(cls, el, coords=(None, None), double=False, button="left", absolute=False, **_):
+        u, r = cls.nap(), el.rectangle()
+        cls.khung = ((r.left, r.top, r.right, r.bottom), time.time())
+        x, y = coords if coords and coords[0] is not None else ((r.right - r.left) // 2, (r.bottom - r.top) // 2)
+        if not absolute:
+            x, y = r.left + x, r.top + y
+        g = cls.goc(el)
+        tren = (u.GetAncestor(g, 2) or g) if g else None
+        try:
+            loai, ten = el.element_info.control_type or "", nfc(el.window_text())
+        except Exception:
+            loai, ten = "", ""
+        thu = bool(cls.PHU.match(loai)) and not cls.GHI.search(ten) and button == "left"
+        truoc = cls._dau(tren) if thu and tren else None
+        h = cls.bam(x, y, double=double, right=button == "right", goc=cls.hwnd(el) or tren)
+        nhanh = cls.cho(tren or h)
+        if not truoc or not nhanh:
+            return
+        for _i in range(6):
+            time.sleep(0.12)
+            if not u.IsWindow(tren) or cls._dau(tren) != truoc:
+                return
+        for pat, goi in (("SelectionItem", lambda: el.iface_selection_item.Select()), ("Invoke", lambda: el.iface_invoke.Invoke()),
+                         ("ExpandCollapse", lambda: el.iface_expand_collapse.Expand()), ("Toggle", lambda: el.iface_toggle.Toggle())):
+            if double and pat == "SelectionItem":
+                continue
+            loi = []
+
+            def chay():
+                try:
+                    import comtypes
+                    comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+                except Exception:
+                    pass
+                try:
+                    goi()
+                except Exception as e:
+                    loi.append(e)
+            t = threading.Thread(target=chay, daemon=True)             # Invoke của nút mở hộp thoại chỉ trả về khi hộp đóng
+            t.start()
+            t.join(1.5)
+            if not loi:
+                cls.ghi.append("%s \"%s\": cửa sổ không nhận cú bấm, dùng UI Automation %s" % (loai, ten[:40], pat))
+                return
+
+    @classmethod
+    def focus_el(cls, el):
+        h = cls.hwnd(el)
+        u = cls.nap()
+        if h and u.GetAncestor(h, 2) == h:                     # cửa sổ cấp cao: trên desktop riêng không cần đưa lên trước
+            return el
+        if h:
+            cls.dat_con_tro(h)
+            if cls.co_con_tro(el):
+                return el
+        try:
+            el.element_info.element.SetFocus()
+        except Exception:
+            pass
+        if not cls.co_con_tro(el):
+            r = el.rectangle()
+            cls.bam((r.left + r.right) // 2, (r.top + r.bottom) // 2, goc=h or cls.goc(el))
+            cls.cho(h or cls.goc(el))
+        return el
+
+    @classmethod
+    def co_con_tro(cls, el):
+        h = cls.hwnd(el)
+        if h:
+            f = cls.con_tro(h)
+            return bool(f) and (f == h or bool(cls.u.IsChild(h, f)))
+        try:
+            return bool(el.element_info.element.CurrentHasKeyboardFocus)
+        except Exception:
+            return False
+
+    @classmethod
+    def chup(cls, bbox=None, *_, **__):
+        """Thay ImageGrab.grab: ghép ảnh các cửa sổ trên desktop ẩn."""
+        im, (x0, y0) = nen_hinh()
+        if im is None:
+            raise RuntimeError("không có cửa sổ nào để chụp")
+        return im.crop((bbox[0] - x0, bbox[1] - y0, bbox[2] - x0, bbox[3] - y0)) if bbox else im
+
+    @classmethod
+    def gan(cls):
+        """Thay các hàm nhập liệu của pywinauto trong tiến trình này."""
+        global NEN, ImageGrab
+        cls.nap()
+        from pywinauto import mouse
+        from pywinauto.base_wrapper import BaseWrapper
+        from pywinauto.controls.uiawrapper import UIAWrapper
+        pkb.send_keys = lambda keys, pause=0.02, with_spaces=False, **k: cls.phim(keys, pause, with_spaces)
+        mouse.click = lambda button="left", coords=(0, 0): cls.bam(coords[0], coords[1], right=button == "right")
+        mouse.double_click = lambda button="left", coords=(0, 0): cls.bam(coords[0], coords[1], double=True)
+        mouse.move = lambda coords=(0, 0), **k: None
+        mouse.scroll = lambda coords=(0, 0), wheel_dist=1: cls.lan(coords[0], coords[1], wheel_dist)
+        for lop in (BaseWrapper, UIAWrapper):
+            lop.click_input = lambda s, button="left", coords=(None, None), double=False, absolute=False, **k: cls.bam_el(s, coords, double, button, absolute)
+            lop.double_click_input = lambda s, button="left", coords=(None, None): cls.bam_el(s, coords, True, button)
+            lop.right_click_input = lambda s, coords=(None, None): cls.bam_el(s, coords, False, "right")
+            lop.draw_outline = lambda s, *a, **k: cls.ve_khung(s)
+        UIAWrapper.set_focus = lambda s: cls.focus_el(s)
+        UIAWrapper.has_keyboard_focus = lambda s: cls.co_con_tro(s)
+
+        class Chup:
+            grab = staticmethod(cls.chup)
+        ImageGrab = Chup
+        NEN = True
+
+    @classmethod
+    def ve_khung(cls, el):
+        r = el.rectangle()
+        cls.khung = ((r.left, r.top, r.right, r.bottom), time.time())
 
 
-WM_SETTEXT, WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x000C, 0x0100, 0x0101, 0x0102
-EM_SETSEL, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_CLOSE = 0x00B1, 0x0201, 0x0202, 0x0010
+def nen_hinh():
+    """Ghép ảnh mọi cửa sổ đang hiện trên desktop ẩn, đúng chỗ và đúng thứ tự chồng → (ảnh PIL | None, (x0, y0))."""
+    from PIL import Image
+    shots = []
+    for h, _, _, r in reversed(Nen.cua_so()):
+        if r[2] - r[0] < 20 or r[3] - r[1] < 15:
+            continue
+        try:
+            im = pw_image(h)[0]
+        except Exception:
+            im = None
+        if im is not None:
+            shots.append((im, r))
+    if not shots:
+        return None, (0, 0)
+    x0, y0 = min(r[0] for _, r in shots), min(r[1] for _, r in shots)
+    x1, y1 = max(r[2] for _, r in shots), max(r[3] for _, r in shots)
+    can = Image.new("RGB", (min(x1 - x0, 6000), min(y1 - y0, 4000)), (40, 44, 52))
+    for im, r in shots:
+        can.paste(im, (r[0] - x0, r[1] - y0))
+    return can, (x0, y0)
 
 
-def hd_key(h, vk, ch=None):
-    """Một lần nhấn phím gửi thẳng vào cửa sổ: WM_KEYDOWN (+ WM_CHAR) + WM_KEYUP, kèm mã quét như phím thật."""
-    ctypes, W, u32, k32, g32 = _w32()
-    sc = u32.MapVirtualKeyW(vk, 0) & 0xFF
-    hd_msg(h, WM_KEYDOWN, vk, 1 | (sc << 16))
-    if ch is not None:
-        hd_msg(h, WM_CHAR, ord(ch), 1 | (sc << 16))
-    hd_msg(h, WM_KEYUP, vk, 1 | (sc << 16) | (3 << 30))
+class CaptionXa:
+    """CAP trong tiến trình chạy ẩn: mọi lời gọi chuyển sang popup thật trên màn hình người dùng."""
+    root = True                   # có popup để hỏi (ở tiến trình ngoài)
 
+    def __init__(self, conn):
+        self.c, self.lk, self.st = conn, threading.Lock(), {}
 
-def hd_clear(el, h):
-    if h:
-        hd_msg(h, EM_SETSEL, 0, -1 & 0xFFFFFFFF)
-        hd_key(h, 0x2E)                                    # Delete
-        hd_msg(h, EM_SETSEL, 0, -1 & 0xFFFFFFFF)
-        hd_key(h, 0x08, "\b")                              # Backspace
-    try:
-        if (el.get_value() or "").strip():
-            el.iface_value.SetValue("")
-    except Exception:
+    def goi(self, ten, *a):
+        with self.lk:
+            self.c.send_bytes(json.dumps({"f": ten, "a": a, "st": self._st()}, ensure_ascii=False, default=str).encode("utf-8"))
+            return json.loads(self.c.recv_bytes().decode("utf-8")).get("kq")
+
+    def _st(self):
+        return {k: self.st[k] for k in ("srec", "arec") if k in self.st}
+
+    def start(self, worker):
+        worker()
+
+    def show(self, title, sub=""):
+        print("»", title, ("— " + sub) if sub else "")
+        self.goi("show", title, sub)
+
+    def begin(self, sc, srec, arec, texts=None):
+        self.st.update(srec=srec, arec=arec)
+        self.goi("begin", {k: sc.get(k) for k in ("code", "title", "menu", "steps", "altFlows")}, texts)
+
+    def finish(self):
+        self.goi("finish")
+
+    def at(self, kind, idx, text):
+        self.goi("at", kind, idx, text)
+
+    def ask(self, kind, label, payload):
+        return self.goi("ask", kind, label, payload)
+
+    def hidden(self, on):
+        pass                      # popup nằm ở desktop khác, không bao giờ che Edusoft
+
+    def slide(self, *a, **k):
+        return False
+
+    def unslide(self):
         pass
 
 
-def hd_fill(how, el, h, value):
-    ctypes, W, u32, k32, g32 = _w32()
-    if how == "uia":
-        el.iface_value.SetValue(value)
-    elif how == "settext":
-        b = ctypes.create_unicode_buffer(value)
-        hd_msg(h, WM_SETTEXT, 0, ctypes.addressof(b))
-    elif how == "char":
-        for c in value:
-            hd_msg(h, WM_CHAR, ord(c), 1)
-    elif how == "keys":
-        for c in value:
-            vk = u32.VkKeyScanW(c)
-            if vk == -1:
-                hd_msg(h, WM_CHAR, ord(c), 1)
-            else:
-                hd_key(h, vk & 0xFF, c)
-    time.sleep(0.4)
+def nen_trong():
+    """Phần đầu tiến trình chạy trên desktop ẩn: nối về tiến trình ngoài, thay hàm nhập liệu, gửi hình cho khung xem.
+    → (hàm lấy mật khẩu, hàm báo kết quả). Mật khẩu đi qua kết nối nội bộ có khoá, không lên dòng lệnh / file."""
+    global CAP
+    from multiprocessing.connection import Client
+    sys.stdout = sys.stderr = open(BASE / "nen-log.txt", "w", encoding="utf-8", buffering=1)
+    dc, khoa = ("127.0.0.1", int(os.environ["AQ_NEN_CONG"])), bytes.fromhex(os.environ.pop("AQ_NEN_KHOA"))
+    goi, hinh = Client(dc, authkey=khoa), Client(dc, authkey=khoa)
+    Nen.gan()
+    CAP = CaptionXa(goi)
 
-
-HD_METHODS = [("keys", "Gửi phím vào cửa sổ (WM_KEYDOWN + WM_CHAR + WM_KEYUP)"), ("char", "Gửi ký tự (WM_CHAR)"),
-              ("settext", "Đặt chữ (WM_SETTEXT)"), ("uia", "UI Automation ValuePattern.SetValue")]
-
-
-def probe_inside(out):
-    """Chạy TRÊN desktop ẩn (tiến trình con do probe_hidden_desktop tạo)."""
-    out = Path(out)
-    log = open(out / "nhat-ky.txt", "a", encoding="utf-8", buffering=1)
-    sys.stdout = sys.stderr = log
-    ctypes, W, u32, k32, g32 = _w32()
-    rows, rep = [], {"kit": KIT_VERSION, "batDau": now_iso(), "ketQua": []}
-
-    def rec(st, name, detail=""):
-        rows.append("%s %s%s" % ({"ok": "[ OK ]", "warn": "[ !! ]", "fail": "[LỖI]", "info": "[ -- ]"}[st], name, (" – " + detail) if detail else ""))
-        rep["ketQua"].append({"trangThai": st, "muc": name, "chiTiet": detail})
-        print(rows[-1])
-        (out / "bao-cao.txt").write_text("\n".join(rows) + "\n", "utf-8")
-        (out / "bao-cao.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), "utf-8")
-
-    def shot(hwnd, name, what):
-        try:
-            ok, black = pw_shot(hwnd, out / name)
-            rec("ok" if ok and not black else "fail", "Chụp ảnh " + what + " (PrintWindow)",
-                name + (" – ảnh toàn đen" if black else "") + ("" if ok else " – PrintWindow báo lỗi"))
-            return ok and not black
-        except Exception as e:
-            rec("fail", "Chụp ảnh " + what + " (PrintWindow)", str(e))
-            return False
-
-    stop = threading.Event()
-
-    def frames():                          # khung hình cho cửa sổ xem trên màn hình người dùng (~1,5 hình/giây)
-        while not stop.is_set():
+    def gui():
+        import io
+        from PIL import ImageDraw
+        cu = None
+        while True:
+            t = time.time()
             try:
-                hd_frame(out / "xem.jpg")
+                im, xy = nen_hinh()
+                if im is not None:
+                    k = Nen.khung
+                    if k and t - k[1] < 1.5:
+                        ImageDraw.Draw(im).rectangle([k[0][0] - xy[0], k[0][1] - xy[1], k[0][2] - xy[0], k[0][3] - xy[1]], outline=(214, 40, 40), width=3)
+                    b = io.BytesIO()
+                    im.save(b, "JPEG", quality=78)
+                    if b.getvalue() != cu:
+                        cu = b.getvalue()
+                        hinh.send_bytes(json.dumps(xy).encode() + b"\n" + cu)
+            except (OSError, EOFError):
+                return
             except Exception:
                 pass
-            stop.wait(0.6)
+            time.sleep(max(0.35, 2 * (time.time() - t)))         # máy chậm thì giãn ra, không giành CPU của Edusoft
 
-    threading.Thread(target=frames, daemon=True).start()
-    es = Edusoft()
-    try:
-        me = desk_name(u32.GetThreadDesktop(k32.GetCurrentThreadId()))
-        inp = desk_name(u32.OpenInputDesktop(0, False, 0x0001))
-        rec("ok" if me.lower() == HD_NAME.lower() else "fail", "Chạy trên desktop ẩn",
-            "desktop của bộ test: %s, desktop đang hiện trên màn hình: %s" % (me or "?", inp or "không đọc được"))
-        try:
-            adm = bool(ctypes.windll.shell32.IsUserAnAdmin())
-        except Exception:
-            adm = False
-        rec("ok" if adm else "warn", "Quyền admin", "có" if adm else "không – Edusoft cần quyền admin, hãy chạy qua chay-test.bat")
-        t = time.time()
-        es.launch()
-        (out / "edusoft-pid.txt").write_text(str(es.pid() or ""), "utf-8")
-        es.wait_login(120)
-        rec("ok", "Mở Edusoft tới khung đăng nhập", "%s – %.0f giây" % (es.exe, time.time() - t))
-        shot(es.login.handle, "1-dang-nhap.png", "khung đăng nhập")
-        try:
-            from PIL import ImageGrab
-            r = es.login.rectangle()
-            g = ImageGrab.grab(bbox=(r.left, r.top, r.right, r.bottom), all_screens=True)
-            g.save(out / "1-dang-nhap-imagegrab.png")
-            rec("info", "Chụp kiểu cũ (ImageGrab, để so sánh)",
-                "ảnh toàn đen" if all(mx <= 12 for _, mx in g.getextrema()) else "có hình")
-        except Exception as e:
-            rec("info", "Chụp kiểu cũ (ImageGrab, để so sánh)", "lỗi: %s" % e)
-        es.dump_ui(out / "ui-dang-nhap.txt")
-        u, p = es.login_fields()
-        hu, hp = el_hwnd(u), el_hwnd(p)
-        rec("ok" if hu and hp else "warn", "Ô đăng nhập có cửa sổ Win32 riêng",
-            "ô tên: %s, ô mật khẩu: %s" % (hex(hu) if hu else "không", hex(hp) if hp else "không"))
-        try:
-            u.set_focus()
-            time.sleep(0.3)
-            rec("ok" if u.has_keyboard_focus() else "warn", "Đưa con trỏ vào ô bằng UI Automation",
-                "ô Tên đăng nhập đang có con trỏ" if u.has_keyboard_focus() else "ô chưa nhận con trỏ")
-        except Exception as e:
-            rec("warn", "Đưa con trỏ vào ô bằng UI Automation", str(e))
-        acc = CFG["account"]
-        good = []
-        for how, label in HD_METHODS:
-            if how != "uia" and not hu:
-                rec("fail", "Gõ: " + label, "ô không có cửa sổ Win32")
-                continue
+    def nhan():
+        while True:
             try:
-                hd_clear(u, hu)
-                before = (es.field_value(u) or "").strip()
-                hd_fill(how, u, hu, acc)
-                got = (es.field_value(u) or "").strip()
-                okk = got == acc
-                if okk:
-                    good.append(how)
-                rec("ok" if okk else "fail", "Gõ: " + label,
-                    "đọc lại \"%s\"%s" % (got, "" if not before else " (xóa trước chưa sạch: \"%s\")" % before))
-            except Exception as e:
-                rec("fail", "Gõ: " + label, str(e))
-        pw = None
-        if keyring:
+                m = json.loads(hinh.recv_bytes().decode("utf-8"))
+            except (OSError, EOFError):
+                os._exit(3)                                    # tiến trình ngoài đã đóng → dừng luôn
             try:
-                pw = keyring.get_password("AQ-Autotest:edusoft", acc)
-            except Exception:
-                pw = None
-        if not good:
-            rec("fail", "Đăng nhập", "bỏ qua – không cách gõ nào điền được ô Tên đăng nhập")
-        elif not pw:
-            rec("warn", "Đăng nhập", "bỏ qua – chưa lưu mật khẩu Edusoft; chạy chay-test.bat một lần (nhập mật khẩu) rồi thử lại")
-        else:
-            how = good[0]
-            hd_clear(u, hu)
-            hd_fill(how, u, hu, acc)
-            hd_clear(p, hp)
-            hd_fill(how, p, hp, pw)
-            rec("info", "Điền tài khoản %s + mật khẩu đã lưu" % acc, "bằng cách: " + dict(HD_METHODS)[how])
-            btn = es.login_button()
-            hb = el_hwnd(btn) if btn is not None else None
-
-            def enter():
-                hd_key(hp, 0x0D, "\r")
-
-            def invoke():
-                threading.Thread(target=lambda: btn.invoke(), daemon=True).start()
-
-            def lclick():
-                rc = W.RECT()
-                u32.GetClientRect(hb, ctypes.byref(rc))
-                xy = ((rc.bottom // 2) << 16) | (rc.right // 2)
-                u32.PostMessageW(hb, WM_LBUTTONDOWN, 1, xy)
-                time.sleep(0.05)
-                u32.PostMessageW(hb, WM_LBUTTONUP, 0, xy)
-
-            res, used = None, ""
-            for label, fn, can in (("phím Enter gửi vào ô Mật khẩu", enter, bool(hp)),
-                                   ("UI Automation Invoke nút Đăng nhập", invoke, btn is not None),
-                                   ("gửi cú bấm chuột vào nút (WM_LBUTTONDOWN/UP)", lclick, bool(hb))):
-                if not can:
-                    continue
-                try:
-                    fn()
-                except Exception as e:
-                    rec("warn", "Bấm Đăng nhập: " + label, str(e))
-                    continue
-                res = es.login_reacted(8)
-                rec("ok" if res else "warn", "Bấm Đăng nhập: " + label, res or "Edusoft không phản hồi")
-                if res:
-                    used = label
-                    break
-            if res == "có thông báo":
-                ds = es.dialogs_other()
-                txt = ""
-                try:
-                    txt = es.dialog_text(ds[0])[:200]
-                    shot(ds[0].handle, "2-thong-bao.png", "thông báo")
-                except Exception:
-                    pass
-                rec("fail", "Vào màn hình chính", "Edusoft báo: " + (txt or "?"))
-            elif res:
-                if es.wait_main(90):
-                    rec("ok", "Vào màn hình chính", "%s (bấm bằng %s)" % (es.version or es.main.window_text(), used))
-                    shot(es.main.handle, "3-man-hinh-chinh.png", "màn hình chính")
-                    es.dump_ui(out / "ui-man-hinh-chinh.txt")
-                    tab = None
-                    for el in es.main.descendants(control_type="TabItem"):
-                        try:
-                            if norm(el.window_text()) == "sinh viên":
-                                tab = el
-                                break
-                        except Exception:
-                            continue
-                    if tab is None:
-                        rec("warn", "Chọn tab ribbon \"Sinh viên\"", "không thấy tab")
-                    else:
-                        try:
-                            try:
-                                tab.select()
-                            except Exception:
-                                tab.invoke()
-                            time.sleep(2)
-                            sel = False
-                            try:
-                                sel = bool(tab.is_selected())
-                            except Exception:
-                                pass
-                            rec("ok" if sel else "warn", "Chọn tab ribbon \"Sinh viên\" (UI Automation)", "đã chọn" if sel else "chưa thấy đổi tab")
-                            shot(es.main.handle, "4-tab-sinh-vien.png", "sau khi chọn tab")
-                        except Exception as e:
-                            rec("fail", "Chọn tab ribbon \"Sinh viên\" (UI Automation)", str(e))
+                if m["k"] == "chuot":
+                    Nen.bam(m["x"], m["y"], double=m.get("d"), right=m.get("r"))
+                elif m["k"] == "lan":
+                    Nen.lan(m["x"], m["y"], m["n"])
                 else:
-                    rec("fail", "Vào màn hình chính", "không thấy màn hình chính sau 90 giây")
-    except Exception as e:
-        rec("fail", "Dừng giữa chừng", "%s: %s" % (type(e).__name__, e))
-        traceback.print_exc()
+                    Nen.phim(m["p"], with_spaces=True)
+            except Exception as e:
+                print("(khung xem: %s)" % e)
+    for f in (gui, nhan):
+        threading.Thread(target=f, daemon=True).start()
+    return lambda: CAP.goi("mk"), lambda kq: CAP.goi("xong", kq, Nen.ghi)
+
+
+class KhungXem:
+    """Khung xem trực tiếp Edusoft đang chạy ẩn. Lúc máy tự chạy: chỉ xem. Lúc cần người làm: bấm, gõ ngay trong khung."""
+    def __init__(self, tk, root, gui):
+        self.tk, self.gui, self.anh, self.xy, self.tl, self.tay = tk, gui, None, (0, 0), 1.0, False
+        w = self.w = tk.Toplevel(root)
+        w.withdraw()
+        w.title("AQ Autotest – Edusoft đang chạy ẩn")
+        w.configure(bg="#14161c")
+        x, y, rong, cao, phu = viewer_place()
+        w.geometry("%dx%d+%d+%d" % (rong, cao, x, y if phu else 40))
+        self.l = tk.Label(w, anchor="w", font=("Segoe UI", 10), padx=10, pady=5)
+        self.l.pack(fill="x")
+        self.p = tk.Label(w, bg="#14161c", fg="#8a93a6", text="Đang mở Edusoft…", font=("Segoe UI", 11), anchor="nw", bd=0)
+        self.p.pack(fill="both", expand=True)
+        w.protocol("WM_DELETE_WINDOW", w.iconify)              # đóng = thu nhỏ, lượt test vẫn chạy
+        self.p.bind("<Button-1>", lambda e: self.chuot(e))
+        self.p.bind("<Double-Button-1>", lambda e: self.chuot(e, d=True))
+        self.p.bind("<Button-3>", lambda e: self.chuot(e, r=True))
+        self.p.bind("<MouseWheel>", lambda e: self.chuot(e, n=1 if e.delta > 0 else -1))
+        w.bind("<Key>", self.go)
+        self.che_do(False)
+        w.update_idletasks()
+        try:                                                   # hiện ra nhưng không giành cửa sổ người dùng đang làm
+            import ctypes
+            ctypes.windll.user32.ShowWindow(int(w.frame(), 16), 4)
+        except Exception:
+            w.deiconify()
+
+    def che_do(self, tay):
+        self.tay = tay
+        self.l.config(text="Đến lượt bạn: bấm và gõ ngay trong khung này, xong chọn kết quả ở popup" if tay else "Máy đang tự chạy – chuột và bàn phím của bạn vẫn dùng bình thường",
+                      bg="#8a5a00" if tay else "#1f2230", fg="#ffffff")
+        if tay:
+            self.w.deiconify()
+            self.w.lift()
+
+    def hinh(self, xy, jpg):
+        from PIL import Image, ImageTk
+        import io
+        im = Image.open(io.BytesIO(jpg))
+        im.load()
+        pw, ph = max(self.p.winfo_width(), 60), max(self.p.winfo_height(), 60)
+        self.tl = min(pw / im.width, ph / im.height, 1.0)
+        self.xy = xy
+        if self.tl < 1:
+            im = im.resize((max(1, int(im.width * self.tl)), max(1, int(im.height * self.tl))), Image.LANCZOS)
+        self.anh = ImageTk.PhotoImage(im)
+        self.p.config(image=self.anh, text="")
+
+    def chuot(self, e, d=False, r=False, n=0):
+        self.w.focus_set()
+        if not self.tay:
+            return
+        x, y = int(e.x / self.tl) + self.xy[0], int(e.y / self.tl) + self.xy[1]
+        self.gui({"k": "lan", "x": x, "y": y, "n": n} if n else {"k": "chuot", "x": x, "y": y, "d": d, "r": r})
+
+    def go(self, e):
+        if not self.tay:
+            return
+        ten = {"BackSpace": "{BACKSPACE}", "Return": "{ENTER}", "Tab": "{TAB}", "Delete": "{DELETE}", "Left": "{LEFT}", "Right": "{RIGHT}", "Up": "{UP}",
+               "Down": "{DOWN}", "Home": "{HOME}", "End": "{END}", "Prior": "{PGUP}", "Next": "{PGDN}"}.get(e.keysym)
+        if not ten and re.match(r"^F\d{1,2}$", e.keysym):
+            ten = "{%s}" % e.keysym if e.keysym not in ("F8", "F9", "F10") else None      # F8–F10 là Đạt / Lỗi / Bỏ qua của popup
+        if not ten and e.state & 4 and len(e.keysym) == 1:
+            ten = "^" + e.keysym.lower()
+        if not ten and e.char and e.char.isprintable():
+            ten = esc_keys(e.char)
+        if ten:
+            self.gui({"k": "phim", "p": ten})
+
+
+def nen_mo(ds, args, env):
+    """CreateProcess trên desktop `ds`. → handle tiến trình."""
+    import subprocess
+    ctypes, W, u32, k32, g32 = _w32()
+
+    class SI(ctypes.Structure):
+        _fields_ = [("cb", W.DWORD), ("lpReserved", W.LPWSTR), ("lpDesktop", W.LPWSTR), ("lpTitle", W.LPWSTR),
+                    ("dwX", W.DWORD), ("dwY", W.DWORD), ("dwXSize", W.DWORD), ("dwYSize", W.DWORD),
+                    ("dwXCountChars", W.DWORD), ("dwYCountChars", W.DWORD), ("dwFillAttribute", W.DWORD),
+                    ("dwFlags", W.DWORD), ("wShowWindow", W.WORD), ("cbReserved2", W.WORD),
+                    ("lpReserved2", ctypes.c_void_p), ("hStdInput", W.HANDLE), ("hStdOutput", W.HANDLE), ("hStdError", W.HANDLE)]
+
+    class PI(ctypes.Structure):
+        _fields_ = [("hProcess", W.HANDLE), ("hThread", W.HANDLE), ("dwProcessId", W.DWORD), ("dwThreadId", W.DWORD)]
+    si, pi = SI(), PI()
+    si.cb, si.lpDesktop = ctypes.sizeof(si), "WinSta0\\" + ds
+    khoi = ctypes.create_unicode_buffer("".join("%s=%s\0" % kv for kv in sorted(env.items(), key=lambda x: x[0].upper())) + "\0")
+    k32.CreateProcessW.argtypes = [W.LPCWSTR, W.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, W.BOOL, W.DWORD, ctypes.c_void_p, W.LPCWSTR,
+                                   ctypes.POINTER(SI), ctypes.POINTER(PI)]
+    if not k32.CreateProcessW(None, ctypes.create_unicode_buffer(subprocess.list2cmdline(args)), None, None, False, 0x08000400,     # không cửa sổ, khối biến môi trường Unicode
+                              khoi, str(BASE), ctypes.byref(si), ctypes.byref(pi)):
+        raise OSError("mã lỗi Windows %d" % k32.GetLastError())
+    k32.CloseHandle(pi.hThread)
+    return pi.hProcess
+
+
+def nen_ngoai(codes, pw):
+    """Tạo desktop ẩn, chạy bộ test trên đó, hiện popup + khung xem trên màn hình người dùng. → [(mã, kết quả)]."""
+    from multiprocessing.connection import Listener
+    import secrets
+    ctypes, W, u32, k32, g32 = _w32()
+    ten, khoa = "AQTest%d" % os.getpid(), secrets.token_bytes(24)
+    hd = u32.CreateDesktopW(ten, None, None, 0, 0x10000000, None)
+    if not hd:
+        raise OSError("Không tạo được desktop ẩn (mã lỗi Windows %d)" % k32.GetLastError())
+    kq, sv = [], Listener(("127.0.0.1", 0), authkey=khoa)
+
+    def lam():
+        if CAP.root is None:                                   # không có popup thì không hỏi được người test
+            kq.append(("CHẠY ẨN", "error: máy thiếu tkinter – chưa chạy ẩn được"))
+            return
+        khung = []
+        env = dict(os.environ, AQ_UPDATED="1", AQ_NEN_CONG=str(sv.address[1]), AQ_NEN_KHOA=khoa.hex(), PYTHONIOENCODING="utf-8")
+        p = nen_mo(ten, [sys.executable, str(Path(__file__).resolve()), "--nen-trong"] + codes, env)
+        chet = threading.Event()
+
+        def canh():                                            # tiến trình trong chết trước khi nối: đóng cổng để accept() thoát
+            k32.WaitForSingleObject(p, 0xFFFFFFFF)
+            chet.set()
+            sv.close()
+        threading.Thread(target=canh, daemon=True).start()
         try:
-            es.dump_ui(out / "ui-loi.txt")
+            goi, hinh = sv.accept(), sv.accept()
+        except Exception:
+            raise RuntimeError("Bộ test chạy ẩn không khởi động được – xem nen-log.txt")
+        lk = threading.Lock()
+
+        def gui(m):
+            with lk:
+                try:
+                    hinh.send_bytes(json.dumps(m, ensure_ascii=False).encode("utf-8"))
+                except OSError:
+                    pass
+        if CAP.root is not None:
+            CAP.q.put(("__call__", lambda: khung.append(KhungXem(CAP.tk, CAP.root, gui))))
+
+        def nhan_hinh():
+            while True:
+                try:
+                    dau, jpg = hinh.recv_bytes().split(b"\n", 1)
+                except (OSError, EOFError):
+                    return
+                if khung:
+                    CAP.q.put(("__call__", lambda d=json.loads(dau), j=jpg: khung[0].hinh(d, j)))
+        threading.Thread(target=nhan_hinh, daemon=True).start()
+
+        def tay(on):
+            if khung:
+                CAP.q.put(("__call__", lambda: khung[0].che_do(on)))
+        try:
+            while True:
+                m = json.loads(goi.recv_bytes().decode("utf-8"))
+                f, a, tl = m["f"], m["a"], None
+                for k, v in (m.get("st") or {}).items():
+                    CAP.st[k] = v
+                if f == "mk":
+                    tl = pw
+                elif f == "xong":
+                    kq.extend((x[0], x[1]) for x in a[0])
+                    for g in a[1]:
+                        print("  ·", g)
+                elif f == "begin":
+                    CAP.begin(a[0], CAP.st.get("srec") or [], CAP.st.get("arec") or [], a[1])
+                elif f == "ask":
+                    tay(True)
+                    try:
+                        tl = CAP.ask(*a)
+                    finally:
+                        tay(False)
+                elif f in ("show", "finish", "at"):
+                    getattr(CAP, f)(*a)
+                goi.send_bytes(json.dumps({"kq": tl}, ensure_ascii=False).encode("utf-8"))
+                if f == "xong":
+                    break
+        except (EOFError, OSError):
+            pass
+        if not kq:
+            kq.append(("CHẠY ẨN", "error: bộ test dừng giữa chừng – xem nen-log.txt"))
+        if k32.WaitForSingleObject(p, 15000):
+            k32.TerminateProcess(p, 1)
+        k32.CloseHandle(p)
+        time.sleep(2)
+    try:
+        CAP.start(lam)
+    finally:
+        sv.close()
+        u32.CloseDesktop(hd)
+        try:
+            log = (BASE / "nen-log.txt").read_text("utf-8", errors="replace")
+            print(log[-6000:])
         except Exception:
             pass
-    finally:
-        time.sleep(1.5)                    # để cửa sổ xem kịp hiện hình cuối
-        stop.set()
-        es.kill()
-        rep["ketThuc"] = now_iso()
-        (out / "bao-cao.json").write_text(json.dumps(rep, ensure_ascii=False, indent=1), "utf-8")
-        sys.stdout, sys.stderr = sys.__stdout__, sys.__stderr__
-        log.close()
+    return kq or [("CHẠY ẨN", "error: không khởi động được – xem nen-log.txt")]
 
 
 def edusoft_running():
@@ -8917,109 +9224,44 @@ def edusoft_running():
         return False
 
 
-def probe_hidden_desktop():
-    """chay-test.bat --thu-desktop-an: tạo desktop ẩn, chạy phần thử (probe_inside) trên đó, in báo cáo, gói .zip vào Tải về."""
-    import subprocess, zipfile
-    ctypes, W, u32, k32, g32 = _w32()
-    print("=== Thử chạy Edusoft trên desktop ẩn \"%s\" – bộ test %s ===" % (HD_NAME, KIT_VERSION))
-    print("Edusoft sẽ chạy trên một màn hình riêng không hiện ra; bạn vẫn dùng máy bình thường trong lúc thử (~2–4 phút).")
-    print("Cửa sổ \"xem desktop ẩn\" hiện ở màn hình phụ (nếu có) để theo dõi – chỉ xem, đóng lúc nào cũng được.")
-    print("Chỉ mở Edusoft, đăng nhập và chọn tab Sinh viên – không thêm/sửa/xóa dữ liệu.")
-    while edusoft_running():
-        con_show(True)
-        input("Edusoft đang mở trên máy (bản nào cũng tính). Hãy đóng Edusoft rồi nhấn Enter để tiếp tục (Ctrl+C để thôi)… ")
-    run_mutex(True)
-    out = BASE / "results" / ("desktop-an-%s" % time.strftime("%y%m%d-%H%M%S"))
-    out.mkdir(parents=True, exist_ok=True)
-    hdesk = u32.CreateDesktopW(HD_NAME, None, None, 0, 0x10000000, None)      # GENERIC_ALL
-    if not hdesk:
-        print("[LỖI] Không tạo được desktop ẩn (mã lỗi Windows %d)." % k32.GetLastError())
-        return
+KIEM_AN = {"code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [],
+           "steps": ["Mở màn hình, chỉ xem", "Gõ vào ô lọc của lưới (không đổi dữ liệu)", "Tắt màn hình"]}
 
-    class SI(ctypes.Structure):
-        _fields_ = [("cb", W.DWORD), ("lpReserved", W.LPWSTR), ("lpDesktop", W.LPWSTR), ("lpTitle", W.LPWSTR),
-                    ("dwX", W.DWORD), ("dwY", W.DWORD), ("dwXSize", W.DWORD), ("dwYSize", W.DWORD),
-                    ("dwXCountChars", W.DWORD), ("dwYCountChars", W.DWORD), ("dwFillAttribute", W.DWORD),
-                    ("dwFlags", W.DWORD), ("wShowWindow", W.WORD), ("cbReserved2", W.WORD),
-                    ("lpReserved2", ctypes.c_void_p), ("hStdInput", W.HANDLE), ("hStdOutput", W.HANDLE), ("hStdError", W.HANDLE)]
 
-    class PI(ctypes.Structure):
-        _fields_ = [("hProcess", W.HANDLE), ("hThread", W.HANDLE), ("dwProcessId", W.DWORD), ("dwThreadId", W.DWORD)]
-
-    si, pi = SI(), PI()
-    si.cb = ctypes.sizeof(si)
-    si.lpDesktop = "WinSta0\\" + HD_NAME
-    cmd = subprocess.list2cmdline([sys.executable, str(Path(__file__).resolve()), "--thu-desktop-an", "--ben-trong", str(out)])
-    os.environ["AQ_UPDATED"] = "1"
-    k32.CreateProcessW.argtypes = [W.LPCWSTR, W.LPWSTR, ctypes.c_void_p, ctypes.c_void_p, W.BOOL, W.DWORD,
-                                   ctypes.c_void_p, W.LPCWSTR, ctypes.POINTER(SI), ctypes.POINTER(PI)]
-    if not k32.CreateProcessW(None, ctypes.create_unicode_buffer(cmd), None, None, False, 0x08000000,   # CREATE_NO_WINDOW
-                              None, str(BASE), ctypes.byref(si), ctypes.byref(pi)):
-        print("[LỖI] Không chạy được bộ test trên desktop ẩn (mã lỗi Windows %d)." % k32.GetLastError())
-        u32.CloseDesktop(hdesk)
-        return
-    t0, limit = time.time(), 8 * 60
-    rep_f, log_f = out / "bao-cao.txt", out / "nhat-ky.txt"
-    ps_ = {"seen": 0, "done": False}
-
-    def poll():
-        """Một lần kiểm tra: in kết quả mới ra cửa sổ đen, dừng khi quá giờ. Trả về (xong?, dòng nhật ký cuối)."""
-        if ps_["done"]:
-            return True, ""
-        done = k32.WaitForSingleObject(pi.hProcess, 0) == 0
+def chay_an(scs):
+    """Lượt này có chạy ẩn không: console bật / tắt rõ ràng thì theo console, chưa chọn thì bật khi máy này đã kiểm tra đạt.
+    Quay video, test web thì chạy như thường (video cần màn hình thật; trình duyệt test không dùng chuột thật)."""
+    if os.name != "nt" or VIDEO_ON or any(s.get("webUrl") or s.get("noEdusoft") or s.get("kind") == "video" for s in scs):
+        return False
+    v = CFG.get("chayNen")
+    if v is None:
         try:
-            lines = rep_f.read_text("utf-8").splitlines() if rep_f.exists() else []
+            v = json.loads((BASE / "kiem-an.json").read_text("utf-8")).get("ok")
         except Exception:
-            lines = []
-        for ln in lines[ps_["seen"]:]:
-            print(ln)
-        ps_["seen"] = len(lines)
-        if not done and time.time() - t0 > limit:
-            print("[LỖI] Quá %d phút chưa xong – dừng phần thử." % (limit // 60))
-            k32.TerminateProcess(pi.hProcess, 1)
-            try:
-                pid = (out / "edusoft-pid.txt").read_text("utf-8").strip()
-                if pid:
-                    subprocess.run(["taskkill", "/PID", pid, "/T", "/F"], capture_output=True, timeout=20)
-            except Exception:
-                pass
-            done = True
-        ps_["done"] = done
-        last = ""
-        try:
-            with open(log_f, "rb") as f:
-                f.seek(max(0, f.seek(0, 2) - 3000))
-                tail = [x.strip() for x in f.read().decode("utf-8", "ignore").splitlines() if x.strip()]
-            last = tail[-1] if tail else ""
-        except Exception:
-            pass
-        return done, last
+            v = False
+    return bool(v)
 
-    if "--khong-xem" not in sys.argv:
-        try:
-            if hd_viewer(poll, out / "xem.jpg"):
-                print("(Cửa sổ xem desktop ẩn đã đóng – phần thử vẫn chạy tiếp nếu chưa xong.)")
-        except Exception as e:
-            print("(Không mở được cửa sổ xem: %s)" % e)
-    while not poll()[0]:
-        time.sleep(1)
-    k32.CloseHandle(pi.hThread)
-    k32.CloseHandle(pi.hProcess)
-    time.sleep(1)
-    u32.CloseDesktop(hdesk)
-    ds = [d for d in update_dirs() if d != BASE]
-    zp = (ds[-1] if ds else BASE / "results") / ("AQ-desktop-an-%s.zip" % time.strftime("%y%m%d-%H%M%S"))
-    with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in out.rglob("*"):
-            if f.is_file() and f.suffix != ".tmp":
-                z.write(f, out.name + "/" + f.relative_to(out).as_posix())
-    print()
-    print("Đã xong. File kết quả:", zp)
-    print("Gửi file .zip này cho Claude (có ảnh chụp và cây giao diện, không có mật khẩu) để quyết định chuyển bộ test sang desktop ẩn.")
+
+def kiem_an(menu):
+    """chay-test.bat --thu-desktop-an: chạy ẩn thử trên Edusoft thật – đăng nhập, mở một màn hình, gõ ô lọc, tắt. Không thêm / sửa / xóa.
+    Đạt thì ghi kiem-an.json để các lượt sau tự chạy ẩn."""
+    if edusoft_running():
+        stop_run("Edusoft đang mở – đóng Edusoft rồi bấm kiểm tra lại.")
+    sc = dict(KIEM_AN, menu=menu or KIEM_AN["menu"])
+    ten = menu_segs(sc["menu"])[-1]
+    sc["auto"] = [["menu: " + sc["menu"], "shot: buoc-1"], ["absent: ZZ99 @ Mã SV|Mã sinh viên", "shot: buoc-2"], ["close: " + ten]]
+    (BASE / "scenarios").mkdir(exist_ok=True)
+    f = BASE / "scenarios" / "KIEM-AN.json"
+    f.write_text(json.dumps(sc, ensure_ascii=False, indent=1), "utf-8")
+    t0 = time.time()
     try:
-        subprocess.Popen(["explorer", "/select,", str(zp)])
-    except Exception:
-        pass
+        kq = nen_ngoai(["KIEM-AN"], ask_password("edusoft", CFG["account"]))
+    finally:
+        f.unlink()
+    ok = any(c == "KIEM-AN" and s == "pass" for c, s in kq)
+    (BASE / "kiem-an.json").write_text(json.dumps({"ok": ok, "luc": now_iso(), "kit": KIT_VERSION, "ketQua": kq}, ensure_ascii=False, indent=1), "utf-8")
+    print("Kiểm tra chạy ẩn:", "ĐẠT – từ giờ bộ test chạy ẩn, không chiếm chuột" if ok else "CHƯA ĐẠT – bộ test vẫn chạy trên màn hình như trước")
+    finish_main(kq, t0)
 
 
 _RUN_MUTEX = []
@@ -9094,15 +9336,15 @@ def main():
     if any(a.lower() == "--chi-quay" for a in args):            # chỉ quay màn hình (phần web người dùng tự thao tác)
         record_only()
         return
+    trong = "--nen-trong" in args                # tiến trình con chạy trên desktop ẩn (nen_ngoai mở)
+    if trong:
+        args.remove("--nen-trong")
+        lay_mk, bao = nen_trong()
     if any(a.lower() == "--thu-desktop-an" for a in args):     # Agent bản cũ viết HOA mọi mã gửi kèm
-        if "--ben-trong" in args:
-            probe_inside(args[args.index("--ben-trong") + 1])
-        else:
-            try:
-                probe_hidden_desktop()
-            finally:
-                run_mutex(False)
-            input("Nhấn Enter để đóng…")
+        if not CFG.get("exe") or not CFG.get("account"):
+            stop_run("Chưa có cấu hình Edusoft – khai báo ở Máy chạy thử → bước 1, bấm Lưu rồi thử lại.")
+        run_mutex(True)
+        kiem_an(CFG.get("menuKiemAn"))
         return
     try:
         unregister_claude_bridge()
@@ -9110,7 +9352,8 @@ def main():
         pass
     if "--cap-nhat" in args:
         return
-    run_mutex(True)                             # báo cho Agent: đang có lượt test chạy (lệnh mới sẽ xếp hàng)
+    if not trong:
+        run_mutex(True)                             # báo cho Agent: đang có lượt test chạy (lệnh mới sẽ xếp hàng)
     want = set()
     for a in args:
         if a.lower().startswith("aqautotest:"):          # chạy từ nút trên AQ Autotest Console
@@ -9147,7 +9390,11 @@ def main():
     if not Path(CFG["exe"]).is_file():
         stop_run("Không thấy file Edusoft: %s – sửa đường dẫn ở Máy chạy thử → bước 1 rồi Chạy lại." % CFG["exe"])
     print("AQ Autotest – %d kịch bản · %s" % (len(scs), CFG["exe"]))
-    pw = ask_password("edusoft", CFG["account"])
+    pw = lay_mk() if trong else ask_password("edusoft", CFG["account"])
+    if not trong and chay_an(scs):
+        con_show(False)
+        t0 = time.time()
+        return finish_main(nen_ngoai([s["code"] for s in scs], pw), t0)
     con_show(False)                         # ẩn cửa sổ đen: popup tiến trình đã hiện đủ; lỗi script thì hiện lại
     summary = []
     t0 = time.time()
@@ -9182,6 +9429,9 @@ def main():
         time.sleep(4)
 
     CAP.start(worker)
+    if trong:
+        bao(summary)                        # tiến trình ngoài gói kết quả, mở thư mục
+        return
     finish_main(summary, t0)
 
 
@@ -9244,7 +9494,7 @@ if __name__ == "__main__":
             run_mutex(False)
         except Exception:
             pass
-        if not any(a in sys.argv for a in ("--cap-nhat", "--chan-doan", "--ben-trong")):
+        if not any(a in sys.argv for a in ("--cap-nhat", "--chan-doan", "--nen-trong")):
             con_show(True)
             try:
                 input("Có lỗi – chụp màn hình gửi Claude. Nhấn Enter để đóng…")
@@ -14251,7 +14501,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.25-01';
+  var KITVER='2026.12.25-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},

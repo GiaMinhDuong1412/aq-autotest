@@ -67,3 +67,23 @@ jobs:
           python-version: "3.12"
       - run: tools/thu_ilspy.ps1
         shell: pwsh
+
+  chay-an-windows:                   # bộ test chạy ẩn: thao tác được Edusoft giả mà không đụng chuột / phím / cửa sổ của người dùng
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pywinauto pillow keyring keyboard
+      - run: python tools/thu_chay_an/thu.py ${{ runner.temp }}/thu-an
+        timeout-minutes: 12
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: thu-chay-an
+          path: |
+            ${{ runner.temp }}/thu-an/kit/results
+            ${{ runner.temp }}/thu-an/kit/nen-log.txt
+            ${{ runner.temp }}/thu-an/khung-xem.png
+          retention-days: 5
