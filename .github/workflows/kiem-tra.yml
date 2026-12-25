@@ -57,3 +57,13 @@ jobs:
           name: AQ-AutoTest-Setup-thu
           path: desktop/dist/AQ-AutoTest-Setup-*.exe
           retention-days: 7
+
+  ilspy-windows:                     # ilspycmd đã ghim tải được và chạy được trên Windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: tools/thu_ilspy.ps1
+        shell: pwsh
