@@ -11408,7 +11408,7 @@ QUAY VIDEO (TÙY CHỌN)
   function rtShort(v){v=String(v||'');var i=v.lastIndexOf('\\');return i>=0?v.slice(i+1):v;}
   /* ---------- ACS qua MCP (Aqtech MCP – chỉ đọc): đọc thẳng ACS lúc xem, không qua bản lưu ----------
      App / máy chủ: server.py giữ phiên đăng nhập (acs_mcp.py). claude.ai: connector "Aqtech MCP" của người xem.
-     Tham số từng công cụ lấy theo inputSchema mà ACS công bố; ACS đặt tên lạ thì khai báo mẫu ở Thiết lập ACS (settings/acs.mcp). */
+     Danh sách, Query đã lưu, trao đổi, lịch sử: run_sql (chỉ SELECT); nội dung case: doc_case; ảnh: xem_anh_case. */
   var AMS='Aqtech MCP',AM={st:'idle',tools:{},err:'',info:null,at:null,raw:'',poll:null};
   function rtR(){return !!rtA()||AM.st==='ok';}
   function amUser(){var v='';try{v=localStorage.getItem('aq-acs-user')||'';}catch(e){}if(v)return v;v=(window.AQ_AUTH&&window.AQ_AUTH.acsUser)||VU.mail||'';return /@aqtech\.vn$/i.test(v)?v.split('@')[0]:'';}
@@ -11419,75 +11419,114 @@ QUAY VIDEO (TÙY CHỌN)
       var sv=((await MCP.listTools())||{}).servers||[],s=sv.filter(function(x){return x.server===AMS||/aqtech/i.test(x.server||x.name||'');})[0];
       if(!s||!(s.tools||[]).length||s.authStatus==='needs_reauth'){AM.st=local?'login':'connect';return;}
       AMS=s.server||s.name||AMS;AM.tools={};s.tools.forEach(function(t){AM.tools[t.name]=t;});
-      if(!local){var pm=await claude.use('permissions'),ps=pm?await pm.state('mcp:'+AMS).catch(function(){return '';}):'';   /* claude.ai: người xem cho phép một lần, rồi mới đọc được tham số công cụ */
-        if(ps==='prompt'||ps==='denied'){AM.st='allow';return;}
-        await Promise.all(Object.keys(AM.tools).map(function(k){return MCP.describeTool?MCP.describeTool(AMS,k).then(function(d){AM.tools[k]=d;},function(){}):null;}));}AM.st=AM.tools.chay_query||AM.tools.doc_case?'ok':'connect';}
+      if(!local){var pm=await claude.use('permissions'),ps=pm?await pm.state('mcp:'+AMS).catch(function(){return '';}):'';   /* claude.ai: người xem cho phép một lần, rồi trang mới gọi được */
+        if(ps==='prompt'||ps==='denied'){AM.st='allow';return;}}
+      AM.st=AM.tools.run_sql||AM.tools.doc_case?'ok':'connect';}
     catch(e){AM.st=e.code==='need_client'?'need_client':e.code==='login'?'login':'err';AM.err=e.message||String(e.code||e);}}
-  var AM_K={clauses:/^(clauses|dieu_?kien|filters?|conditions?|where|bo_?loc)$/i,columns:/^(columns?|cols|cot|fields|truong)$/i,sort:/^(sort(_by)?|sap_?xep|order(_by)?)$/i,desc:/^(desc(ending)?|giam(_dan)?)$/i,
-    offset:/^(offset|skip|bo_?qua|tu_dong)$/i,limit:/^(limit|gioi_?han|so_?dong|top|max(_rows)?|n)$/i,id:/^(case_?ids?|ids?|ma(_?case)?|so_?case|case)$/i};
-  function amArgs(name,vals,tpl){
-    if(tpl){var fill=function(x){if(typeof x==='string'){var m=x.match(/^\{(\w+)\}$/);if(m)return vals[m[1]];return x.replace(/\{(\w+)\}/g,function(_,k){return vals[k]==null?'':typeof vals[k]==='object'?JSON.stringify(vals[k]):vals[k];});}
-        if(Array.isArray(x))return x.map(fill);if(x&&typeof x==='object'){var o={};Object.keys(x).forEach(function(k){o[k]=fill(x[k]);});return o;}return x;};
-      try{return fill(JSON.parse(tpl));}catch(e){throw new Error('Mẫu tham số '+name+' không phải JSON hợp lệ.');}}
-    var build=function(sc){var P=(sc&&sc.properties)||{},out={},hit=0;Object.keys(P).forEach(function(k){var p=P[k]||{},ty=p.type||((p.anyOf||[]).map(function(x){return x.type;}).filter(function(x){return x&&x!=='null';})[0]);
-        var lk=Object.keys(AM_K).filter(function(x){return vals[x]!==undefined&&AM_K[x].test(k);})[0];
-        if(lk){var v=vals[lk];if(ty==='integer'||ty==='number')v=+v;else if(ty==='array'&&!Array.isArray(v))v=[p.items&&p.items.type==='string'?String(v):v];else if(ty==='string')v=typeof v==='object'?JSON.stringify(v):String(v);out[k]=v;hit++;return;}
-        if(ty==='object'&&p.properties){var s=build(p);if(s.hit){out[k]=s.out;hit+=s.hit;}}});
-      var miss=((sc&&sc.required)||[]).filter(function(k){return out[k]===undefined;});return {out:out,hit:hit,miss:miss};};
-    var r=build((AM.tools[name]||{}).inputSchema||(AM.tools[name]||{}).input_schema);
-    if(r.miss.length||!r.hit)throw new Error('Công cụ '+name+' cần tham số "'+(r.miss.join(', ')||'?')+'" – khai báo mẫu ở Thiết lập ACS.');return r.out;}
+  /* Đọc bảng case của ACS bằng run_sql (công cụ chỉ SELECT của ACS). Câu lệnh chỉ dựng ở đây, tên cột lấy theo danh sách cố định, giá trị luôn trong nháy.
+     Kết quả một lần gọi bị ACS cắt ở 20.000 ký tự → đọc từng trang, bị cắt thì chia đôi. */
+  var AM_F={case_id:'n',reopen_count:'n',settle_hours:'n',estimated_hours:'n',actual_hours:'n',due_date:'d',requested_due_date:'d',contract_date:'d',received_at:'t',expected_at:'t',resolved_at:'z',closed_at:'z',activated_at:'z',req_state_at:'z',test_state_at:'z',changed:'z',
+      target_changed:'b',assignee_raw:'u',analyst_raw:'u',tester_raw:'u',state_changed_by:'u',resolved_by:'u',closed_by:'u',title:'s',school_code:'s',school_name:'s',status:'s',case_type:'s',module:'s',contract_type:'s',contract_no:'s',priority:'s',effective_release:'s',release_version:'s',
+      state_reason:'s',test_state:'s',aq_status:'s',req_state:'s',mail_status:'s',customer_apply:'s',customer_request_clean:'s',company_response_clean:'s',symptom_clean:'s',chi_tiet_xl_clean:'s',aq_solution_clean:'s'},
+    AM_MASK=/\[email\]|\[phone\]|\[sđt\]/i,AM_TZ=" AT TIME ZONE 'Asia/Ho_Chi_Minh'";
+  function amQ(v){return "'"+String(v==null?'':v).replace(/\0/g,'').replace(/'/g,"''")+"'";}
+  function amErr(m,c){var e=new Error(m);e.code=c;return e;}
+  /* Query đã lưu: giá trị có tên bị ACS che ([email]) thì so ngay trong câu lệnh với bản gốc của Query, trang không cần biết giá trị đó */
+  function amWhere(cl,ma){var out='',mo=0,me=amUser();
+    (cl||[]).forEach(function(c,i){var f=String(c.field||''),k=AM_F[f];if(!k)throw amErr('Query lọc theo cột "'+f+'" mà app chưa đọc được.','unsup');
+      var col=f==='changed'?'updated_at':f,op=String(c.op||'eq'),raw=String(c.value==null?'':c.value).trim(),hid=AM_MASK.test(raw),x,none='('+col+' IS NULL'+(k==='s'||k==='u'?' OR '+col+"::text = ''":'')+')';
+      if(hid&&!ma)throw amErr('Query có tên người bị ACS che.','unsup');
+      var L=k==='n'?col+'::numeric':k==='z'?'('+col+AM_TZ+')::date':k==='t'?col+'::date':k==='d'?col:k==='u'?"lower(split_part("+col+",'@',1))":'lower('+col+')';
+      var V=function(v){v=String(v).trim();var m;if((m=v.match(/^@today\s*(?:([+-])\s*(\d+))?$/i))&&/[dtz]/.test(k))return '((now()'+AM_TZ+')::date'+(m[1]?' '+m[1]+' '+(+m[2]):'')+')';
+        if(/^@me$/i.test(v)){if(!me)throw amErr('Query dùng @Me – nhập tên đăng nhập ACS của bạn trước.','me');v='AQ\\'+me;}else if(/^@/.test(v))throw amErr('Query dùng '+v+' mà app chưa hiểu.','unsup');
+        if(k==='n'){if(!/^-?\d+(\.\d+)?$/.test(v))throw amErr('Giá trị "'+v+'" không phải số.','unsup');return v;}
+        if(/[dtz]/.test(k)){if(!/^\d{4}-\d\d-\d\d/.test(v))throw amErr('Giá trị "'+v+'" không phải ngày.','unsup');return amQ(v.slice(0,10))+'::date';}
+        if(k==='u')return amQ(v.split('@')[0].toLowerCase());return 'lower('+amQ(v)+')';};
+      var src='(SELECT clauses->'+i+"->>'value' FROM cs.queries WHERE id = "+(+ma||0)+')',one=hid?(k==='u'?"lower(split_part("+src+",'@',1))":'lower('+src+')'):null;
+      if(k==='b')x=col+(/^(có|co|true|1|yes)$/i.test(raw)===(op!=='neq')?' IS TRUE':' IS NOT TRUE');
+      else if(op==='empty')x=none;else if(op==='not_empty')x='NOT '+none;
+      else if(op==='eq'||op==='neq'){x=/^@none$/i.test(raw)||raw===''?none:L+' = '+(one||V(raw));if(op==='neq')x='('+x+') IS NOT TRUE';}
+      else if(op==='in'||op==='not_in'){var ps=raw.split(/[,;]/).map(function(s){return s.trim();}).filter(Boolean),ors=[];
+        if(ps.some(function(s){return /^@none$/i.test(s);}))ors.push(none);ps=ps.filter(function(s){return !/^@none$/i.test(s);});
+        if(hid)ors.push(L+" IN (SELECT "+(k==='u'?"lower(split_part(btrim(z),'@',1))":'lower(btrim(z))')+" FROM unnest(string_to_array("+src+", ',')) z)");else if(ps.length)ors.push(L+' IN ('+ps.map(V).join(', ')+')');
+        if(!ors.length)throw amErr('Query có danh sách rỗng.','unsup');x='('+ors.join(' OR ')+')';if(op==='not_in')x=x+' IS NOT TRUE';}
+      else if((op==='contains'||op==='not_contains')&&!hid){x='strpos(lower(coalesce('+col+"::text,'')), lower("+amQ(raw)+')) > 0';if(op==='not_contains')x='NOT ('+x+')';}
+      else if({lt:1,lte:1,gt:1,gte:1}[op]&&/[ndtz]/.test(k))x=L+' '+{lt:'<',lte:'<=',gt:'>',gte:'>='}[op]+' '+V(raw);
+      else throw amErr('Query dùng phép lọc "'+op+'" mà app chưa hiểu.','unsup');
+      var open=Math.max(0,+c.mo||0),close=Math.min(Math.max(0,+c.dong||0),mo+open);mo+=open-close;
+      out+=(out?(/^or$/i.test(c.conj||'')?' OR ':' AND '):'')+'('.repeat(open)+x+')'.repeat(close);});
+    return (out||'TRUE')+')'.repeat(mo);}
   function amVal(r){var x=r&&(r.structuredContent||r.payload),t='';if(r&&r.isError){t=((r.content||[])[0]||{}).text||'ACS báo lỗi';throw new Error(t.slice(0,300));}
-    if(x&&typeof x==='object'){var ks=Object.keys(x);if(ks.length===1&&typeof x[ks[0]]==='string')t=x[ks[0]];else return x;}
+    if(x&&typeof x==='object'){if(typeof x.result==='string')t=x.result;else return x;}
     if(!t)t=typeof x==='string'?x:((r&&r.content)||[]).filter(function(c){return c.type==='text';}).map(function(c){return c.text;}).join('\n');
-    try{return JSON.parse(t);}catch(e){return t;}}
-  async function amCall(name,vals,tpl){if(!AM.tools[name])throw new Error('ACS không mở công cụ '+name+'.');var a=amArgs(name,vals,tpl),v;
-    try{v=amVal(await MCP.callTool(AMS,name,a,{cache:false}));}catch(e){if(/^(login|unauthorized|needs_reauth|server_not_connected|server_not_found|selection_required)$/.test(e.code))AM.st=window.AQ_LOCAL||window.AQ_SERVER?'login':'connect';else if(/^(not_in_manifest|approval_required|consent_required|not_granted)$/.test(e.code))AM.st='allow';if(AM.st!=='ok'&&!(RT.sess&&RT.sess.ok))RT.acs={st:'off',me:null,err:''};throw e;}
-    AM.at=new Date().toISOString();try{AM.raw=typeof v==='string'?v.slice(0,3000):JSON.stringify(v,null,1).slice(0,3000);}catch(e){}return v;}
-  var AM_C=[['case_id',/^(case_?id|id|ma_?case|ma|so_?case|case|#)$/],['test_state',/test_?state|ket_?qua_?test/],['title',/title|tieu_?de|subject/],['school_code',/school|truong/],['module',/module|phan_?he/],['priority',/priority|uu_?tien/],
-    ['received_at',/received|ngay_?nhan/],['due_date',/due|han_|^han$/],['resolved_at',/resolved|ngay_?xu_?ly|xu_?ly_?xong/],['changed',/changed|updated|cap_?nhat|sua_?luc/],['tester_raw',/tester|nguoi_?test/],['analyst_raw',/analyst|^ba$/],['req_state',/req_?state|phan_?tich/],
-    ['assignee_raw',/assignee|phan_?cong|coder|nguoi_?xu_?ly/],['case_type',/case_?type|loai/],['status',/^(status|state|trang_?thai.*)$/]];
-  function amSlug(k){return fold(k).replace(/[^a-z0-9#]+/g,'_').replace(/^_+|_+$/g,'');}
-  function amRow(o){var r={};Object.keys(o).forEach(function(k){var s=amSlug(k),v=o[k];if(v&&typeof v==='object')return;for(var i=0;i<AM_C.length;i++)if(r[AM_C[i][0]]==null&&AM_C[i][1].test(s)){r[AM_C[i][0]]=v;return;}});if(r.case_id!=null)r.case_id=String(r.case_id).replace(/^#/,'');return r;}
-  function amRows(v){var out=null;
-    if(typeof v==='string'){var L=v.split('\n').filter(function(l){return /^\s*\|.*\|\s*$/.test(l);}).map(function(l){return l.trim().slice(1,-1).split('|').map(function(x){return x.trim();});});
-      if(L.length>1){var hd=L[0];out=L.slice(1).filter(function(r){return !/^[:\-\s]*$/.test(r.join(''));}).map(function(r){var o={};hd.forEach(function(h,i){o[h]=r[i];});return o;});}}
-    else{var q=[v],n=0;while(q.length&&!out&&n++<400){var x=q.shift();if(!x||typeof x!=='object')continue;
-        var c=x.columns||x.cols||x.cot,w=x.rows||x.dong;if(Array.isArray(c)&&Array.isArray(w)&&Array.isArray(w[0])){out=w.map(function(r){var o={};c.forEach(function(h,i){o[typeof h==='object'?h.name||h.field||h.key:h]=r[i];});return o;});break;}
-        if(Array.isArray(x)){if(x.length&&x[0]&&typeof x[0]==='object'&&!Array.isArray(x[0])&&amRow(x[0]).case_id!=null){out=x;break;}continue;}Object.keys(x).forEach(function(k){q.push(x[k]);});}}
-    return (out||[]).map(amRow).filter(function(r){return /^\d+$/.test(r.case_id||'');});}
-  function amCaseOf(id,v){if(typeof v!=='string'){var o=v&&(v.case||v.data)||v;return o&&typeof o==='object'&&!Array.isArray(o)?o:null;}
-    var o2={case_id:id},key='noi_dung',buf=[],put=function(){var t=buf.join('\n').trim();if(t)o2[key]=(o2[key]?o2[key]+'\n':'')+t;buf=[];};
-    v.split('\n').forEach(function(l){var h=l.match(/^\s*#{1,6}\s+(.+?)\s*$/)||l.match(/^\s*\*\*([^*]{2,60})\*\*\s*:?\s*$/),kv=!h&&l.match(/^\s*[-*]?\s*\**([^:*|]{2,30})\**\s*:\**\s+(\S.{0,200})$/);
-      if(h){put();key=amSlug(h[1]).slice(0,40)||'noi_dung';}else if(kv&&key==='noi_dung'&&!o2[amSlug(kv[1])])o2[amSlug(kv[1])]=kv[2].trim();else buf.push(l);});put();
-    var r=amRow(o2);['title','school_code','module','status','test_state','resolved_at'].forEach(function(k){if(o2[k]==null&&r[k]!=null)o2[k]=r[k];});return o2;}
+    try{var j=JSON.parse(t);return j&&typeof j.result==='string'?amVal({payload:j}):j;}catch(e){return t;}}
+  async function amRaw(name,a){if(!AM.tools[name])throw new Error('Tài khoản ACS của bạn không có công cụ '+name+'.');
+    try{return await MCP.callTool(AMS,name,a,{cache:false});}catch(e){if(/^(login|unauthorized|needs_reauth|server_not_connected|server_not_found|selection_required)$/.test(e.code))AM.st=window.AQ_LOCAL||window.AQ_SERVER?'login':'connect';else if(/^(not_in_manifest|approval_required|consent_required|not_granted)$/.test(e.code))AM.st='allow';if(AM.st!=='ok'&&!(RT.sess&&RT.sess.ok))RT.acs={st:'off',me:null,err:''};throw e;}}
+  async function amCall(name,a){var v=amVal(await amRaw(name,a));AM.at=new Date().toISOString();return v;}
+  async function amSql(sql){var v=await amCall('run_sql',{sql:sql});if(typeof v==='string')throw /\(cắt/.test(v)?amErr('Kết quả quá dài','cut'):new Error(v.slice(0,300)||'ACS không trả dữ liệu');
+    var c=v.columns||[];return (v.rows||[]).map(function(r){var o={};c.forEach(function(k,i){o[k]=r[i];});return o;});}
+  async function amList(b,ma){var w=amWhere(b.clauses,ma),cols=(b.columns||RT_COLS).filter(function(c){return AM_F[c];}).map(function(c){return c==='changed'?'updated_at AS changed':c;}).join(', '),
+      by=AM_F[b.sort]?(b.sort==='case_id'?'case_id::numeric':b.sort==='changed'?'updated_at':b.sort):'case_id::numeric',out=[],lim=b.limit||200,off=b.offset||0,n=45;
+    while(out.length<lim){var k=Math.min(n,lim-out.length),r;
+      try{r=await amSql('SELECT '+cols+' FROM kb.cases WHERE '+w+' ORDER BY '+by+(b.desc?' DESC NULLS LAST':'')+' LIMIT '+k+' OFFSET '+(off+out.length));}catch(e){if(e.code==='cut'&&n>1){n=Math.ceil(n/3);continue;}throw e;}
+      out=out.concat(r);if(r.length<k)break;}
+    return {rows:out};}
+  /* chạy Query đã lưu đúng như bấm trên ACS (tối đa 50 dòng, dài quá thì ACS cắt cuối) – khi app không tự dựng được điều kiện */
+  async function amSaved(ma,ten){var v=await amCall('chay_query',{ten:ten||'',ma:+ma}),rows=[];
+    if(typeof v==='string'){var i=v.indexOf('"dong": ['),re=/\{"case_id"(?:[^"}]|"(?:[^"\\]|\\.)*")*\}/g,m;if(i<0)throw new Error(v.slice(0,300));re.lastIndex=i;while((m=re.exec(v)))try{rows.push(JSON.parse(m[0]));}catch(e){}v={tong:+(v.match(/"tong":\s*(\d+)/)||[])[1]||rows.length};}
+    else rows=v.dong||[];
+    rows.forEach(function(r){r.changed=r.changed_at||r.changed;});RT.qNote=v.tong>rows.length?'ACS trả '+rows.length+' / '+v.tong+' case của Query này.':'';return {rows:rows,total:rows.length};}
+  var AM_H=[['customer_html',/^yeu cau tu khach/],['symptom_html',/^tom tat yeu cau/],['chi_tiet_xl_html',/^chi tiet xu ly/],['aq_solution_html',/^giai phap/],['company_response_html',/^tra loi khach/],['dev_comment',/^ghi chu dev/],['solution_steps',/^cac buoc xu ly/],['error_info',/^loi ky thuat/],['binh_luan',/^binh luan/]];
+  function amHtml(id,t){return esc(String(t||'').trim()).replace(/\[IMAGE:\s*([A-Z0-9_]+)\]/g,'<img src="mcp-anh/'+id+'/$1.png" alt="$1">').replace(/\n/g,'<br>');}
+  /* doc_case trả chữ: dòng đầu "Case #…: tiêu đề", vài dòng thông tin chung, rồi từng mục [Tên mục] */
+  function amCaseOf(id,t){if(typeof t!=='string'||!/^\s*Case #/.test(t))return null;var o={case_id:String(id)},key='',buf=[],head=[],put=function(){var x=buf.join('\n').trim();if(key&&x)o[key]=(o[key]?o[key]+'<br><br>':'')+amHtml(id,x);buf=[];};
+    t.split('\n').forEach(function(l){var h=l.match(/^\[([^\]:]{3,60})\]\s*$/);if(h){put();var f=fold(h[1]),m=AM_H.filter(function(x){return x[1].test(f);})[0];key=m?m[0]:f.replace(/[^a-z0-9]+/g,'_');}else if(key)buf.push(l);else head.push(l);});put();
+    var H=head.join('\n'),g=function(re){var m=H.match(re);return m?m[1].trim():null;};o.title=g(/^\s*Case #\d+:\s*(.+)$/m)||'';
+    var tr=g(/Trường:\s*([^·\n]+)/);if(tr){o.school_code=tr.split(/\s+/)[0];o.school_name=tr.slice(o.school_code.length).trim();}
+    [['module',/Phân hệ:\s*([^·\n]+)/],['case_type',/Loại:\s*([^·\n]+)/],['status',/Trạng thái:\s*([^·\n]+)/],['priority',/Ưu tiên:\s*([^·\n]+)/],['received_at',/nhận\s+(\d{4}-\d\d-\d\d)/],['due_date',/hạn\s+(\d{4}-\d\d-\d\d)/],['resolved_at',/xử lý xong\s+(\d{4}-\d\d-\d\d)/],['assignee_raw',/phân công\s+([^·\n]+)/],['analyst_raw',/BA\s+([^·\n]+)/],['tester_raw',/tester\s+([^·\n]+)/i],['req_state',/trạng thái BA\s+([^·\n]+)/]].forEach(function(x){var v=g(x[1]);if(v)o[x[0]]=v;});
+    return o;}
+  async function amCase(id){var sql=!!AM.tools.run_sql,j=await Promise.all([amCall('doc_case',{ma:id}),sql?amSql('SELECT case_id, title, school_code, school_name, module, case_type, contract_type, contract_no, priority, status, state_reason, assignee_raw, analyst_raw, tester_raw, req_state, test_state, aq_status, received_at, due_date, requested_due_date, resolved_at, effective_release, release_version, reopen_count, estimated_hours, actual_hours, updated_at AS changed FROM kb.cases WHERE case_id = '+amQ(id)+' LIMIT 1').catch(function(){return [];}):[]]);
+    var t=j[0],o=amCaseOf(id,t);if(!o)throw new Error(typeof t==='string'&&t?t.slice(0,300):'ACS không trả nội dung case.');var m=j[1][0]||{};Object.keys(m).forEach(function(k){if(m[k]!=null)o[k]=m[k];});
+    if(sql&&/\(cắt[^)]*\)?\s*$/.test(t)){var ks=[['customer_html','customer_request_clean'],['symptom_html','symptom_clean'],['chi_tiet_xl_html','chi_tiet_xl_clean'],['aq_solution_html','aq_solution_clean'],['company_response_html','company_response_clean']];   /* case dài bị cắt: đọc riêng từng ô */
+      await Promise.all(ks.map(function(k){return amSql('SELECT left('+k[1]+', 15000) AS v FROM kb.cases WHERE case_id = '+amQ(id)).then(function(r){if(r[0]&&r[0].v)o[k[0]]=amHtml(id,r[0].v);}).catch(function(){});}));}
+    return o;}
+  /* ảnh trong case theo tên ảnh ACS đặt (CUSTOMER_IMAGE_1…) */
+  async function amImg(u){var m=u.match(/mcp-anh\/(\d+)\/(\w+)\.png$/),r=await amRaw('xem_anh_case',{ma:m[1],anh:[m[2]]}),im=((r&&r.content)||[]).filter(function(c){return c.type==='image'&&c.data;})[0];
+    if(!im||!/^image\//.test(im.mimeType||''))throw new Error('ACS không trả ảnh này – mở case trên ACS để xem.');return 'data:'+im.mimeType+';base64,'+im.data;}
   /* lời gọi đọc của trang → công cụ MCP; không có phần tương ứng thì trả null (dùng phiên ACS trong app nếu có) */
-  function amRoute(m,p,b){var c=ACS.mcp||{},q=p.split('?')[0],id;
-    if(m==='POST'&&q==='/cs/query'&&AM.tools.chay_query)return async function(){if(b.offset&&!Object.keys(((AM.tools.chay_query.inputSchema||{}).properties)||{}).some(function(k){return AM_K.offset.test(k);})&&!c.query)return {rows:[]};
-      var v=await amCall('chay_query',{clauses:b.clauses,columns:b.columns,sort:b.sort,desc:b.desc,offset:b.offset||0,limit:b.limit||200},c.query);return {rows:amRows(v),total:v&&v.total};};
-    if(m==='GET'&&(id=(q.match(/^\/cs\/cases?\/(\d+)$/)||[])[1])&&AM.tools.doc_case)return async function(){var o=amCaseOf(id,await amCall('doc_case',{id:id},c.case));if(!o)throw new Error('ACS trả về case không đúng dạng.');return o;};
-    if(m==='GET'&&q==='/cs/lookups'&&AM.tools.case_danh_muc&&!rtA())return async function(){var v=await amCall('case_danh_muc',{},'{}');return v&&v.people?v:{people:[]};};
+  function amRoute(m,p,b){var q=p.split('?')[0],T=AM.tools,sql=!!T.run_sql,x=q.match(/^\/cs\/cases?\/(\d+)(?:\/(\w+))?$/)||[],id=x[1],sub=x[2];
+    if(m==='POST'&&q==='/cs/query'&&(sql||b.ma))return async function(){RT.qNote='';if(sql)try{return await amList(b,b.ma);}catch(e){if(!(e.code==='unsup'&&b.ma&&T.chay_query))throw e;}if(b.offset)return {rows:[]};return amSaved(b.ma,b.ten);};
+    if(m==='GET'&&q==='/cs/queries'&&(sql||T.chay_query))return async function(){var me=amUser().toLowerCase();
+      if(!sql)return ((await amCall('chay_query',{ten:'test'})).query||[]).map(function(r){return {id:r.ma,name:r.ten,shared:r.loai==='chung',mine:r.loai!=='chung',clauses:[]};});
+      var mine=me?"lower(split_part(split_part(q.owner,'@',1),'\\',2)) = "+amQ(me)+" OR lower(split_part(q.owner,'@',1)) = "+amQ(me):'FALSE',out=[],n=25,r;
+      while(out.length<600){try{r=await amSql('SELECT q.id, q.name, f.name AS folder, q.scope, ('+mine+") AS mine, q.clauses FROM cs.queries q LEFT JOIN cs.query_folders f ON f.id = q.folder_id WHERE q.scope = 'chung' OR "+mine+' ORDER BY q.id LIMIT '+n+' OFFSET '+out.length);}catch(e){if(e.code==='cut'&&n>1){n=Math.ceil(n/3);continue;}throw e;}out=out.concat(r);if(r.length<n)break;}
+      return out.map(function(r){return {id:r.id,name:(r.folder?r.folder+' / ':'')+r.name,shared:r.scope==='chung',mine:!!r.mine,clauses:r.clauses||[]};});};
+    if(m==='GET'&&id&&!sub&&T.doc_case)return function(){return amCase(id);};
+    if(m==='GET'&&id&&sub==='comments'&&sql)return async function(){return {comments:(await amSql('SELECT id, author, kenh, created_at, left(html, 3000) AS html FROM cs.case_comments WHERE case_id = '+amQ(id)+' ORDER BY id DESC LIMIT 5')).reverse()};};
+    if(m==='GET'&&id&&sub==='history'&&sql)return async function(){return {history:await amSql("SELECT h.changed_by, h.changed_at, (SELECT jsonb_object_agg(e.key, CASE WHEN length(e.value::text) < 160 THEN e.value ELSE '\"…\"'::jsonb END) FROM jsonb_each(h.changes) e) AS changes FROM cs.case_history h WHERE h.case_id = "+amQ(id)+' ORDER BY h.id DESC LIMIT 15')};};
+    if(m==='GET'&&q==='/cs/lookups'&&!rtA())return async function(){return {people:[]};};
     return null;}
   async function amLogin(){try{var j=await amApi('login'),u=j.url||j;window.open(u,'_blank','noopener');RT.flash='Đăng nhập ACS trong cửa sổ vừa mở, xong quay lại đây.';clearInterval(AM.poll);var n=0;
       AM.poll=setInterval(async function(){if(++n>100){clearInterval(AM.poll);return;}try{if((await amApi('status')).dang_nhap){clearInterval(AM.poll);RT.flash='Đã nối ACS.';rtStatus();}}catch(e){}},3000);}
     catch(e){AM.err=e.message;if(e.code==='need_client')AM.st='need_client';}renderRetest();}
-  function amCard(){var i=AM.info||{},adm=isAdmin(),c=ACS.mcp||{},local=!!(window.AQ_LOCAL||window.AQ_SERVER),f=function(id,l,v,ph,ty){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" class="mono" type="'+(ty||'text')+'" value="'+esc(v||'')+'" placeholder="'+esc(ph||'')+'" autocomplete="off"></div>';};
+  function amCard(){var i=AM.info||{},adm=isAdmin(),local=!!(window.AQ_LOCAL||window.AQ_SERVER),f=function(id,l,v,ph,ty){return '<div class="fld"><label for="'+id+'">'+l+'</label><input id="'+id+'" class="mono" type="'+(ty||'text')+'" value="'+esc(v||'')+'" placeholder="'+esc(ph||'')+'" autocomplete="off"></div>';};
     var ST={ok:'đã nối – đọc trực tiếp',login:'chưa đăng nhập',need_client:'chưa có Client ID',off:'không dùng được ở đây',connect:'chưa nối connector',allow:'chờ bạn cho phép',err:'lỗi – '+AM.err,idle:'đang kiểm tra'};
     return '<section class="pn"><h3>Nối ACS qua MCP</h3><p>Danh sách case và nội dung case đọc thẳng từ ACS mỗi lần xem. Chỉ dùng công cụ đọc; ghi kết quả vẫn qua bước bạn bấm Gửi / Save ở Kết luận.</p>'+
       '<p class="bt-live"><i class="'+(AM.st==='ok'?'ok':AM.st==='err'?'bad':'')+'"></i><b>'+esc(ST[AM.st]||AM.st)+'</b>'+(AM.at?' · đọc lần cuối '+esc(fmt(AM.at)):'')+'</p>'+
       (local?(adm?'<div class="form-grid">'+f('amUrl','Địa chỉ MCP của ACS',i.url,'https://acs.aqtech.io.vn/mcp')+f('amCid','Client ID',i.client_id,'do người quản lý ACS cấp')+f('amSec','Client Secret','',i.co_client?'để trống = giữ secret đang có':'do người quản lý ACS cấp','password')+f('amRd','Địa chỉ quay về (redirect) đăng ký với ACS',i.redirect)+'</div><div class="rt-btns" style="margin-top:12px"><button type="button" class="btn sm" data-rt="amsave">Lưu cấu hình</button>':'<div class="rt-btns">')+
           '<button type="button" class="btn sm primary" data-rt="amlogin"'+(i.co_client?'':' disabled')+'>'+(AM.st==='ok'?'Đăng nhập lại':'Đăng nhập ACS')+'</button>'+(i.dang_nhap?'<button type="button" class="btn sm" data-rt="amlogout">Ngắt kết nối</button>':'')+'</div>'
         :'<p class="hint">Trên claude.ai, trang dùng connector <b>Aqtech MCP</b> của bạn: Cài đặt › Connectors › Aqtech MCP › Kết nối, rồi bấm Kiểm tra lại.</p>'+(AM.st==='allow'?'<button type="button" class="btn sm primary" data-rt="amallow">Cho phép đọc ACS</button>':''))+
-      '<div class="form-grid" style="margin-top:14px">'+f('amUser','Tên đăng nhập ACS của bạn',amUser(),'vd duongminh')+(adm?f('amQ','Mẫu tham số chay_query (chỉ khi app không tự nhận)',c.query,'{"clauses":"{clauses}","limit":200}')+f('amC','Mẫu tham số doc_case',c.case,'{"case_id":"{id}"}'):'')+'</div>'+
+      '<div class="form-grid" style="margin-top:14px">'+f('amUser','Tên đăng nhập ACS của bạn',amUser(),'vd duongminh')+'</div>'+
       '<div class="rt-btns" style="margin-top:12px"><button type="button" class="btn sm" data-rt="amuser">Lưu</button><button type="button" class="btn sm" data-rt="recheck">Kiểm tra lại</button></div>'+
       (AM.err&&AM.st!=='err'?'<p class="save-err">'+esc(AM.err)+'</p>':'')+
-      (AM.st==='ok'?'<details class="rt-hist"><summary>Công cụ ACS đang mở ('+Object.keys(AM.tools).length+') và dữ liệu trả về gần nhất</summary><pre class="mono" style="white-space:pre-wrap;font-size:12px">'+esc(Object.keys(AM.tools).map(function(k){return k+' '+JSON.stringify(((AM.tools[k].inputSchema||{}).properties)||{});}).join('\n')+(AM.raw?'\n\n'+AM.raw:''))+'</pre></details>':'')+'</section>';}
+''+'</section>';}
   function amAct(act){var g=function(id){var e=document.getElementById(id);return e?e.value.trim():'';};
     if(act==='amlogin'){amLogin();return true;}
     if(act==='amallow'){claude.use('permissions').then(function(pm){return pm&&pm.request(['mcp:'+AMS]);}).catch(function(e){AM.err=e.message||String(e);}).then(rtStatus);return true;}
     if(act==='amlogout'){amApi('logout').then(rtStatus,function(e){AM.err=e.message;renderRetest();});return true;}
     if(act==='amsave'){var b={url:g('amUrl'),client_id:g('amCid'),client_secret:g('amSec')};if(g('amRd')!==(AM.info||{}).redirect)b.redirect=g('amRd');amApi('config',b).then(function(){RT.flash='Đã lưu cấu hình nối ACS.';rtStatus();},function(e){AM.err=e.message;renderRetest();});return true;}
     if(act==='amuser'){try{localStorage.setItem('aq-acs-user',g('amUser').replace(/^aq\\/i,'').split('@')[0]);}catch(e){}
-      if(isAdmin()&&document.getElementById('amQ'))rtSaveCfg({mcp:{query:g('amQ'),case:g('amC')}});RT.flash='Đã lưu.';RT.qk='';rtStatus();return true;}
+      RT.flash='Đã lưu.';RT.qk='';rtStatus();return true;}
     return false;}
   async function rtCall(m,p,b){var r=AM.st==='ok'?amRoute(m,p,b):null;if(r){try{return await r();}catch(e){AM.err=e.message||String(e.code||e);if(!rtA()||(RT.sess&&!RT.sess.ok))throw e;}}
     return rtCallS(m,p,b);}
@@ -11530,7 +11569,7 @@ QUAY VIDEO (TÙY CHỌN)
       var flag=q.mine!=null?q.mine:q.is_mine!=null?q.is_mine:q.is_owner!=null?q.is_owner:q.owned!=null?q.owned:q.own;
       var mine=flag!=null?!!flag:x.g!=null?x.g:own.length?own.some(function(v){v=v.toLowerCase();return me[v]||me[rtShort(v)]||me[v.split('@')[0]];}):null;
       return {id:'acs-'+id,name:String(q.name||q.title||('Query '+id)),shared:!!(q.shared||q.is_shared||q.public||q.scope==='shared'),
-        owner:own[0]||'',mine:mine,clauses:cl,src:'acs'};}).filter(Boolean);}
+        owner:own[0]||'',mine:mine,clauses:cl,ma:id,src:'acs'};}).filter(Boolean);}
   /* điểm "đúng việc test lại" – dùng xếp thứ tự và chọn 5 Query hiện sẵn khi chưa ghim */
   function rtQScore(q){var s=0,cl=JSON.stringify(q.clauses||[]).toLowerCase(),n=String(q.name||'').toLowerCase();
     if(q.mine===true)s+=100;if(q.mine===false)s-=40;if(q.id==='aq-mine')s+=35;if(q.id==='aq-all')s-=5;
@@ -11571,7 +11610,7 @@ QUAY VIDEO (TÙY CHỌN)
   var RT_QMINE=['mine=true','scope=mine','owner=me'];
   function rtMineKnownIn(l){return l.some(function(q){return q.mine!=null;});}
   async function rtRun(im){var q=RT.qs.filter(function(x){return x.id===RT.qk;})[0];if(!q||RT.qLoading)return;RT.qLoading=true;RT.qErr='';if(!im)renderRetest();
-    try{var rows=[];for(var off=0;off<600;off+=200){var j=await rtCall('POST','/cs/query',{clauses:q.clauses,columns:RT_COLS,sort:'case_id',desc:true,offset:off,limit:200});
+    try{var rows=[];for(var off=0;off<600;off+=200){var j=await rtCall('POST','/cs/query',{clauses:q.clauses,ma:AM.st==='ok'?q.ma:undefined,ten:q.name,columns:RT_COLS,sort:'case_id',desc:true,offset:off,limit:200});
         var pg=(j&&Array.isArray(j.rows))?j.rows:[];rows=rows.concat(pg);if(pg.length<200||(j.total!=null&&rows.length>=j.total))break;}
       RT.rows=rows;RT.rowsAt=new Date().toISOString();
       var cr=RT.cur&&rows.filter(function(x){return String(x.case_id)===String(RT.cur);})[0],dk=cr&&[cr.changed,cr.status,cr.test_state].join('|'),dt=RT.cur&&RT.det[RT.cur]; /* case đang mở vừa đổi trên ACS → đọc lại nội dung */
@@ -11822,7 +11861,7 @@ QUAY VIDEO (TÙY CHỌN)
     renderRetest();}
   function rtSaveCfg(patch){RT.wErr='';RT.wFlash='';var done=function(){Object.assign(ACS,patch);RT.wFlash='Đã lưu thiết lập ACS.';renderRetest();};
     if(!ACS.col){done();return;}
-    withRetry(function(){return ACS.col.doc('acs').set(Object.assign({baseUrl:ACS.baseUrl||'',caseUrl:ACS.caseUrl||'',newCaseUrl:ACS.newCaseUrl||'',queriesPath:ACS.queriesPath||'',casePath:ACS.casePath||'',write:ACS.write||null,mcp:ACS.mcp||null},patch,{updatedAt:new Date().toISOString(),updatedBy:SC.me||null}));})
+    withRetry(function(){return ACS.col.doc('acs').set(Object.assign({baseUrl:ACS.baseUrl||'',caseUrl:ACS.caseUrl||'',newCaseUrl:ACS.newCaseUrl||'',queriesPath:ACS.queriesPath||'',casePath:ACS.casePath||'',write:ACS.write||null},patch,{updatedAt:new Date().toISOString(),updatedBy:SC.me||null}));})
       .then(done).catch(function(e){RT.wErr=errMsg(e);renderRetest();});}
   function rtCollectW(){var g=function(id){var e=document.getElementById(id);return e?e.value.trim():'';},c=document.getElementById('rtwVer');
     var ck=function(id){var e=document.getElementById(id);return !!(e&&e.checked);};
@@ -12169,6 +12208,7 @@ QUAY VIDEO (TÙY CHỌN)
     rtSents(nd.join('\n')+'\n'+resp).map(function(s){return s.replace(/^(khác lần \d+\s*[–-]\s*|bổ sung \(lần \d+\)\s*:\s*)/i,'').trim();})
       .forEach(function(s){if(s.length<=12||BOIL.test(s))return;var k=s.toLowerCase().replace(/[^a-zà-ỹđ0-9]/g,'').slice(0,60);if(!fx.feats.some(function(x){return x.k===k;}))fx.feats.push({k:k,t:s});});
     fx.feats=fx.feats.map(function(x){return x.t;});var all=fx.feats.join('\n');
+    fx.feats=fx.feats.filter(function(t){return !(/trước đây|trước khi sửa|trước đó (chỉ|chưa|không)/i.test(t)&&!/(^|[\s,;])(nay|bây giờ|giờ đây|đã (bổ sung|thêm|sửa|điều chỉnh|hiệu chỉnh))/i.test(t));});   /* câu tả tình trạng cũ không phải đầu ra */
     fx.menus=rtMenus(all);fx.menu=fx.menus.filter(function(m){return !/^danh mục/i.test(m.split(' / ').pop());})[0]||a.menu||'';
     var fm=all.match(/(?:thêm|bổ sung)\s+(?:ô|thông tin|trường|cột|field)?\s*[“"]([^”"\n]{2,60})[”"]/i);
     if(fm){var y=fm[1],near=all.match(/(?:ngay\s+)?(?:dưới|trên|bên cạnh|cạnh|sau|trước)\s+[“"]([^”"\n]{2,60})[”"]/i),
@@ -12508,7 +12548,7 @@ QUAY VIDEO (TÙY CHỌN)
       '<p>'+(isAdmin()?'Nhập Client ID do người quản lý ACS cấp để nối thẳng.':'Quản trị chưa nhập Client ID để nối thẳng.')+'</p>'+(isAdmin()?'<button type="button" class="btn sm'+(app?'':' primary')+'" data-rttab="setup">Mở thiết lập</button>':'');
     return '<div class="bt-con"><b>Nối ACS để lấy case của bạn</b>'+(RT.acs.err?'<p class="save-err">'+esc(RT.acs.err)+'</p>':'')+s+(app?'<button type="button" class="btn sm'+(i.co_client?'':' primary')+'" data-rt="login">Đăng nhập bằng cửa sổ ACS</button>':'')+'</div>';}
   function btCases(){var todo=rtTodo(),doing=rtDocs(rtActive),done=rtDocs(function(x){return x.state==='pass'||x.state==='fail';}).slice(0,60),tab=RT.ltab||(!todo.length&&doing.length?'doing':'todo');
-    var list=tab==='todo'?(RT.qErr?'<p class="save-err">'+esc(RT.qErr)+'</p>':'')+(RT.acs.st==='ok'||RT.rows.length?rtCaseList(todo):''):tab==='doing'?rtDocList(doing,'Chưa có case đang test.'):rtDocList(done,'Chưa có case kết luận.');
+    var list=tab==='todo'?(RT.qErr?'<p class="save-err">'+esc(RT.qErr)+'</p>':'')+(RT.qNote?'<p class="hint" style="padding:0 16px">'+esc(RT.qNote)+'</p>':'')+(RT.acs.st==='ok'||RT.rows.length?rtCaseList(todo):''):tab==='doing'?rtDocList(doing,'Chưa có case đang test.'):rtDocList(done,'Chưa có case kết luận.');
     return '<aside class="bt-cases" aria-label="Danh sách case"><div class="bt-ch"><h2>Case <span class="act"><button type="button" class="ib'+(RT.qLoading?' spin':'')+'" data-rt="refresh" aria-label="Đọc lại từ ACS" title="Đọc lại từ ACS"'+(RT.acs.st==='ok'?'':' disabled')+'><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 1 0-2.3 6M20 5v6h-6"/></svg></button>'+
         '<button type="button" class="ib" data-rttab="setup" aria-label="Thiết lập ACS" title="Thiết lập ACS"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button></span></h2>'+btLive()+
       '<div class="rt2-ltabs" role="tablist">'+[['todo','Chờ test',todo.length],['doing','Đang test',doing.length],['done','Đã xong',done.length]].map(function(t){return '<button type="button" role="tab" aria-selected="'+(t[0]===tab)+'" class="'+(t[0]===tab?'on':'')+'" data-rtltab="'+t[0]+'">'+t[1]+' <span class="ct">'+t[2]+'</span></button>';}).join('')+'</div>'+
@@ -12611,6 +12651,7 @@ QUAY VIDEO (TÙY CHỌN)
     if(o&&o.raw&&o.fields){walk(o.raw,'',0);if(o.att)walk(o.att,'attachments',0);if(o.mails)walk(o.mails,'mails',0);}else walk(o,'',0);return out;}
   function rtImgLoad(im){RT.img=RT.img||{};if(RT.img[im.url])return;
     if(im.loai==='data'){RT.img[im.url]={src:im.url};return;}
+    if(/^\/mcp-anh\//.test(im.url)){RT.img[im.url]={busy:true};amImg(im.url).then(function(u){RT.img[im.url]={src:u};renderRetest();},function(e){RT.img[im.url]={err:errMsg(e)};renderRetest();});return;}
     if(im.loai==='ngoai'||!rtA()||!window.aqDesktop||!aqDesktop.acs.image){RT.img[im.url]={err:im.loai==='ngoai'?'ảnh ở ngoài ACS – mở case trên ACS để xem':'xem ảnh trong app AQ Auto Test'};return;}
     RT.img[im.url]={busy:true};
     aqDesktop.acs.image(im.url,1400).then(function(r){RT.img[im.url]=r&&r.status===200&&r.b64?{src:'data:'+(r.mime||'image/png')+';base64,'+r.b64}:{err:(r&&r.error)||'không tải được'};renderRetest();})
@@ -13674,7 +13715,7 @@ QUAY VIDEO (TÙY CHỌN)
     if(!ACS.col){done();return;}
     withRetry(function(){return ACS.col.doc('acs').set(Object.assign({updatedAt:new Date().toISOString(),updatedBy:SC.me||null},v));}).then(done).catch(function(err){ACS.err=errMsg(err);renderAcs();});});
   function acsAttach(db){renderAcs();if(!db)return;ACS.col=db.collection('settings');
-    ACS.col.doc('acs').onSnapshot(function(snap){if(snap.exists){var d=snap.data();ACS.baseUrl=d.baseUrl||ACS.baseUrl;ACS.caseUrl=d.caseUrl||'';ACS.newCaseUrl=d.newCaseUrl||'';ACS.queriesPath=d.queriesPath||'';ACS.casePath=d.casePath||'';ACS.write=d.write||null;ACS.mcp=d.mcp||null;}
+    ACS.col.doc('acs').onSnapshot(function(snap){if(snap.exists){var d=snap.data();ACS.baseUrl=d.baseUrl||ACS.baseUrl;ACS.caseUrl=d.caseUrl||'';ACS.newCaseUrl=d.newCaseUrl||'';ACS.queriesPath=d.queriesPath||'';ACS.casePath=d.casePath||'';ACS.write=d.write||null;}
       ACS.loaded=true;if(!ACS.edit)renderAcs();rerenderBugViews();renderRelease();if(typeof renderRetest==='function')renderRetest();},function(){});}
 
   /* ================= DANH MỤC KỊCH BẢN TEST (KẾ HOẠCH THEO TÀI LIỆU) ================= */

@@ -17,7 +17,8 @@ import urllib.parse
 import urllib.request
 
 URL = os.environ.get("AQ_ACS_MCP") or "https://acs.aqtech.io.vn/mcp"
-DOC = ("chay_query", "doc_case", "doc_muc", "tim_case_tuong_tu", "tim_trong_tai_lieu", "xem_anh_case", "case_danh_muc")
+DOC = ("chay_query", "doc_case", "doc_muc", "tim_case_tuong_tu", "tim_trong_tai_lieu", "xem_anh_case", "case_danh_muc", "run_sql")
+BANG = {"kb.cases", "cs.queries", "cs.query_folders", "cs.case_comments", "cs.case_history"}   # bảng trang cần đọc
 KHOA = threading.RLock()
 CHO = {}                                        # state -> đăng nhập đang chờ
 PHIEN = {}                                      # uid -> Mcp-Session-Id
@@ -285,9 +286,22 @@ def cong_cu(S, uid):
     return ds
 
 
+def sql_ok(q):
+    """Chỉ một câu SELECT trên các bảng trong BANG (ACS cũng tự chặn mọi lệnh ghi)."""
+    t = re.sub(r"'(?:[^']|'')*'", "''", str(q or ""))
+    if len(str(q)) > 20000 or not re.match(r"\s*select\b", t, re.I) or re.search(r";|--|/\*|\"|\$", t):
+        return False
+    if re.search(r"\b(insert|update|delete|merge|drop|alter|create|grant|truncate|copy|call|do|into|set|execute)\b", t, re.I):
+        return False
+    ten = re.findall(r"\b(?:from|join)\s+([a-z_][\w.]*)", t, re.I)
+    return bool(ten) and all(x.lower() in BANG or x.lower() in ("jsonb_each", "unnest") for x in ten) and set(re.findall(r"\b(?:kb|cs|cst|sandbox)\.\w+", t.lower())) <= BANG
+
+
 def goi(S, uid, tool, args):
     if tool not in DOC:
         raise LoiAcs("App chỉ đọc ACS qua MCP – không gọi công cụ " + str(tool)[:60])
+    if tool == "run_sql" and not sql_ok((args or {}).get("sql") if isinstance(args, dict) else ""):
+        raise LoiAcs("App chỉ chạy câu SELECT trên bảng case của ACS.")
     r = _rpc(S, uid, "tools/call", {"name": tool, "arguments": args if isinstance(args, dict) else {}})
     txt = "\n".join(x.get("text") or "" for x in r.get("content") or [] if x.get("type") == "text")
     if r.get("isError"):

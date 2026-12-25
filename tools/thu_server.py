@@ -162,6 +162,13 @@ def chay():
     dung("phiên riêng từng người", M(lan, "status")[1]["dang_nhap"] and not M(huy, "status")[1]["dang_nhap"])
     dung("chỉ lộ công cụ đọc", [t["name"] for t in M(lan, "tools")[1]["tools"]] == ["doc_case"], M(lan, "tools"))
     dung("đọc case", M(lan, "call", {"tool": "doc_case", "args": {"case_id": 65649}})[1]["payload"]["case_id"] == 65649)
+    tot = ["SELECT case_id FROM kb.cases WHERE title = 'a; drop table x -- from y' LIMIT 5",
+           "SELECT q.id FROM cs.queries q LEFT JOIN cs.query_folders f ON f.id = q.folder_id WHERE q.owner = 'it''s'",
+           "SELECT (SELECT jsonb_object_agg(e.key, e.value) FROM jsonb_each(h.changes) e) FROM cs.case_history h"]
+    xau = ["DELETE FROM kb.cases", "SELECT 1; DELETE FROM kb.cases", "SELECT * FROM secure.users", "SELECT * FROM kb.cases, cs.contacts", "SELECT * INTO x FROM kb.cases",
+           "WITH a AS (DELETE FROM kb.cases RETURNING *) SELECT * FROM a", "SELECT 1", ""]
+    dung("chỉ SELECT bảng case", all(acs_mcp.sql_ok(x) for x in tot) and not any(acs_mcp.sql_ok(x) for x in xau), [x for x in tot if not acs_mcp.sql_ok(x)] + [x for x in xau if acs_mcp.sql_ok(x)])
+    dung("run_sql sai bị chặn trước khi gửi", M(lan, "call", {"tool": "run_sql", "args": {"sql": xau[1]}})[0] == 422)
     dung("không gọi được công cụ ghi", M(lan, "call", {"tool": "case_sua", "args": {}})[0] == 422)
     May.tok.clear()
     May.tok.update({"x%d" % i for i in range(5)})
