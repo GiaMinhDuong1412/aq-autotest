@@ -84,6 +84,7 @@ def hinh(self, xy, jpg):
 
 
 aqrun.KhungXem.__init__, aqrun.KhungXem.hinh = init, hinh
+aqrun.KhungXem.RONG_CHINH = 300                              # cửa sổ Edusoft giả nhỏ hơn bản thật
 
 
 def ask(kind, label, payload):
@@ -103,7 +104,7 @@ def ask(kind, label, payload):
     class E:
         pass
     e = E()
-    e.x, e.y = int(x * k.tl), int(y * k.tl)
+    e.x, e.y = int(x * k.tl) + k.le[0], int(y * k.tl) + k.le[1]
     k.chuot(e)
     time.sleep(0.5)
     for c in ("đã xem ổn", "BackSpace"):
@@ -181,6 +182,12 @@ def bam_dung():
             break
         time.sleep(0.5)
     time.sleep(2)
+    k = xem["k"]                                               # người test kéo khung xem dẹt ra: khung tự khít theo hình, không thừa khoảng đen
+    aqrun.CAP.q.put(("__call__", lambda: k.hinh(xem["xy"], xem["jpg"])))
+    aqrun.CAP.q.put(("__call__", lambda: k.w.geometry("900x290+20+20")))
+    time.sleep(2)
+    aqrun.CAP.q.put(("__call__", lambda: do.update(khung=(k.p.winfo_width(), k.p.winfo_height(), k.anh.width(), k.anh.height(), k.w.geometry()))))
+    time.sleep(0.5)
     aqrun.CAP.q.put(("__call__", xem["k"].b_dung.bam))
     time.sleep(1)
     do["chua_dung"] = not aqrun.DUNG.is_set()                 # bấm một lần chỉ hỏi lại
@@ -237,6 +244,8 @@ can(do["con_mo"] == [True, True] and do["con_lai"] == {rieng[1].pid} and not (tr
 k3 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
 k3 = next((r for r in k3 if r["scenarioCode"] == "THU-DUNG"), {"steps": []})
 can([x["res"] for x in k3["steps"]] == ["ok", "skip", "skip"] and k3["status"] == "blocked", "nút Dừng: bước đang chạy và bước sau không chạy tiếp %s" % kq3)
+kh = do.get("khung") or (0, 0, 9, 9, "")
+can(abs(kh[0] - kh[2]) <= 3 and abs(kh[1] - kh[3]) <= 3 and (d / "kit/khung-xem.json").exists(), "kéo khung xem: hình đầy khung, nhớ cỡ cho lần sau %s" % (kh,))
 can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
