@@ -51,7 +51,7 @@ function Cai {
     else {
       $env:REA_MCP_TOOL_FAMILIES = 'managed'        # chỉ bật nhóm đọc .NET cho gọn
       $r = Chay { rea setup --yes --client claude-desktop --tool-families managed }
-      $dk = @("$env:APPDATA\Claude\claude_desktop_config.json") + @(Get-ChildItem "$env:LOCALAPPDATA\Packages\Claude_*\LocalCache\Roaming\Claude\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+      $dk = @("$env:APPDATA\Claude\claude_desktop_config.json") + @(Get-ChildItem "$env:LOCALAPPDATA\Packages\Claude_*\LocalCache\Roaming\Claude\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName) + @(Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)   # Claude-Data: bản Claude mới
       if ($dk | Where-Object { (Test-Path $_) -and ([IO.File]::ReadAllText($_) -match 'rea-agents') }) { Dong '   OK - mở lại Claude Desktop là dùng được (cấu hình cũ đã được sao lưu).' Green }
       else { $r | Select-Object -Last 15; Dong '   Chưa nối được với Claude Desktop (xem dòng trên). REA vẫn dùng được bằng dòng lệnh.' Yellow; if ($tuDong) { throw 'Chưa nối được' } }
     }

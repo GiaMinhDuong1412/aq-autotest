@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.25-03"
+KIT_VERSION = "2026.12.28-01"
 from pathlib import Path
 
 
@@ -6290,6 +6290,8 @@ def claude_cfg_dirs():
         dirs.append(Path(ad) / "Claude")
     if la:
         dirs += [d for d in (Path(la) / "Packages").glob("Claude*/LocalCache/Roaming/Claude") if d.is_dir()]
+        # bản Claude mới (12/2026) chuyển cấu hình ra %LOCALAPPDATA%\Claude-Data\<gói>, không đọc hai chỗ trên nữa
+        dirs += [d for d in (Path(la) / "Claude-Data").glob("*claude_*") if d.is_dir()]
     return dirs
 
 

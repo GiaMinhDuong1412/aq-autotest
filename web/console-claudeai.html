@@ -2771,6 +2771,7 @@ def cfg_dirs():
         dirs.append(Path(ad) / "Claude")
     if la:
         dirs += [d for d in (Path(la) / "Packages").glob("Claude*/LocalCache/Roaming/Claude") if d.is_dir()]
+        dirs += [d for d in (Path(la) / "Claude-Data").glob("*claude_*") if d.is_dir()]
     if not dirs and ad and la and (Path(la) / "AnthropicClaude").is_dir():
         (Path(ad) / "Claude").mkdir(parents=True, exist_ok=True)
         dirs.append(Path(ad) / "Claude")
@@ -2894,7 +2895,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.25-03"
+KIT_VERSION = "2026.12.28-01"
 from pathlib import Path
 
 
@@ -9166,6 +9167,8 @@ def claude_cfg_dirs():
         dirs.append(Path(ad) / "Claude")
     if la:
         dirs += [d for d in (Path(la) / "Packages").glob("Claude*/LocalCache/Roaming/Claude") if d.is_dir()]
+        # bản Claude mới (12/2026) chuyển cấu hình ra %LOCALAPPDATA%\Claude-Data\<gói>, không đọc hai chỗ trên nữa
+        dirs += [d for d in (Path(la) / "Claude-Data").glob("*claude_*") if d.is_dir()]
     return dirs
 
 
@@ -15676,7 +15679,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.25-03';
+  var KITVER='2026.12.28-01';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,chayNen:r.chayNen===false?false:null,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},

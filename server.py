@@ -753,6 +753,8 @@ def claude_cfg_dirs():
         dirs.append(Path(ad) / "Claude")
     if la:
         dirs += [d for d in (Path(la) / "Packages").glob("Claude*/LocalCache/Roaming/Claude") if d.is_dir()]
+        # bản Claude mới (12/2026) chuyển cấu hình ra %LOCALAPPDATA%\Claude-Data\<gói>, không đọc hai chỗ trên nữa
+        dirs += [d for d in (Path(la) / "Claude-Data").glob("*claude_*") if d.is_dir()]
     return dirs
 
 
@@ -773,6 +775,7 @@ def k_mcp_status(a):
             reg.append({"file": str(d / "claude_desktop_config.json"), "ok": e == mcp_entry(), "co": bool(e)})
         except Exception:
             reg.append({"file": str(d / "claude_desktop_config.json"), "ok": False, "co": False})
+    reg = [x for x in reg if "Claude-Data" in x["file"]] or reg      # có Claude-Data thì Claude chỉ đọc ở đó, chỗ cũ không tính
     return {"windows": os.name == "nt", "claude": bool(claude_cfg_dirs()), "registered": reg, "kbDir": str(kb), "kbWritable": writable,
             "kbChosen": bool(CFG.get("kbDir")), "kbApp": bool(KB_APP) and not CFG.get("kbDir"), "acs": bool(os.environ.get("AQ_ACS_RELAY")), "ready": bool(MCP["token"])}
 
