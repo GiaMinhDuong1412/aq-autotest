@@ -33,7 +33,9 @@ jobs:
         shell: cmd
         run: |
           del "%APPDATA%\Claude\claude_desktop_config.json"
-          mkdir "%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc"
+          rem gói thật luôn có vài file riêng ở LocalCache\Roaming - REA dựa vào đó để biết ghi vào đâu
+          mkdir "%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude"
+          echo x> "%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\dau-moc.txt"
           mkdir "%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc"
           call tools\cai-rea-agent-desktop.bat --cai --tu-dong || exit /b 1
           findstr /c:"rea-agents" "%LOCALAPPDATA%\Claude-Data\claude_pzs8sxrjxfjjc\claude_desktop_config.json"
