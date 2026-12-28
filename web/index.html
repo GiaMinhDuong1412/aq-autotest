@@ -2512,7 +2512,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.28-03"
+KIT_VERSION = "2026.12.28-04"
 from pathlib import Path
 
 
@@ -9248,8 +9248,48 @@ def viewer_place():
         _, x, y, w, h = max(side, key=lambda m: m[3] * m[4])
         return x, y, w, h, True
     _, x, y, w, h = (mons[0] if mons else (True, 0, 0, 1280, 800))
-    vw, vh = min(760, w // 2), min(500, h // 2)
-    return x + w - vw - 16, y + h - vh - 16, vw, vh, False
+    vw, vh = min(1100, w * 6 // 10), min(660, h * 6 // 10)
+    return x + w - vw - 16, y + h - vh - 48, vw, vh, False
+
+
+def vung_lam_viec(x, y):
+    """Vùng làm việc (trừ thanh taskbar) của màn hình chứa điểm (x, y) → (trái, trên, phải, dưới) | None nếu điểm nằm ngoài mọi màn hình."""
+    try:
+        ctypes, W, u32, k32, g32 = _w32()
+
+        class MI(ctypes.Structure):
+            _fields_ = [("cbSize", W.DWORD), ("rcMonitor", W.RECT), ("rcWork", W.RECT), ("dwFlags", W.DWORD)]
+        u32.MonitorFromPoint.argtypes, u32.MonitorFromPoint.restype = [W.POINT, W.DWORD], ctypes.c_void_p
+        u32.GetMonitorInfoW.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        mi = MI()
+        mi.cbSize = ctypes.sizeof(mi)
+        h = u32.MonitorFromPoint(W.POINT(int(x), int(y)), 0)
+        if h and u32.GetMonitorInfoW(h, ctypes.byref(mi)):
+            r = mi.rcWork
+            return r.left, r.top, r.right, r.bottom
+    except Exception:
+        pass
+    return None
+
+
+def dang_giu_chuot():
+    try:
+        u32 = _w32()[2]
+        return bool((u32.GetAsyncKeyState(1) | u32.GetAsyncKeyState(2)) & 0x8000)
+    except Exception:
+        return False
+
+
+def co_khung(rong, cao, tl_anh, truoc, dau, vung):
+    """Cỡ khung xem sau khi người dùng kéo: giữ đúng tỉ lệ hình Edusoft để không thừa khoảng đen.
+    rong, cao: vùng hình đang có; truoc: vùng hình trước khi kéo; dau: chiều cao dải trên; vung: (rộng, cao) lớn nhất được phép. → (rộng, cao) của vùng hình."""
+    dw, dh = abs(rong - truoc[0]), abs(cao - truoc[1])
+    if dw < 4 <= dh:                                           # chỉ kéo cạnh trên / dưới: chiều rộng theo chiều cao
+        rong = cao * tl_anh
+    elif dw >= 4 and dh >= 4:                                  # kéo góc: lấy cỡ lớn hơn trong hai chiều
+        rong = max(rong, cao * tl_anh)
+    rong = max(480, min(rong, vung[0], (vung[1] - dau) * tl_anh))
+    return int(round(rong)), int(round(rong / tl_anh))
 
 
 NEN = False                      # True trong tiến trình chạy trên desktop ẩn
@@ -9755,15 +9795,22 @@ class KhungXem:
         w.withdraw()
         w.title("AQ Autotest – Edusoft đang chạy ẩn")
         w.configure(bg="#14161c")
+        self.im, self.le, self.hen, self.hen_ve, self.tl_anh = None, (0, 0), None, None, 0
         x, y, rong, cao, phu = viewer_place()
-        w.geometry("%dx%d+%d+%d" % (rong, cao, x, y if phu else 40))
+        y = y if phu else 40
+        nho = self.nho = self.doc_cho()                        # cỡ và chỗ người dùng đã kéo lần trước
+        if nho:
+            x, y, rong, cao = nho["x"], nho["y"], nho["w"], nho["h"]
+        self.vua_san = phu and not nho                         # đang phủ kín màn hình phụ: không cần ôm theo hình
+        w.geometry("%dx%d+%d+%d" % (rong, cao, x, y))
+        w.minsize(480, 280)
         dau = self.dau = tk.Frame(w)
         dau.pack(fill="x")
         self.b_dung = CAP.nut_dung(dau, "#3a2028", "#ff9a9a")
         self.b_dung.pack(side="right", fill="y")
         self.l = tk.Label(dau, anchor="w", font=("Segoe UI", 10), padx=10, pady=5)
         self.l.pack(side="left", fill="x", expand=True)
-        self.p = tk.Label(w, bg="#14161c", fg="#8a93a6", text="Đang mở Edusoft…", font=("Segoe UI", 11), anchor="nw", bd=0)
+        self.p = tk.Label(w, bg="#14161c", fg="#8a93a6", text="Đang mở Edusoft…", font=("Segoe UI", 11), anchor="center", bd=0, padx=0, pady=0)
         self.p.pack(fill="both", expand=True)
         w.protocol("WM_DELETE_WINDOW", w.iconify)              # đóng = thu nhỏ, lượt test vẫn chạy
         self.p.bind("<Button-1>", lambda e: self.chuot(e))
@@ -9774,8 +9821,81 @@ class KhungXem:
         self.che_do(False)
         w.update_idletasks()
         w.deiconify()
+        if nho and nho.get("phong"):
+            try:
+                w.state("zoomed")
+            except Exception:
+                pass
         w.update_idletasks()
+        self.dat, self.cu = w.geometry(), (self.p.winfo_width(), self.p.winfo_height())
+        self.p.bind("<Configure>", lambda e: self.ve_sau())
+        w.bind("<Configure>", lambda e: self.keo_sau() if e.widget is w else None)
         tra_cua_so(self.truoc)
+
+    # ---------- cỡ khung: hình luôn đầy khung người dùng kéo, nhớ cho lần chạy sau
+    FILE_CHO, RONG_CHINH = "khung-xem.json", 900
+
+    def doc_cho(self):
+        try:
+            d = json.loads((BASE / self.FILE_CHO).read_text("utf-8"))
+            x, y, w, h = (int(d[k]) for k in "xywh")
+            if w < 480 or h < 280 or not vung_lam_viec(x + w // 2, y + 10):      # màn hình đó không còn cắm nữa
+                return None
+            return dict(x=x, y=y, w=w, h=h, phong=bool(d.get("phong")))
+        except Exception:
+            return None
+
+    def ghi_cho(self):
+        try:
+            st = self.w.state()
+            if st not in ("normal", "zoomed"):
+                return
+            if st == "normal":
+                w, h, x, y = (int(v) for v in re.match(r"(\d+)x(\d+)\+(-?\d+)\+(-?\d+)$", self.w.geometry()).groups())
+                self.nho = dict(x=x, y=y, w=w, h=h, phong=False)
+            elif self.nho:
+                self.nho["phong"] = True
+            else:
+                return
+            (BASE / self.FILE_CHO).write_text(json.dumps(self.nho), "utf-8")
+        except Exception:
+            pass
+
+    def ve_sau(self):
+        if self.hen_ve is None:
+            self.hen_ve = self.w.after(30, self.ve)
+
+    def keo_sau(self):
+        if self.hen is not None:
+            self.w.after_cancel(self.hen)
+        self.hen = self.w.after(250, self.keo_xong)
+
+    def keo_xong(self):
+        """Người dùng vừa kéo / dời / phóng to khung (đợi thả chuột rồi mới chỉnh)."""
+        self.hen = None
+        if dang_giu_chuot():
+            return self.keo_sau()
+        if self.w.geometry() == self.dat:
+            return
+        if self.w.state() == "normal" and (self.p.winfo_width(), self.p.winfo_height()) != self.cu:
+            self.vua_san = False
+            self.om_hinh()
+        self.dat = self.w.geometry()
+        self.ghi_cho()
+
+    def om_hinh(self):
+        """Chỉnh chiều còn lại của khung cho vừa khít hình Edusoft, không tràn khỏi màn hình đang đứng."""
+        if not self.tl_anh or self.w.state() != "normal":
+            return
+        pw, ph = self.p.winfo_width(), self.p.winfo_height()
+        dau, x, y = self.w.winfo_height() - ph, self.w.winfo_x(), self.w.winfo_y()
+        tieu_de = max(0, self.w.winfo_rooty() - y)             # thanh tiêu đề của Windows
+        v = vung_lam_viec(x + pw // 2, y + 10) or (0, 0, self.w.winfo_screenwidth(), self.w.winfo_screenheight())
+        r, c = co_khung(pw, ph, self.tl_anh, self.cu, dau + tieu_de + 8, (v[2] - v[0], v[3] - v[1]))
+        x, y = max(v[0], min(x, v[2] - r)), max(v[1], min(y, v[3] - c - dau - tieu_de - 8))
+        self.w.geometry("%dx%d+%d+%d" % (r, c + dau, x, y))
+        self.w.update_idletasks()
+        self.cu, self.dat = (r, c), "%dx%d+%d+%d" % (r, c + dau, x, y)
 
     def che_do(self, tay):
         self.tay = tay
@@ -9789,23 +9909,46 @@ class KhungXem:
             tra_cua_so(self.truoc)
 
     def hinh(self, xy, jpg):
-        from PIL import Image, ImageTk
+        from PIL import Image
         import io
         im = Image.open(io.BytesIO(jpg))
         im.load()
+        self.im, self.xy = im, xy
+        if im.width >= self.RONG_CHINH:                                    # cửa sổ chính (hộp đăng nhập nhỏ thì không chỉnh khung theo)
+            tl = im.width / im.height
+            if abs(tl - (self.tl_anh or 9)) > 0.03 * tl:
+                self.tl_anh = tl
+                if not self.vua_san and not self.tay and self.hen is None and not dang_giu_chuot():
+                    self.cu = (self.p.winfo_width() + 9, self.p.winfo_height())       # giữ chiều rộng, chỉnh chiều cao
+                    self.om_hinh()
+        self.ve()
+
+    def ve(self):
+        """Vẽ hình mới nhất đầy khung (giữ tỉ lệ, đặt giữa). Gọi cả khi người dùng đang kéo, không đợi hình mới."""
+        from PIL import Image, ImageTk
+        if self.hen_ve is not None:
+            self.w.after_cancel(self.hen_ve)
+            self.hen_ve = None
+        im = self.im
+        if im is None:
+            return
         pw, ph = max(self.p.winfo_width(), 60), max(self.p.winfo_height(), 60)
-        self.tl = min(pw / im.width, ph / im.height, 1.0)
-        self.xy = xy
-        if self.tl < 1:
-            im = im.resize((max(1, int(im.width * self.tl)), max(1, int(im.height * self.tl))), Image.LANCZOS)
+        self.tl = min(pw / im.width, ph / im.height, 1.5)      # hộp nhỏ không phóng quá 1,5 lần cho khỏi nhoè
+        r, c = max(1, int(im.width * self.tl)), max(1, int(im.height * self.tl))
+        self.le = ((pw - r) // 2, (ph - c) // 2)
+        if (r, c) != im.size:
+            im = im.resize((r, c), Image.LANCZOS)
         self.anh = ImageTk.PhotoImage(im)
         self.p.config(image=self.anh, text="")
 
     def chuot(self, e, d=False, r=False, n=0):
         self.w.focus_set()
-        if not self.tay:
+        if not self.tay or self.im is None:
             return
-        x, y = int(e.x / self.tl) + self.xy[0], int(e.y / self.tl) + self.xy[1]
+        x, y = int((e.x - self.le[0]) / self.tl), int((e.y - self.le[1]) / self.tl)
+        if not (0 <= x < self.im.width and 0 <= y < self.im.height):          # bấm ra ngoài hình
+            return
+        x, y = x + self.xy[0], y + self.xy[1]
         self.gui({"k": "lan", "x": x, "y": y, "n": n} if n else {"k": "chuot", "x": x, "y": y, "d": d, "r": r})
 
     def go(self, e):
@@ -10562,6 +10705,7 @@ TRONG LÚC CHẠY
 - Script tự làm toàn bộ, support chỉ quan sát: chuột di chuyển thật, khung đỏ quanh ô/nút
   sắp thao tác, popup tiến trình ở góc phải dưới (kéo phần đầu để dời chỗ, nút – để thu gọn).
 - Bước chưa có lệnh tự động: làm tay trên Edusoft rồi bấm Đạt / Lỗi / Bỏ qua trên popup (hoặc F8 / F9 / F10).
+- Khung xem Edusoft chạy ẩn: kéo cạnh / góc để phóng to thu nhỏ, hình luôn đầy khung; bộ test nhớ cỡ và chỗ đặt cho lần sau.
 - Muốn dừng giữa chừng: bấm "Dừng test" trên popup hoặc trên khung xem (bấm hai lần). Test dừng sau thao tác đang làm;
   dữ liệu test đã tạo thì chưa được dọn, bạn tự xóa hoặc chạy lại kịch bản đó.
 - Bước gặp lỗi script chưa xác định: test tạm dừng, popup hỏi Tạo lỗi / Không phải lỗi / Dừng test.
@@ -15362,7 +15506,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.28-03';
+  var KITVER='2026.12.28-04';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,chayNen:r.chayNen===false?false:null,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
