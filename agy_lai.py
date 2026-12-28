@@ -246,6 +246,8 @@ class LuotLai:
                 self.kn = self._tim()
                 if not self.kn:
                     time.sleep(1)
+            if self.dung:
+                raise agy.LoiAgy(self.ly_do)
             self.ghi("Bộ test đã sẵn sàng, giao bảng kiểm tra cho Antigravity")
             f = agy.tim_agy()
             if not f:
@@ -288,6 +290,8 @@ class LuotLai:
             try:
                 d = json.loads(Path(f).read_text("utf-8"))
                 if d.get("ma") == self.ma and d.get("lan") == self.lan:
+                    if d.get("loi"):                 # bộ test không chạy được (chưa đăng nhập, người test dừng…)
+                        self.huy(str(d["loi"])[:400])
                     return d
             except (OSError, ValueError):
                 continue

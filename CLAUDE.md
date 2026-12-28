@@ -40,6 +40,8 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   (nhiều đoạn → concat). Kết quả về `importRun` → `vhAfterRun` (status `da-quay`, `videoFile`), không ghi lỗi vào menu Lỗi. Trạng thái: chua / da-quay / da-upload (link upload).
   **Nút Dừng test (28/12)** trên popup và khung xem (`Caption.nut_dung`, bấm hai lần): cờ `DUNG` → `xem_dung()` ném `DungTest` (BaseException, không bị `except Exception` nuốt) trước mỗi lệnh và trong các vòng chờ dài; bước còn lại = Bỏ qua,
   kịch bản sau không chạy, luồng dọn dữ liệu cũng không chạy. Vòng chờ mới viết phải gọi `xem_dung()`; chạy ẩn báo qua cổng `hinh` (`{"k":"dung"}`), Antigravity nhận `dung` thì `LuotLai.huy`.
+  **Người dùng mở Edusoft khác trong lúc test (28/12)**: Edusoft không giới hạn số cửa sổ, máy chủ không đá phiên cũ; bộ test nhận tiến trình theo **đường dẫn exe + pid** (`cung_ban`, `Edusoft.cua_nguoi`), không theo tên.
+  Không bám / đóng Edusoft người dùng mở; hộp "EduSoft đang mở, đóng tự động?" (chỉ khi cùng file exe và có bản cập nhật) → không trả lời, dừng và báo (`hoi_dong`).
   Mã trong kit dùng `pkb.send_keys` / `mouse.click` / `click_input` như thường (`Nen.gan` đã thay); **không** gọi thẳng SendInput / SetCursorPos / SetForegroundWindow.
 - `data/` – dữ liệu dùng chung, đồng bộ qua git: `scenarios/`, `runs/`, `bugs/`, `runners/`, `releases/`, `releaseItems/`,
   `testPlans/`, `settings/`, `members/` (Danh mục user: tên gọi = tên ở cột Phân công, `modules` = phân hệ phụ trách dạng

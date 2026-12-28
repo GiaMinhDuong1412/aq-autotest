@@ -44,7 +44,9 @@ KỊCH BẢN HIỆN CÓ
   (cây giao diện Edusoft lúc đó) vào thư mục lượt chạy để Claude chỉnh lại kịch bản.
 
 CHẠY ẨN – KHÔNG CHIẾM CHUỘT, BÀN PHÍM
-- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (đóng Edusoft đang mở trước; khoảng 2 phút,
+- Bạn vẫn mở Edusoft của trường để làm việc khác trong lúc test. Bộ test chỉ đụng cửa sổ do nó mở. Nên để bản test ở thư mục riêng
+  (vd "HVNG - Copy"): hai bên mở cùng một file .exe thì khi có bản cập nhật, bộ test sẽ dừng và nhờ bạn đóng bớt.
+- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (khoảng 2 phút,
   không đổi dữ liệu). Hoặc gõ ở thư mục bộ test:  cmd /c chay-test.bat --thu-desktop-an
 - Đạt thì các lượt test sau tự chạy ẩn: Edusoft mở trên một màn hình riêng, bạn vẫn dùng máy bình thường.
 - Khung "AQ Autotest – Edusoft đang chạy ẩn" cho xem Edusoft. Bước cần bạn làm tay: bấm và gõ ngay trong khung này.

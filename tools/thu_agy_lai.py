@@ -291,6 +291,23 @@ t0 = time.time()
 ru, kq, s = luot("dung", "e1b2c3d4e5")
 dung("bấm Dừng: bộ test dừng cả lượt, không làm thêm lệnh nào", kq is True and ru.abort and TT["luu"] == 1, (kq, TT))
 dung("bấm Dừng: agy được tắt ngay", s["buoc"] == "loi" and s["loi"] in ("Đã dừng.", "Bộ test đã dừng.") and time.time() - t0 < 15, (s, time.time() - t0))
+aqrun.DUNG.clear()
+S.k_agy({"act": "lai", "id": "1", "ma": "ACS-1", "lan": "f1b2c3d4e5", "muc": MUC, "text": CASE, "menu": []})
+(kit / "lai.json").write_text(json.dumps({"ma": "ACS-1", "lan": "f1b2c3d4e5", "loi": "Chưa chạy: sai mật khẩu"}), "utf-8")
+time.sleep(1.5)
+s = S.k_agy({"act": "lai_theo_doi", "id": "1"})
+dung("bộ test không đăng nhập được: app thôi chờ, nêu lý do", s["buoc"] == "loi" and s["loi"] == "Chưa chạy: sai mật khẩu", s)
+e = aqrun.Edusoft()
+e.exe, e.dialog_text, e.kill = "D:/x/Edusoft.NET.exe", lambda w: "EduSoft đang mở, đóng tự động?", lambda: HOI.append("đóng bản của bộ test")
+e.hoi_dong(1)
+dung("không có Edusoft của người dùng: hộp hỏi đó không liên quan", HOI[-1] != "đóng bản của bộ test")
+e.cua_nguoi = {77}
+try:
+    e.hoi_dong(1)
+    dung("người dùng đang mở cùng bản: phải dừng", False)
+except RuntimeError as x:
+    dung("người dùng đang mở cùng bản: dừng và báo, không trả lời Có", "đóng cửa sổ đó" in str(x) and HOI[-1] == "đóng bản của bộ test")
+aqrun.DUNG.set()
 for ten, goi in (("lệnh kịch bản", lambda: aqrun.Run.do_actions(types.SimpleNamespace(es=types.SimpleNamespace(), expand=str), ["wait: 1"])), ("chờ đăng nhập", lambda: aqrun.Edusoft.wait_main(None, 5))):
     try:
         goi()

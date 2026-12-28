@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.28-02"
+KIT_VERSION = "2026.12.28-03"
 from pathlib import Path
 
 
@@ -941,6 +941,31 @@ def console_handles():
     return out
 
 
+def cung_ban(exe):
+    """Số tiến trình (pid) của các Edusoft đang mở từ ĐÚNG file exe này. Edusoft mở từ thư mục khác (bản của trường, bản khác) không tính:
+    Edusoft cho mở nhiều cửa sổ cùng lúc, bộ test chỉ đụng tiến trình do nó mở."""
+    try:
+        import ctypes, subprocess
+        from ctypes import wintypes as W
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.OpenProcess.restype, k.OpenProcess.argtypes = W.HANDLE, [W.DWORD, W.BOOL, W.DWORD]
+        k.CloseHandle.argtypes = [W.HANDLE]
+        k.QueryFullProcessImageNameW.argtypes = [W.HANDLE, W.DWORD, W.LPWSTR, ctypes.POINTER(W.DWORD)]
+        o = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + Path(exe).name, "/FO", "CSV", "/NH"], capture_output=True, timeout=15, creationflags=0x08000000).stdout
+        chuan = lambda p: os.path.normcase(os.path.realpath(p))
+        ra = set()
+        for pid in re.findall(rb'^"[^"]*","(\d+)"', o, re.M):
+            h = k.OpenProcess(0x1000, False, int(pid))
+            if h:
+                b, n = ctypes.create_unicode_buffer(1024), W.DWORD(1024)
+                if k.QueryFullProcessImageNameW(h, 0, b, ctypes.byref(n)) and chuan(b.value) == chuan(exe):
+                    ra.add(int(pid))
+                k.CloseHandle(h)
+        return ra
+    except Exception:
+        return set()
+
+
 # ---------------------------------------------------------------- Edusoft
 class Edusoft:
     def __init__(self):
@@ -950,6 +975,7 @@ class Edusoft:
         self.login = None
         self.version = ""
         self.cons_before = set()
+        self.cua_nguoi = set()      # Edusoft người dùng đã mở sẵn từ cùng file exe – không bao giờ bám vào, không đóng
         self.say_cb = None          # Run gắn hàm ghi nhật ký của lượt chạy
         self.updated = ""           # bản Edusoft vừa tự cập nhật lên (nếu có)
         self.last_pick = ""         # cảnh báo của lần tìm gần nhất (nhiều chỗ ngang nhau / nút đang mờ)
@@ -1380,6 +1406,7 @@ class Edusoft:
         if not os.path.isfile(self.exe):
             raise FileNotFoundError("Không tìm thấy file: " + self.exe)
         self.cons_before = console_handles()     # cửa sổ dòng lệnh có sẵn (kể cả của bộ test) – không tính là trình cập nhật
+        self.cua_nguoi = cung_ban(self.exe) - {self.pid()}
         self.app = Application(backend="uia").start('"%s"' % self.exe, work_dir=str(Path(self.exe).parent), timeout=90)
 
     # --- Edusoft tự cập nhật khi mở: hiện cửa sổ dòng lệnh "Starting client update… / Updating version 2026.11K.39…"
@@ -1446,9 +1473,11 @@ class Edusoft:
             if self.updater_windows():          # trình cập nhật chạy tiếp đợt nữa – wait_login sẽ chờ tiếp
                 return
             try:
-                self.app = Application(backend="uia").connect(path=self.exe, timeout=1)
-                self._say("Đã bám vào Edusoft mở lại sau cập nhật")
-                return
+                moi = cung_ban(self.exe) - self.cua_nguoi
+                if moi:
+                    self.app = Application(backend="uia").connect(process=max(moi), timeout=1)
+                    self._say("Đã bám vào Edusoft mở lại sau cập nhật")
+                    return
             except Exception:
                 pass
             if self.alive() and self.top_handles():
@@ -1476,6 +1505,7 @@ class Edusoft:
                 continue
             gone = None
             for w in self.windows():
+                self.hoi_dong(w)
                 try:
                     if self.main is None and w.descendants(control_type="Edit") and re.search(r"edusoft", w.window_text(), re.I):
                         time.sleep(2)
@@ -1485,6 +1515,18 @@ class Edusoft:
                     pass
             time.sleep(1)
         raise RuntimeError("Không thấy khung đăng nhập sau %d giây (khung có thể hiện đen – thử chạy lại)" % timeout)
+
+    def hoi_dong(self, w):
+        """Bản test cần cập nhật mà người dùng đang mở cùng bản: Edusoft hỏi "EduSoft đang mở, đóng tự động?". Trả lời Có là đóng luôn cửa sổ
+        người dùng đang làm việc, nên bộ test không trả lời: đóng bản của nó và báo người dùng."""
+        try:
+            if not self.cua_nguoi or "đang mở, đóng tự động" not in norm(self.dialog_text(w)):
+                return
+        except Exception:
+            return
+        self.kill()
+        raise RuntimeError("Edusoft bản test có bản cập nhật, nhưng bạn đang mở đúng bản này (%s) nên chưa cập nhật được. Lưu việc đang làm, đóng cửa sổ đó rồi "
+                           "bấm Chạy lại. Edusoft mở từ thư mục khác thì cứ để nguyên." % self.exe)
 
     def login_fields(self):
         """Tìm ĐÚNG ô Tên đăng nhập và ô Mật khẩu. Ô DevExpress thường lộ ra 2 phần tử Edit lồng nhau
@@ -2947,6 +2989,7 @@ class Run:
         self.ctrl_t = False        # đã nhấn Ctrl+Shift+T (bật hiện "Thời gian mở form") trong lượt này
         self.halt = False          # người test đã xử lý bước lỗi → dừng luồng đang chạy, test tiếp luồng khác
         self.abort = False         # người test bấm "Dừng test"
+        self.vi_sao = "Người test đã dừng test"     # ghi vào các bước không chạy khi abort
         self.started = now_iso()
         self.video = None
         self.video_file = None     # video hướng dẫn (ffmpeg) – đường dẫn trên máy chạy test
@@ -3504,6 +3547,7 @@ class Run:
                 time.sleep(ACTION_DELAY)
             elif verb == "wait":
                 DUNG.wait(float(arg or 1))
+                xem_dung()                              # chờ chưa đủ thì bước này không được tính là Đạt
             elif verb == "ok":
                 for d in es.dialogs():
                     el = es.dialog_button(d, ("ok", "đóng", "close", "đồng ý"))
@@ -4640,6 +4684,8 @@ class Run:
                     self.dump("menu-loi")         # ghi cây giao diện để sửa tên menu
             autos = sc.get("auto") or []
             stop, loi_cum, cum = False, {}, Cum(sc)      # kịch bản có "cum": lỗi chỉ dừng các bước cùng cụm
+            if sc.get("tuLai") and self.abort:           # chưa chạy được: báo app để nó thôi chờ
+                (BASE / "lai.json").write_text(json.dumps({"ma": sc["code"], "lan": sc["tuLai"], "loi": self.vi_sao}), "utf-8")
             if sc.get("tuLai") and not self.abort:       # Antigravity xem màn hình và tự làm từng mục; nó dừng giữa chừng thì làm tiếp như thường
                 xong = Lai(self).chay()
                 for st in self.steps:
@@ -4654,7 +4700,7 @@ class Run:
                     continue
                 self.abort = self.abort or DUNG.is_set()
                 if stop or self.abort:
-                    self.steps[i].update(res="skip", note=self.steps[i]["note"] or ("Người test đã dừng test" if self.abort else "Bỏ qua – bước trước lỗi"))
+                    self.steps[i].update(res="skip", note=self.steps[i]["note"] or (self.vi_sao if self.abort else "Bỏ qua – bước trước lỗi"))
                     continue
                 truoc = cum.bi_chan(i, loi_cum)
                 if truoc is not None:
@@ -4679,7 +4725,7 @@ class Run:
                 text = "%s — %s (luồng con, rẽ từ bước %d)" % (alt.get("name", ""), alt.get("condition", ""), alt_at(alt, n_steps) + 1)
                 self.abort = self.abort or DUNG.is_set()
                 if self.abort:
-                    self.alts[j].update(res="skip", note="Người test đã dừng test", at=now_iso())
+                    self.alts[j].update(res="skip", note=self.vi_sao, at=now_iso())
                     continue
                 if alt.get("needs") == "main" and not main_ok:
                     self.alts[j].update(res="skip", note="Bỏ qua – luồng chính chưa đạt", at=now_iso())
@@ -6445,6 +6491,8 @@ def diagnose():
 def dump():
     from pywinauto import Desktop
     wins = [w for w in Desktop(backend="uia").windows() if re.search(r"EduSoft", w.window_text(), re.I)]
+    ds = cung_ban(CFG.get("exe") or "Edusoft.NET.exe")       # đang mở nhiều Edusoft: chỉ dò bản test đã khai báo
+    wins = [w for w in wins if w.element_info.process_id in ds] or wins
     if not wins:
         print("Không thấy cửa sổ Edusoft nào đang mở. Hãy mở Edusoft (đúng bản cần test), vào màn hình cần dò rồi chạy lại.")
         return
@@ -7411,16 +7459,6 @@ def nen_ngoai(codes, pw):
     return kq or [("CHẠY ẨN", "error: không khởi động được – xem nen-log.txt")]
 
 
-def edusoft_running():
-    try:
-        import subprocess
-        o = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + Path(CFG.get("exe") or "Edusoft.NET.exe").name, "/NH"],
-                           capture_output=True, text=True, timeout=15).stdout
-        return Path(CFG.get("exe") or "Edusoft.NET.exe").name.lower() in o.lower()
-    except Exception:
-        return False
-
-
 KIEM_AN = {"id": "kiem-an", "code": "KIEM-AN", "title": "Kiểm tra chạy ẩn", "menu": "Sinh viên/ Sinh viên học kỳ/ Danh mục lớp", "scriptReady": True, "altFlows": [],
            "steps": ["Mở màn hình, chỉ xem", "Gõ vào ô lọc của lưới (không đổi dữ liệu)", "Tắt màn hình"]}
 
@@ -7443,8 +7481,6 @@ def chay_an(scs):
 def kiem_an(menu):
     """chay-test.bat --thu-desktop-an: chạy ẩn thử trên Edusoft thật – đăng nhập, mở một màn hình, gõ ô lọc, tắt. Không thêm / sửa / xóa.
     Đạt thì ghi kiem-an.json để các lượt sau tự chạy ẩn."""
-    if edusoft_running():
-        stop_run("Edusoft đang mở – đóng Edusoft rồi bấm kiểm tra lại.")
     sc = dict(KIEM_AN, menu=menu or KIEM_AN["menu"])
     ten = menu_segs(sc["menu"])[-1]
     sc["auto"] = [["menu: " + sc["menu"], "shot: buoc-1"], ["absent: ZZ99 @ Mã lớp|Mã SV", "shot: buoc-2"], ["close: " + ten]]
@@ -7604,7 +7640,7 @@ def main():
         es = Edusoft()
         login_sc = [s for s in scs if s["code"].upper() == "CHUNG-001"]
         others = [s for s in scs if s["code"].upper() != "CHUNG-001"]
-        logged = False
+        logged, hong = False, ""
         try:
             if login_sc:
                 st, logged = run_login_test(login_sc[0], es, CFG["account"], pw)
@@ -7616,16 +7652,17 @@ def main():
             print("Người test dừng test khi đang mở Edusoft")
         except Exception as e:
             traceback.print_exc()
+            hong = str(e)
             summary.append(("CHUNG-001", "error: %s" % e))
         for sc in others:
             if DUNG.is_set() and summary:
                 summary.append((sc["code"], "chưa chạy – người test đã dừng"))
                 continue
-            if not logged and not sc.get("noEdusoft") and not DUNG.is_set():
-                summary.append((sc["code"], "bỏ qua – chưa đăng nhập được"))
-                continue
             try:
-                summary.append((sc["code"], Run(sc, es).execute()))
+                r = Run(sc, es)
+                if not logged and not sc.get("noEdusoft") and not DUNG.is_set():      # vẫn ghi kết quả để console hiện lý do
+                    r.abort, r.vi_sao = True, "Chưa chạy: " + (hong or "chưa đăng nhập được Edusoft")
+                summary.append((sc["code"], r.execute()))
             except Exception as e:
                 traceback.print_exc()
                 summary.append((sc["code"], "error: %s" % e))
