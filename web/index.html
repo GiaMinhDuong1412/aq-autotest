@@ -13066,9 +13066,11 @@ if(typeof module!=='undefined')module.exports=PLAN;
   /* ---------- phân tích theo quy tắc chung (plan_rules.py ↔ khối #plan-js): kết quả cần đạt lấy từ NỘI DUNG CASE, code chỉ để tham khảo ---------- */
   try{PLAN.nap(JSON.parse(document.getElementById('plan-rules').textContent));}catch(e){}
   var RT_SECN=[['Yêu cầu từ khách hàng',/^customer(_request)?(_html|_clean)?$|^yeu_cau_kh/],['Tóm tắt yêu cầu',/^symptom|^tom_tat/],['Chi tiết xử lý',/^chi_?tiet_?xl|^chi_tiet_xu_ly/],['Giải pháp AQ',/^aq_solution|^giai_phap/],['Trả lời khách',/^company_response|^tra_loi_kh/],['Hướng dẫn sử dụng',/^huong_dan|^user_guide|^hdsd|^guide/],['Các bước xử lý',/^solution_steps|^cac_buoc/],['Ghi chú dev',/^dev_(comment|note)|^ghi_chu_dev/]];
-  function rtCaseText(id){var d=RT.det[id];if(!d)return '';if(d._t!=null)return d._t;var r=d.raw||{};if(r.__text)return d._t=r.__text;
+  /* ô chữ của case, gộp mọi tầng: phiên ACS trong app để nội dung trong mục con "values", ACS qua MCP để ngay tầng ngoài. Trùng tên thì lấy chữ dài hơn */
+  function rtVals(r){var o={},q=[[r,0]],x;while((x=q.shift()))Object.keys(x[0]).forEach(function(k){var v=x[0][k];if(typeof v==='string'){if(v.trim()&&(!o[k]||v.length>o[k].length))o[k]=v;}else if(v&&typeof v==='object'&&!Array.isArray(v)&&x[1]<3)q.push([v,x[1]+1]);});return o;}
+  function rtCaseText(id){var d=RT.det[id];if(!d)return '';if(d._t!=null)return d._t;var r=d.raw||{};if(r.__text)return d._t=r.__text;r=rtVals(r);
     var o=['Case #'+id+': '+(r.title||''),''],co={},dv=function(v){return rtHtmlText(String(v).replace(/<img[^>]*>/gi,' '));};
-    RT_SECN.forEach(function(x){Object.keys(r).forEach(function(k){var v=r[k];if(co[x[0]]||typeof v!=='string'||!v.trim()||!x[1].test(k.toLowerCase()))return;co[x[0]]=1;o.push('['+x[0]+']',dv(v),'');});});
+    RT_SECN.forEach(function(x){var v='';Object.keys(r).forEach(function(k){if(x[1].test(k.toLowerCase())&&r[k].length>v.length)v=r[k];});if(v&&(v=dv(v))){co[x[0]]=1;o.push('['+x[0]+']',v,'');}});
     if(!co['Yêu cầu từ khách hàng']&&d.key)o.push('[Yêu cầu từ khách hàng]',dv(d.fields[d.key]),'');
     return d._t=Object.keys(co).length>1?o.join('\n'):'';}
   var PA={};
@@ -13679,7 +13681,9 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function agOpt(k,v){try{if(v!==undefined)localStorage.setItem('aq-agy-'+k,v);return localStorage.getItem('aq-agy-'+k);}catch(e){return null;}}
   function agTu(id,v){try{if(v!==undefined)v?sessionStorage.setItem('aq-agy-tu',id):sessionStorage.getItem('aq-agy-tu')===String(id)&&sessionStorage.removeItem('aq-agy-tu');return sessionStorage.getItem('aq-agy-tu')===String(id);}catch(e){return false;}}
   function agStatus(f){if(!window.AQ_LOCAL||AG.sb||(AG.st&&!f))return;AG.sb=true;rtKit('agy').then(function(j){AG.st=j;if(j.chay&&!AG.run[j.chay])agFollow(j.chay);if(j.lai)laiTheo(j.lai);},function(e){AG.st={loi:errMsg(e)};}).then(function(){AG.sb=false;renderRetest();});}
-  function agRun(id,tu){var P=rtPA(id);if(!P){AG.err[id]='Chưa đọc được nội dung case trên ACS.';renderRetest();return;}
+  function agRun(id,tu,lai){var P=rtPA(id);
+    if(!P&&!lai&&rtR()){delete AG.err[id];toast('Đang đọc lại nội dung case #'+id+'…','',2500);(async function(){for(var i=0;i<60&&RT.detBusy[id];i++)await new Promise(function(r){setTimeout(r,500);});if(!rtPA(id))await rtDetail(id,true);agRun(id,tu,true);})();return;}
+    if(!P){AG.err[id]=RT.det[id]?'Case này trên ACS mới có lời khách hàng, chưa có tóm tắt của BA hay phần xử lý để biết kết quả cần đạt. Soạn bảng kiểm tra bằng tay ở mục Duyệt.':'Chưa đọc được nội dung case trên ACS'+(RT.detErr[id]?': '+RT.detErr[id]:'.');renderRetest();return;}
     if(!agDongY(true,tu&&laiBat()))return;agTu(id,!!tu);delete AG.cho[id];
     delete AG.err[id];agStop();AG.run[id]={s:0};renderRetest();
     rtKit('agy',{act:'chay',id:id,text:P.t}).then(function(){agFollow(id);},function(e){delete AG.run[id];AG.err[id]=errMsg(e);renderRetest();});}

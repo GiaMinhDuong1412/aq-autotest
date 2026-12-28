@@ -93,6 +93,23 @@ if shutil.which("node"):                                                # bản 
         for t, p, j in zip((A, B, C), (a, b, c), json.loads(r.stdout.decode("utf-8"))):
             la("Python và JavaScript khác nhau ở " + t[:12], json.loads(json.dumps({"p": p, "k": P.kiem_plan(bang(p), t, "2026.11B.01", DM, p)})) == j)
 
+# chi tiết case: ACS qua MCP để chữ ở tầng ngoài, phiên ACS trong app để trong mục con "values" – hai dạng phải ra cùng một nội dung, trang và MCP cũng vậy
+import mcp_server  # noqa: E402
+O = {"title": "Thử", "module": "DGRL", "customer_html": "<p>Khách cần xem điểm</p>", "symptom_html": "<p>Có cột <b>Mã form</b></p><p>Lọc được</p>", "chi_tiet_xl_html": "<p>Đã thêm cột</p>", "customer": "DHXX"}
+D = [O, {"values": O, "rev": 3, "transitions": {"Đóng": ["x"]}}, {"case_id": 1, "title": "Thử", "values": dict(O, title="Thử")}]
+C1 = [mcp_server.case_text(x) for x in D]
+la("chữ của case đọc được ở mục con values", "[Tóm tắt yêu cầu]" in C1[1] and "Khách cần xem điểm" in C1[1] and C1[0] == C1[1] == C1[2])
+la("case mới có lời khách thì chưa đủ để phân tích", mcp_server.case_text({"values": {"title": "a", "customer_html": "<p>x</p>"}}) == "")
+if shutil.which("node"):
+    tr = (ROOT / "web" / "index.html").read_text("utf-8")
+    lay = lambda dau, cuoi: tr[tr.index(dau): tr.index(cuoi, tr.index(dau))]   # noqa: E731
+    ma = "var RT={det:{}};" + lay("  function rtHtmlText(", "  function rtFields(") + lay("  var RT_SECN=", "  var PA={};") + \
+        "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0)).map((r,i)=>{RT.det[i]={raw:r,fields:{}};return rtCaseText(i);})))"
+    r = subprocess.run(["node", "-e", ma], input=json.dumps(D).encode(), capture_output=True)
+    j = json.loads(r.stdout.decode("utf-8")) if not r.returncode else [r.stderr.decode("utf-8", "replace")[:300]]
+    gon = lambda t: [x.strip() for x in t.split("\n")[1:] if x.strip()]        # noqa: E731
+    la("trang và MCP đọc cùng nội dung case %s" % j[:1], [gon(x) for x in j] == [gon(x) for x in C1])
+
 cm = lambda i, s, n=1, tg="an": {"commitId": i, "comment": s, "parents": ["p"] * n, "tac_gia": tg}   # noqa: E731
 giu, bo = code_case.loc_commit([cm("1", "#90001 sửa xuất Excel"), cm("2", "#90777 lịch thi"), cm("3", "Merge", 2), cm("4", "dọn"), cm("5", "90001 lần 2")], "90001")
 la("lọc commit của case khác", [x["commitId"] for x in giu] == ["1", "5"] and len(bo) == 3)

@@ -784,15 +784,30 @@ CASE_PHAN = (("Yêu cầu từ khách hàng", r'^customer(_request)?(_html|_clea
              ("Các bước xử lý", r'^solution_steps|^cac_buoc'), ("Ghi chú dev", r'^dev_(comment|note)|^ghi_chu_dev'))
 
 
+def case_vals(det):
+    """Ô chữ của case, gộp mọi tầng: API phiên ACS để nội dung trong mục con "values". Trùng tên thì lấy chữ dài hơn (như rtVals trên trang)."""
+    ra, q = {}, [(det, 0)]
+    while q:
+        o, d = q.pop(0)
+        for k, v in o.items():
+            if isinstance(v, str):
+                if v.strip() and len(v) > len(ra.get(k) or ""):
+                    ra[k] = v
+            elif isinstance(v, dict) and d < 3:
+                q.append((v, d + 1))
+    return ra
+
+
 def case_text(det):
     """Chi tiết case ACS → nội dung chữ có tên từng phần (đầu vào của plan_rules – trang dùng cùng cách: rtCaseText)."""
+    det = case_vals(det)
     ra, co = ["Case: %s" % (det.get("title") or ""), ""], 0
     for ten, rx in CASE_PHAN:
-        for k, v in det.items():
-            if isinstance(v, str) and v.strip() and re.search(rx, k.lower()):
-                ra += ["[%s]" % ten, html_text(re.sub(r'(?i)<img\b[^>]*>', ' ', v)), ""]
-                co += 1
-                break
+        v = max((v for k, v in det.items() if re.search(rx, k.lower())), key=len, default="")
+        v = html_text(re.sub(r'(?i)<img\b[^>]*>', ' ', v)).strip()
+        if v:
+            ra += ["[%s]" % ten, v, ""]
+            co += 1
     return "\n".join(ra) if co > 1 else ""
 
 
@@ -1158,7 +1173,7 @@ def t_case_code(S, a):
             try:
                 import plan_rules
                 det = get_case(S, cid)
-                ph, t = str(det.get("module") or ""), case_text(det)
+                ph, t = case_vals(det).get("module") or "", case_text(det)
                 pt = plan_rules.phan_tich(t, c["menus"]) if t else None
             except ToolError:
                 pass
