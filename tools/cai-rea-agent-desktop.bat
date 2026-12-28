@@ -35,7 +35,9 @@ function Cai {
   }
   Dong "   OK - Node $(node -v)" Green
   Dong "2/4 REA $REA và agent-desktop $AGD (tải khoảng 70 MB)" Cyan
-  $r = Chay { npm install -g --no-audit --no-fund "rea-agents@$REA" "agent-desktop@$AGD" }
+  $co = (Get-Command rea -ErrorAction SilentlyContinue) -and (Get-Command agent-desktop -ErrorAction SilentlyContinue) -and "$(Chay { rea --version })" -match [regex]::Escape($REA) -and "$(Chay { agent-desktop --version })" -match [regex]::Escape($AGD)
+  if ($co) { $global:LASTEXITCODE = 0 }          # đã có đúng phiên bản: không cài lại
+  else { $r = Chay { npm install -g --no-audit --no-fund "rea-agents@$REA" "agent-desktop@$AGD" } }
   if ($LASTEXITCODE) { $r | Select-Object -Last 15; throw 'npm cài không được (xem dòng trên). Hay gặp: mất mạng hoặc bị phần mềm diệt virus chặn.' }
   NapPath
   Dong "   OK - REA $(rea --version), $(agent-desktop --version)" Green
