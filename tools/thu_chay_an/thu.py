@@ -170,6 +170,29 @@ def agy_gia():
 
 threading.Thread(target=agy_gia, daemon=True).start()
 kq2 = aqrun.nen_ngoai(["THU-LAI"], "Mk@Thu 9")
+# --- bấm Dừng ngay trên khung xem khi bước 2 đang chờ 90 giây: dừng ngay, bước 3 và kịch bản sau không chạy
+for ma in ("THU-DUNG", "THU-DUNG2"):
+    (d / ("kit/scenarios/%s.json" % ma)).write_text(json.dumps({"id": ma.lower(), "code": ma, "title": "Thử nút Dừng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở", "Chờ lâu", "Sau khi dừng"],
+                                                              "auto": [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ"], ["wait: 90"], ["shot: khong-duoc-chay"]]}, ensure_ascii=False), "utf-8")
+
+
+def bam_dung():
+    for _ in range(240):
+        if aqrun.CAP.st["code"] == "THU-DUNG" and aqrun.CAP.st["cur"] == ("step", 1):
+            break
+        time.sleep(0.5)
+    time.sleep(2)
+    aqrun.CAP.q.put(("__call__", xem["k"].b_dung.bam))
+    time.sleep(1)
+    do["chua_dung"] = not aqrun.DUNG.is_set()                 # bấm một lần chỉ hỏi lại
+    do["luc_dung"] = time.time()
+    aqrun.CAP.q.put(("__call__", xem["k"].b_dung.bam))
+
+
+threading.Thread(target=bam_dung, daemon=True).start()
+kq3 = aqrun.nen_ngoai(["THU-DUNG", "THU-DUNG2"], "Mk@Thu 9")
+do["giay_dung"] = time.time() - do.get("luc_dung", 0)
+aqrun.DUNG.clear()
 aqrun.kiem_an("Sinh viên/ Hồ sơ/ Sinh viên học kỳ")
 do["dung"] = True
 nd.kill()
@@ -198,6 +221,10 @@ can(not any(x["t"] == "Maximize" for t, a, r in lai["ra"] if t == "xem" for w in
 can(any("ghi chu [AUTO lai]" in x for x in nk), "gõ theo mã phần tử tới đúng ô")
 can(lai.get("bia", {}).get("ok") is False, "căn cứ không có trên màn hình bị trả về")
 can(not (d / "kit/lai.json").exists(), "dọn lai.json")
+k3 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
+k3 = next((r for r in k3 if r["scenarioCode"] == "THU-DUNG"), {"steps": []})
+can([x["res"] for x in k3["steps"]] == ["ok", "skip", "skip"] and k3["status"] == "blocked", "nút Dừng: bước đang chạy và bước sau không chạy tiếp %s" % kq3)
+can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
 la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}

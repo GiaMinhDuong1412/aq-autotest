@@ -75,6 +75,8 @@ TRONG LÚC CHẠY
 - Script tự làm toàn bộ, support chỉ quan sát: chuột di chuyển thật, khung đỏ quanh ô/nút
   sắp thao tác, popup tiến trình ở góc phải dưới (kéo phần đầu để dời chỗ, nút – để thu gọn).
 - Bước chưa có lệnh tự động: làm tay trên Edusoft rồi bấm Đạt / Lỗi / Bỏ qua trên popup (hoặc F8 / F9 / F10).
+- Muốn dừng giữa chừng: bấm "Dừng test" trên popup hoặc trên khung xem (bấm hai lần). Test dừng sau thao tác đang làm;
+  dữ liệu test đã tạo thì chưa được dọn, bạn tự xóa hoặc chạy lại kịch bản đó.
 - Bước gặp lỗi script chưa xác định: test tạm dừng, popup hỏi Tạo lỗi / Không phải lỗi / Dừng test.
   Tạo lỗi → ghi thông tin → Tiếp tục: luồng lỗi dừng lại, các luồng khác test tiếp; lỗi vào menu Lỗi trên console.
 - Không chạm chuột/bàn phím trong lúc script chạy.

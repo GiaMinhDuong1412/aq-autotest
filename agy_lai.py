@@ -77,7 +77,8 @@ class LuotLai:
         self.bang, self.lk = {}, threading.Lock()
         self.buoc, self.loi, self.tom_tat = "cho", "", ""
         self.luc, self.xong_luc = time.time(), 0
-        self.nk, self.goi, self.p, self.dung = [], 0, {}, False
+        self.nk, self.goi, self.p, self.dung, self.ly_do = [], 0, {}, False, "Đã dừng."
+        self.kq_xong = False
         self.kn, self.tt = None, {"muc": None, "ket_qua": [None] * len(muc)}
 
     # ---------- nối với bộ test
@@ -172,10 +173,17 @@ class LuotLai:
         try:
             r = self.kit(ten, a)
         except (OSError, EOFError, ValueError) as e:
+            if isinstance(e, ConnectionRefusedError) and not self.kq_xong:      # bộ test đã đóng: không để agy chạy tiếp vô ích
+                self.huy("Bộ test đã dừng.")
             return "Không nối được bộ test (%s). Dừng lại, không gọi thêm." % type(e).__name__, True
+        if r.pop("dung", False):
+            self.ghi("Bạn bấm Dừng test")
+            self.huy()
+            return "Người test đã dừng test. Không gọi thêm công cụ nào.", True
         if ten == "ket_qua" and r.get("ok") and not r.get("dang"):
             self.ghi("Mục %s: %s – %s" % (a.get("muc"), {"dat": "Đạt", "loi": "Lỗi", "chua_kiem": "Chưa kiểm"}.get(a.get("ket_luan"), "?"), a.get("thay")))
         if ten == "xong" and r.get("ok"):
+            self.kq_xong = True
             self.tom_tat = str(a.get("tom_tat") or "")[:2000]
         if not r.pop("ok", False):
             return self._che(r.get("loi") or "không làm được"), True
@@ -232,7 +240,7 @@ class LuotLai:
         try:
             while not self.kn:
                 if self.dung:
-                    raise agy.LoiAgy("Đã dừng.")
+                    raise agy.LoiAgy(self.ly_do)
                 if time.time() - self.luc > CHO_BO_TEST:
                     raise agy.LoiAgy("Bộ test chưa mở xong Edusoft sau %d phút – xem cửa sổ bộ test rồi chạy lại." % (CHO_BO_TEST // 60))
                 self.kn = self._tim()
@@ -246,7 +254,7 @@ class LuotLai:
             self.buoc = "lai"
             ma, ra, loi = agy._chay([f, "-p", self.de(), "--output-format", "json", "--settings", str(quyen), "--print-timeout", "%ds" % TOI_DA_LUOT], TOI_DA_LUOT + 60, str(lam), self.p)
             if self.dung:
-                raise agy.LoiAgy("Đã dừng.")
+                raise agy.LoiAgy(self.ly_do)
             j = agy.doc_tra(ma, ra, loi)
             if not self.goi:
                 raise agy.LoiAgy("Antigravity trả lời nhưng không gọi được công cụ của bộ test. Bấm \"Mở Antigravity ở thư mục này\", chọn tin cậy thư mục (Trust), gõ /mcp xem có aq-test rồi chạy lại.")
@@ -257,15 +265,23 @@ class LuotLai:
             self._het("")
             self.buoc = "xong"
         except Exception as e:                       # luồng nền: báo ra trang
-            self.loi = "Đã dừng." if self.dung else str(e)[:600] or type(e).__name__
+            self.loi = self.ly_do if self.dung else str(e)[:600] or type(e).__name__
             self._cap_nhat()
             self._het("" if self.dung else self.loi)
             self.buoc = "loi"
+            if self.dung and not self.kn:            # dừng khi bộ test còn đang mở phần mềm: báo nó ngay khi nó sẵn sàng, để không ngồi chờ
+                threading.Thread(target=self._bao_dung_sau, daemon=True).start()
         self.token, self.xong_luc = "", time.time()
         try:
             (self.dir / "ket-noi" / "mcp.json").unlink()
         except OSError:
             pass
+
+    def _bao_dung_sau(self):
+        while not self.kn and time.time() - self.luc < CHO_BO_TEST:
+            time.sleep(1)
+            self.kn = self._tim()
+        self._het("")
 
     def _tim(self):
         for f in self.tim_file():
@@ -297,8 +313,8 @@ class LuotLai:
         except Exception:
             pass
 
-    def huy(self):
-        self.dung = True
+    def huy(self, ly_do=""):
+        self.dung, self.ly_do = True, ly_do or self.ly_do
         p = self.p.get("p")
         if p and p.poll() is None:                  # chỉ dừng đúng tiến trình agy do app mở
             p.kill()

@@ -2895,7 +2895,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.28-01"
+KIT_VERSION = "2026.12.28-02"
 from pathlib import Path
 
 
@@ -3092,6 +3092,18 @@ def tra_cua_so(h):
         pass
 
 
+DUNG = threading.Event()        # người test bấm Dừng (popup / khung xem): xong thao tác đang làm thì dừng cả lượt
+
+
+class DungTest(BaseException):
+    """Người test bấm Dừng. Không kế thừa Exception để các chỗ "except Exception: bỏ qua" không nuốt mất."""
+
+
+def xem_dung():
+    if DUNG.is_set():
+        raise DungTest()
+
+
 class Caption:
     """Popup tiến trình nổi ở góc phải dưới màn hình (tkinter, chạy ở luồng chính): kịch bản, menu đang test,
     thao tác của bước đang chạy và danh sách bước kèm trạng thái. Người test trả lời ngay trên popup
@@ -3116,6 +3128,41 @@ class Caption:
         self.moved = None
         self._pending = None
         self._hold = 0.0
+        self._rq = None       # câu đang hỏi người test: (loại, hàng đợi trả lời)
+        self.bao_dung = None  # chạy ẩn: hàm báo Dừng sang tiến trình đang chạy trên desktop ẩn
+
+    def dung(self):
+        """Dừng cả lượt. Đang hỏi người test thì trả lời thay để bộ test đi tiếp tới chỗ dừng."""
+        DUNG.set()
+        if self.bao_dung:
+            self.bao_dung()
+        q = self._rq
+        if q:
+            q[1].put({"__step__": "skip", "__err__": {"stop": True}, "__quyen__": "no"}.get(q[0], {}))
+        self.show("Đang dừng", "xong thao tác đang làm thì dừng hẳn")
+
+    def nut_dung(self, cha, bg, fg):
+        """Nút Dừng: bấm lần 1 hỏi lại ngay trên nút, bấm lần 2 trong 4 giây mới dừng."""
+        b = self.tk.Label(cha, text="■ Dừng test", fg=fg, bg=bg, font=("Segoe UI", 9, "bold"), cursor="hand2", padx=8)
+        hoi = {"luc": 0.0}
+
+        def ve():
+            if b.winfo_exists() and not DUNG.is_set() and time.time() - hoi["luc"] >= 3.9:
+                b.config(text="■ Dừng test", bg=bg, fg=fg)
+
+        def bam(e=None):
+            if DUNG.is_set() or self.st["t_end"]:
+                return
+            if time.time() - hoi["luc"] < 4:
+                self.dung()
+                b.config(text="Đang dừng…", bg=bg, fg=fg, cursor="arrow")
+                return
+            hoi["luc"] = time.time()
+            b.config(text="Bấm lần nữa để dừng", bg=self.C["bad"], fg="#ffffff")
+            b.after(4000, ve)
+        b.bind("<Button-1>", bam)
+        b.bam = bam
+        return b
 
     # ---------- luồng chạy test gọi
     def start(self, worker):
@@ -3313,10 +3360,14 @@ class Caption:
                     hk.append(hotkeys.add_hotkey(key, lambda v=val: rq.put(v)))
                 except Exception:
                     pass
+        self._rq = (kind, rq)
+        if DUNG.is_set():
+            self.dung()
         self.q.put((kind, (label, payload, rq)))
         try:
             return rq.get()
         finally:
+            self._rq = None
             for h in hk:
                 try:
                     hotkeys.remove_hotkey(h)
@@ -3346,6 +3397,8 @@ class Caption:
         self.b_small = tk.Label(hd, text="–", fg=C["mute"], bg=C["bg"], font=("Segoe UI", 11, "bold"), cursor="hand2")
         self.b_small.pack(side="right")
         self.b_small.bind("<Button-1>", lambda e: self._toggle())
+        self.b_dung = self.nut_dung(hd, C["bg"], C["bad"])
+        self.b_dung.pack(side="right", padx=(0, 6))
         self.l_count = self._lbl(hd, "", 9, C["acc"], True)
         self.l_count.pack(side="right", padx=(0, 10))
         for w in (hd, self.l_app):
@@ -4246,6 +4299,7 @@ class Edusoft:
         self._say("Edusoft đang tự cập nhật%s (cửa sổ dòng lệnh \"Starting client update\") – chờ cập nhật xong rồi mới đăng nhập"
                   % (" lên bản " + ver if ver else ""))
         while self.updater_windows():
+            xem_dung()                              # thôi chờ, trình cập nhật vẫn chạy tiếp
             el = time.time() - t0
             CAP.show("Edusoft đang cập nhật%s" % (" " + ver if ver else ""),
                      "Chờ cập nhật xong (%d giây) – không tắt cửa sổ dòng lệnh" % el)
@@ -4284,6 +4338,7 @@ class Edusoft:
         end = time.time() + timeout
         gone = None
         while time.time() < end:
+            xem_dung()
             if self.wait_update():
                 end = time.time() + timeout      # tính lại thời gian chờ khung đăng nhập sau khi cập nhật
                 gone = None
@@ -4449,6 +4504,7 @@ class Edusoft:
     def wait_main(self, timeout=90):
         end = time.time() + timeout
         while time.time() < end:
+            xem_dung()
             w = self.find_main()
             if w is not None:
                 self.main = w
@@ -4593,6 +4649,7 @@ class Edusoft:
         không đổi trong `quiet` giây. → thời điểm thay đổi cuối cùng (dùng để đo thời gian mở menu)."""
         end, last, since = time.time() + timeout, None, time.time()
         while time.time() < end:
+            xem_dung()
             try:
                 import ctypes
                 hung = bool(ctypes.windll.user32.IsHungAppWindow(self.main.handle))
@@ -5596,6 +5653,7 @@ class Web:
         han, yen = time.time() + 30, 0
         while time.time() < han:
             time.sleep(0.5)
+            xem_dung()
             try:
                 if self._co_captcha():
                     return {"ok": False, "ly_do": "captcha", "loi": "Trang đòi mã xác nhận (captcha) – bạn nhập mã rồi bấm Đăng nhập ở cửa sổ trình duyệt"}
@@ -5629,7 +5687,8 @@ class Web:
         """Captcha / SSO: chờ người test tự đăng nhập xong ở cửa sổ trình duyệt."""
         han = time.time() + giay
         while time.time() < han:
-            time.sleep(1)
+            DUNG.wait(1)
+            xem_dung()
             try:
                 if self._tt_dn() == "vao":
                     self.cho_yen(6)
@@ -6064,6 +6123,7 @@ class Run:
             a = self.expand(a).strip()
             if not a:
                 continue
+            xem_dung()
             if n:
                 time.sleep(ACTION_DELAY)
             n += 1
@@ -6320,7 +6380,7 @@ class Run:
                 pkb.send_keys(arg)
                 time.sleep(ACTION_DELAY)
             elif verb == "wait":
-                time.sleep(float(arg or 1))
+                DUNG.wait(float(arg or 1))
             elif verb == "ok":
                 for d in es.dialogs():
                     el = es.dialog_button(d, ("ok", "đóng", "close", "đồng ý"))
@@ -7379,6 +7439,13 @@ class Run:
                     rec["shots"].append(s)
                 if res == "bad":
                     self.ask_error(rec, label, kind, idx, text)
+        except DungTest:
+            rec["shots"] += getattr(self, "_pending_shots", [])
+            s = self.shot("%s-dung" % label.lower().replace(" ", "-"))
+            if s:
+                rec["shots"].append(s)
+            rec["res"], rec["note"] = "skip", "Người test dừng test tại đây"
+            self.abort = True
         except Exception as e:
             rec["shots"] += getattr(self, "_pending_shots", [])
             self.es.keep_open()
@@ -7437,10 +7504,11 @@ class Run:
         CAP.begin(sc, self.steps, self.alts, [self.expand(t) for t in sc.get("steps", [])])
         obs_start(self)
         vid_start(self)
+        self.abort = self.abort or DUNG.is_set()
         try:
             # kịch bản tự mở menu ở từng bước thì KHÔNG mở menu chính trước bước 1 (để chạy đúng thứ tự bước)
             has_menu = any("menu:" in (";".join(x) if isinstance(x, list) else str(x or "")).lower() for x in (sc.get("auto") or []))
-            if sc.get("menu") and not has_menu:
+            if sc.get("menu") and not has_menu and not self.abort:
                 try:
                     CAP.show("%s · Mở menu" % sc["code"], sc["menu"])
                     self.es.open_menu(sc["menu"])
@@ -7449,11 +7517,11 @@ class Run:
                     self.dump("menu-loi")         # ghi cây giao diện để sửa tên menu
             autos = sc.get("auto") or []
             stop, loi_cum, cum = False, {}, Cum(sc)      # kịch bản có "cum": lỗi chỉ dừng các bước cùng cụm
-            if sc.get("tuLai"):                          # Antigravity xem màn hình và tự làm từng mục; nó dừng giữa chừng thì làm tiếp như thường
+            if sc.get("tuLai") and not self.abort:       # Antigravity xem màn hình và tự làm từng mục; nó dừng giữa chừng thì làm tiếp như thường
                 xong = Lai(self).chay()
                 for st in self.steps:
                     st.pop("_t", None)
-                    if xong and not st["res"]:
+                    if xong and not st["res"] and not self.abort:
                         st.update(res="skip", note="Antigravity chưa kết luận mục này", at=now_iso())
             for i, text in enumerate(sc.get("steps", [])):
                 acts = autos[i] if i < len(autos) and autos[i] else []
@@ -7461,6 +7529,7 @@ class Run:
                     acts = [x for x in acts.split(";")]
                 if self.steps[i]["res"]:                 # Antigravity đã kết luận mục này
                     continue
+                self.abort = self.abort or DUNG.is_set()
                 if stop or self.abort:
                     self.steps[i].update(res="skip", note=self.steps[i]["note"] or ("Người test đã dừng test" if self.abort else "Bỏ qua – bước trước lỗi"))
                     continue
@@ -7485,6 +7554,7 @@ class Run:
                 if isinstance(acts, str):
                     acts = acts.split(";")
                 text = "%s — %s (luồng con, rẽ từ bước %d)" % (alt.get("name", ""), alt.get("condition", ""), alt_at(alt, n_steps) + 1)
+                self.abort = self.abort or DUNG.is_set()
                 if self.abort:
                     self.alts[j].update(res="skip", note="Người test đã dừng test", at=now_iso())
                     continue
@@ -7498,7 +7568,7 @@ class Run:
                     if alt.get("after"):
                         try:
                             self.do_actions(alt["after"], "Luồng A%d" % (j + 1))
-                        except Exception as e:
+                        except (Exception, DungTest) as e:
                             self.say("Luồng A%d: dọn sau luồng chưa xong (%s)" % (j + 1, e))
                 else:
                     self.alts[j].update(res="skip", note="Chưa tự động – kiểm tra tay khi cần", at=now_iso())
@@ -7601,6 +7671,10 @@ class Lai:
         CAP.show("%s · Antigravity đang nhận bảng kiểm tra" % self.sc["code"], "Bạn cứ dùng máy, cần bạn thì popup sẽ hỏi")
         try:
             while self.het is None:
+                if DUNG.is_set():
+                    self.run.abort, self.het = True, True
+                    self.run.say("Người test dừng test")
+                    break
                 try:
                     j = self.q.get(timeout=1)
                 except queue.Empty:
@@ -7609,10 +7683,14 @@ class Lai:
                     continue
                 try:
                     j["kq"] = dict(getattr(self, "f_" + j["f"])(j["a"]) or {}, ok=True)
+                except DungTest:
+                    j["kq"] = {"ok": False, "loi": "Người test đã dừng test.", "dung": True}
                 except LoiLai as e:
                     j["kq"] = {"ok": False, "loi": str(e)}
                 except Exception as e:                         # lỗi khi thao tác: báo cho Antigravity để nó xem lại màn hình
                     j["kq"] = {"ok": False, "loi": "%s: %s" % (type(e).__name__, str(e)[:400]) if not isinstance(e, (LookupError, RuntimeError, ValueError)) else str(e)[:600]}
+                if DUNG.is_set():
+                    j["kq"] = dict(j["kq"], ok=False, loi="Người test đã dừng test.", dung=True)
                 self.luc = time.time()
                 j["xong"].set()
         finally:
@@ -7646,8 +7724,8 @@ class Lai:
             return {"ok": True, "muc": self.cur, "ket_qua": [s["res"] for s in self.steps], "dang": bool(self.job and not self.job["xong"].is_set())}
         if f != "cho" and not hasattr(self, "f_" + f):
             return {"ok": False, "loi": "không có công cụ " + f}
-        if self.het is not None:
-            return {"ok": False, "loi": "Lượt test đã kết thúc."}
+        if self.het is not None or DUNG.is_set():
+            return {"ok": False, "loi": "Người test đã dừng test." if DUNG.is_set() else "Lượt test đã kết thúc.", "dung": DUNG.is_set()}
         with self.lk:
             j, moi = self.job, False
             if f != "cho" and not j:
@@ -7882,6 +7960,7 @@ class Lai:
             raise LoiLai("lenh: danh sách 1 đến 8 lệnh.")
         rec, ra, t0 = self.steps[i], [], time.time()
         for k, l in enumerate(ds):
+            xem_dung()
             verb, _, arg = l.strip().partition(":")
             verb, arg = verb.strip().lower(), arg.strip()
             try:
@@ -8088,6 +8167,7 @@ def run_login_test(sc, es, account, password):
     CAP.begin(sc, steps, alts)
 
     def cap(i, extra=""):
+        xem_dung()
         CAP.at("step", i, st_text[i] if i < len(st_text) else "")
         if extra:
             CAP.show("Bước %d" % (i + 1), extra)
@@ -8121,6 +8201,7 @@ def run_login_test(sc, es, account, password):
 
     # ================= LUỒNG THAY THẾ: A1, A2, … =================
     def alt_cap(j, text):
+        xem_dung()
         CAP.at("alt", j, "%s — %s" % (alt_def[j].get("name", ""), text))
         time.sleep(STEP_DELAY)
 
@@ -8244,6 +8325,8 @@ def run_login_test(sc, es, account, password):
             r.bugs.append(dict(kind="alt", stepIndex=j, stepText=a.get("name", ""), type="func", action="Đăng nhập",
                                expectedData=a.get("expected", ""), actualData="Script không thực hiện được: %s" % e, shots=list(rec["shots"])))
             r.say("Luồng A%d: LỖI — %s" % (j + 1, e))
+        except DungTest:
+            rec["res"], rec["note"] = "skip", "Người test đã dừng test"
         finally:
             if rec["res"] and not rec.get("at"):
                 rec["at"] = now_iso()
@@ -8346,6 +8429,11 @@ def run_login_test(sc, es, account, password):
                     expected=sc.get("expected", ""))
                 r.say("Bước 6: LỖI — không vào được màn hình chính" + (" (" + msg[:120] + ")" if msg else ""))
             es.close_dialogs(6)
+    except DungTest:
+        r.say("Người test dừng test ở bước %d" % (cur + 1))
+        for k in range(cur, n):
+            if steps[k]["res"] is None:
+                steps[k]["res"], steps[k]["note"] = "skip", "Người test đã dừng test"
     except Exception as e:
         if cur < n and steps[cur]["res"] is None:
             bad(steps[cur], "step", cur, st_text[cur] if cur < len(st_text) else "", str(e), "buoc-%d-loi" % (cur + 1))
@@ -10074,7 +10162,9 @@ def nen_trong():
             except (OSError, EOFError):
                 os._exit(3)                                    # tiến trình ngoài đã đóng → dừng luôn
             try:
-                if m["k"] == "chuot":
+                if m["k"] == "dung":
+                    DUNG.set()
+                elif m["k"] == "chuot":
                     Nen.bam(m["x"], m["y"], double=m.get("d"), right=m.get("r"))
                 elif m["k"] == "lan":
                     Nen.lan(m["x"], m["y"], m["n"])
@@ -10098,8 +10188,12 @@ class KhungXem:
         w.configure(bg="#14161c")
         x, y, rong, cao, phu = viewer_place()
         w.geometry("%dx%d+%d+%d" % (rong, cao, x, y if phu else 40))
-        self.l = tk.Label(w, anchor="w", font=("Segoe UI", 10), padx=10, pady=5)
-        self.l.pack(fill="x")
+        dau = self.dau = tk.Frame(w)
+        dau.pack(fill="x")
+        self.b_dung = CAP.nut_dung(dau, "#3a2028", "#ff9a9a")
+        self.b_dung.pack(side="right", fill="y")
+        self.l = tk.Label(dau, anchor="w", font=("Segoe UI", 10), padx=10, pady=5)
+        self.l.pack(side="left", fill="x", expand=True)
         self.p = tk.Label(w, bg="#14161c", fg="#8a93a6", text="Đang mở Edusoft…", font=("Segoe UI", 11), anchor="nw", bd=0)
         self.p.pack(fill="both", expand=True)
         w.protocol("WM_DELETE_WINDOW", w.iconify)              # đóng = thu nhỏ, lượt test vẫn chạy
@@ -10224,6 +10318,9 @@ def nen_ngoai(codes, pw):
                 except OSError:
                     pass
         if CAP.root is not None:
+            CAP.bao_dung = lambda: gui({"k": "dung"})
+            if DUNG.is_set():                                  # bấm Dừng khi bộ test ẩn còn đang khởi động
+                CAP.bao_dung()
             CAP.q.put(("__call__", lambda: khung.append(KhungXem(CAP.tk, CAP.root, gui))))
 
         def nhan_hinh():
@@ -10276,7 +10373,7 @@ def nen_ngoai(codes, pw):
     try:
         CAP.start(lam)
     finally:
-        CAP.nhe = False
+        CAP.nhe, CAP.bao_dung = False, None
         sv.close()
         u32.CloseDesktop(hd)
         try:
@@ -10449,6 +10546,9 @@ def main():
         def web_worker():
             es = Edusoft()
             for sc in scs:
+                if DUNG.is_set() and summary:
+                    summary.append((sc["code"], "chưa chạy – người test đã dừng"))
+                    continue
                 try:
                     summary.append((sc["code"], Run(sc, es).execute()))
                 except Exception as e:
@@ -10485,11 +10585,16 @@ def main():
             elif others:
                 es.start_and_login(CFG["account"], pw)
                 logged = True
+        except DungTest:                    # dừng khi còn đang mở Edusoft: kịch bản vẫn ghi kết quả "đã dừng" (Run tự bỏ qua mọi bước)
+            print("Người test dừng test khi đang mở Edusoft")
         except Exception as e:
             traceback.print_exc()
             summary.append(("CHUNG-001", "error: %s" % e))
         for sc in others:
-            if not logged and not sc.get("noEdusoft"):
+            if DUNG.is_set() and summary:
+                summary.append((sc["code"], "chưa chạy – người test đã dừng"))
+                continue
+            if not logged and not sc.get("noEdusoft") and not DUNG.is_set():
                 summary.append((sc["code"], "bỏ qua – chưa đăng nhập được"))
                 continue
             try:
@@ -10497,7 +10602,7 @@ def main():
             except Exception as e:
                 traceback.print_exc()
                 summary.append((sc["code"], "error: %s" % e))
-        if others and logged and CFG.get("closeAfter", True):
+        if others and (logged or DUNG.is_set()) and CFG.get("closeAfter", True):
             es.kill()
         CAP.show("Xong %d kịch bản" % len(summary), " · ".join("%s %s" % x for x in summary)[:180])
         time.sleep(4)
@@ -10897,6 +11002,8 @@ TRONG LÚC CHẠY
 - Script tự làm toàn bộ, support chỉ quan sát: chuột di chuyển thật, khung đỏ quanh ô/nút
   sắp thao tác, popup tiến trình ở góc phải dưới (kéo phần đầu để dời chỗ, nút – để thu gọn).
 - Bước chưa có lệnh tự động: làm tay trên Edusoft rồi bấm Đạt / Lỗi / Bỏ qua trên popup (hoặc F8 / F9 / F10).
+- Muốn dừng giữa chừng: bấm "Dừng test" trên popup hoặc trên khung xem (bấm hai lần). Test dừng sau thao tác đang làm;
+  dữ liệu test đã tạo thì chưa được dọn, bạn tự xóa hoặc chạy lại kịch bản đó.
 - Bước gặp lỗi script chưa xác định: test tạm dừng, popup hỏi Tạo lỗi / Không phải lỗi / Dừng test.
   Tạo lỗi → ghi thông tin → Tiếp tục: luồng lỗi dừng lại, các luồng khác test tiếp; lỗi vào menu Lỗi trên console.
 - Không chạm chuột/bàn phím trong lúc script chạy.
@@ -13074,7 +13181,8 @@ if(typeof module!=='undefined')module.exports=PLAN;
     else KIT.msg=(KIT.msg||'')+' Edusoft chạy: '+ed.path+(ed.acct?' · tài khoản '+ed.acct:'')+'.';
     RT.step[rt.caseId]=3;if(KIT.err)RT.err=KIT.err;else if(lai&&!LAI.err[String(rt.caseId)])RT.flash=KIT.msg;else RT.flash=KIT.msg+' Mục tự động (mở menu, đo thời gian, chụp ảnh) tự có kết quả; mục cần nhìn bằng mắt thì bộ test hiện hộp hỏi Đạt / Lỗi.';renderRetest();}
   function rtRunBtn(rt){if(!rt||rt.state==='pass'||rt.state==='fail')return '';var es=rt.platform==='edusoft',web=rt.platform==='web';if(!es&&!web)return '';
-    return '<button type="button" class="btn primary" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):window.AQ_LOCAL?(rt.state==='running'?'↻ Chạy lại trên web':'▶ Chạy test trên web'):'▶ Mở trang web test')+'</button>'+(laiSan()?'<button type="button" class="btn" data-lai="run" title="Antigravity xem màn hình, tự thao tác và kết luận từng mục">Antigravity tự test</button>':'')+(web&&window.AQ_LOCAL?'<button type="button" class="btn" data-rt="webtay" data-id="'+esc(rt.id)+'">Tự mở trang</button>':'');}
+    var ld=laiSan()&&laiBat(),nl=laiSan()?'<button type="button" class="btn'+(ld?' primary':'')+'" data-lai="run" title="Antigravity xem màn hình, tự thao tác và kết luận từng mục">'+(ld?(rt.state==='running'?'↻ ':'▶ '):'')+'Antigravity tự test</button>':'';
+    return (ld?nl:'')+'<button type="button" class="btn'+(ld?'':' primary')+'" data-rtrun="'+esc(rt.id)+'"'+(rt.state==='running'?' title="Đang chạy – bấm để chạy lại"':'')+'>'+(es?(rt.state==='running'?'↻ Chạy lại trên Edusoft':'▶ Chạy test trên Edusoft'):window.AQ_LOCAL?(rt.state==='running'?'↻ Chạy lại trên web':'▶ Chạy test trên web'):'▶ Mở trang web test')+'</button>'+(ld?'':nl)+(web&&window.AQ_LOCAL?'<button type="button" class="btn" data-rt="webtay" data-id="'+esc(rt.id)+'">Tự mở trang</button>':'');}
 
   /* ---------- duyệt & kết luận ---------- */
   function rtRunOf(rt){if(!rt||!rt.runId)return null;for(var i=0;i<SC.runs.length;i++)if(SC.runs[i].id===rt.runId)return SC.runs[i];return null;}
@@ -13821,28 +13929,34 @@ if(typeof module!=='undefined')module.exports=PLAN;
     chk.map(function(c){return '<div class="rt3-ck '+c.st+'"><span class="mono">'+c.id+'</span><b>'+esc(c.t)+'</b><span>'+esc(c.s)+'</span></div>';}).join('')+'</div>';}
   /* ---------- Antigravity: phân tích case → bước test → bộ test tự chạy ----------
      Server (agy.py) che thông tin cá nhân rồi gọi chương trình agy của chính người dùng; trang chỉ hiện trạng thái và kết quả. */
-  var AG={st:null,run:{},err:{},cd:null};
+  var AG={st:null,run:{},err:{},cd:null,cho:{}};
   /* ---------- Antigravity tự test: xem màn hình → thao tác → kết luận từng mục (server agy_lai.py ⇄ bộ test, class Lai) ---------- */
   var LAI={st:{},err:{},hoi:null};
   function laiSan(){return !!(window.AQ_LOCAL&&AG.st&&AG.st.co&&AG.st.dang_nhap);}
   function laiBat(){return agOpt('lai')!=='0';}
-  function laiDongY(){if(agOpt('dong-y-lai')==='1')return true;
-    if(!confirm('Cho Antigravity tự test trên bản Edusoft / web test?\n\nNó đọc chữ trên màn hình đang test (tên nút, ô, cột, dữ liệu lưới) rồi chọn thao tác; bộ test làm và chụp ảnh. App thay họ tên, mã người, ngày sinh, email, điện thoại… bằng nhãn trước khi gửi; ảnh chụp và mật khẩu không gửi. Dữ liệu khác trên lưới (điểm, lớp, môn, số tiền) có được gửi.\n\nNút có thể đổi dữ liệu thì bộ test hỏi bạn trước khi bấm. Lượt gọi dùng tài khoản Antigravity của bạn.'))return false;agOpt('dong-y-lai','1');return true;}
+  /* hỏi một lần ở lúc bấm nút, gồm mọi phần còn thiếu – không hỏi giữa chừng khi người dùng đã rời máy */
+  var AG_HOI={pt:['dong-y','Gửi nội dung case cho Antigravity?','App thay tên người, mã SV, email, điện thoại, mật khẩu và đường dẫn bằng nhãn trước khi gửi; không gửi ảnh và code. Lượt gọi dùng tài khoản Antigravity của bạn. Tài khoản cá nhân: Google có thể dùng nội dung đã gửi để cải thiện sản phẩm – tắt ở Antigravity › Settings › Telemetry.\n\nMuốn đọc trước nội dung gửi, bấm Hủy rồi chọn "Xem nội dung gửi".'],
+    lai:['dong-y-lai','Cho Antigravity tự test trên bản Edusoft / web test?','Nó đọc chữ trên màn hình đang test (tên nút, ô, cột, dữ liệu lưới) rồi chọn thao tác; bộ test làm và chụp ảnh. App thay họ tên, mã người, ngày sinh, email, điện thoại… bằng nhãn trước khi gửi; ảnh chụp và mật khẩu không gửi. Dữ liệu khác trên lưới (điểm, lớp, môn, số tiền) có được gửi.\n\nNút có thể đổi dữ liệu thì bộ test hỏi bạn trước khi bấm. Lượt gọi dùng tài khoản Antigravity của bạn.']};
+  function agDongY(pt,lai){var c=[pt&&AG_HOI.pt,lai&&AG_HOI.lai].filter(function(x){return x&&agOpt(x[0])!=='1';});if(!c.length)return true;
+    if(!confirm(c.length>1?'Cho Antigravity phân tích case rồi tự test luôn?\n\nPHÂN TÍCH: '+c[0][2]+'\n\nTỰ TEST: '+c[1][2]:c[0][1]+'\n\n'+c[0][2]))return false;
+    c.forEach(function(x){agOpt(x[0],'1');});return true;}
+  function laiDongY(){return agDongY(false,true);}
   async function laiGoi(rt,sc){var id=String(rt.caseId),P=rtPA(id),items=rtItemsOf(rt);delete LAI.err[id];
     try{LAI.st[id]=await rtKit('agy',{act:'lai',id:id,ma:sc.code,lan:sc.tuLai,text:P?P.t:'',muc:items.map(function(x){return {g:x.g,t:x.t,noi:x.noi||(rt.platform==='web'?'web':'edusoft')};}),
       menu:P&&P.p?(P.p.menu||[]).filter(function(m){return m.vai_tro!=='tham-chieu';}).map(function(m){return {ten:m.menu,web:!!m.web};}):[]});laiTheo(id);}
     catch(e){LAI.err[id]=errMsg(e);}}
   function laiTheo(id){if(LAI.hoi===id)return;LAI.hoi=id;var lan=0;(function hoi(){rtKit('agy',{act:'lai_theo_doi',id:id}).then(function(j){lan=0;if(!j.buoc){LAI.hoi=null;delete LAI.st[id];return;}
         LAI.st[id]=j;var e=document.getElementById('laiBox');if(e&&RT.cur===id)paint(e,laiHtml(id));
-        if(j.buoc==='cho'||j.buoc==='lai')setTimeout(hoi,1500);else{LAI.hoi=null;brSync(false).catch(function(){}).then(renderRetest);}},
+        if(j.buoc==='cho'||j.buoc==='lai')setTimeout(hoi,1500);else{LAI.hoi=null;var q=j.ket_qua||[],d=function(k){return q.filter(function(x){return x===k;}).length;};if(RT.cur!==id||!$('#page-retest').classList.contains('active'))toast('Case #'+id+': '+(j.buoc==='xong'?'đã test xong':'dừng giữa chừng')+' · '+d('ok')+' đạt, '+d('bad')+' lỗi, '+(q.length-d('ok')-d('bad'))+' chưa kiểm.',d('bad')||j.buoc!=='xong'?'err':'ok',0);
+          brSync(false).catch(function(){}).then(renderRetest);}},
       function(e){if(++lan<6){setTimeout(hoi,3000);return;}LAI.hoi=null;LAI.err[id]=errMsg(e);renderRetest();});})();}
   function laiGio(s){return s<60?s+' giây':Math.floor(s/60)+' phút '+(s%60)+' giây';}
   function laiHtml(id){var j=LAI.st[id],er=LAI.err[id],rt=rtCurDoc();
     if(!j)return er?'<div class="rt3-ask ag bad"><div class="tx"><b>Antigravity chưa tự test được</b><span>'+esc(er)+' Bộ test vẫn chạy các bước theo kịch bản.</span></div></div>':'';
-    var it=rt?rtItemsOf(rt):[],kq=j.ket_qua||[],xong=kq.filter(Boolean).length,n=j.tong||kq.length||1,pc=Math.round(xong*100/n),dang=j.buoc==='cho'||j.buoc==='lai',l=j.nhat_ky||[],cuoi=l[l.length-1];
-    var t=j.buoc==='cho'?'Đang chờ bộ test mở phần mềm và đăng nhập':j.buoc==='lai'?'Antigravity đang test':j.buoc==='xong'?'Antigravity đã test xong':'Antigravity dừng giữa chừng';
-    return '<section class="lai '+(j.buoc==='loi'?'bad':j.buoc==='xong'?'ok':'')+'"><header><div class="tx"><b>'+(dang?'<i class="ag-spin"></i>':'')+t+'</b><span>'+(j.buoc==='loi'?esc(j.loi)+(j.loi==='Đã dừng.'?'':' Các mục còn lại bộ test chạy theo kịch bản.'):j.buoc==='xong'?esc(j.tom_tat||''):cuoi?esc(cuoi.chu):'Bạn cứ dùng máy, cần bạn thì popup sẽ hỏi.')+'</span></div>'+
-        '<div class="act"><span class="mono">'+laiGio(j.giay||0)+'</span>'+(dang?'<button type="button" class="btn" data-lai="huy">Dừng</button>':(j.buoc==='loi'&&/thư mục này/.test(j.loi)?'<button type="button" class="btn" data-lai="mo">Mở Antigravity ở thư mục này</button>':'')+(rt?'<button type="button" class="btn" data-lai="bc">Báo cáo Word</button>':''))+'</div></header>'+
+    var it=rt?rtItemsOf(rt):[],kq=j.ket_qua||[],xong=kq.filter(Boolean).length,n=j.tong||kq.length||1,pc=Math.round(xong*100/n),dang=j.buoc==='cho'||j.buoc==='lai',l=j.nhat_ky||[],cuoi=l[l.length-1],dung=/^(Đã dừng|Bộ test đã dừng)\.$/.test(j.loi||'');
+    var t=j.buoc==='cho'?'Đang chờ bộ test mở phần mềm và đăng nhập':j.buoc==='lai'?'Antigravity đang test':j.buoc==='xong'?'Antigravity đã test xong':dung?'Đã dừng test':'Antigravity dừng giữa chừng';
+    return '<section class="lai '+(j.buoc==='loi'?'bad':j.buoc==='xong'?'ok':'')+'"><header><div class="tx"><b>'+(dang?'<i class="ag-spin"></i>':'')+t+'</b><span>'+(dung?'Mục chưa kiểm ghi là Chưa kiểm.':j.buoc==='loi'?esc(j.loi)+(' Các mục còn lại bộ test chạy theo kịch bản.'):j.buoc==='xong'?esc(j.tom_tat||''):cuoi?esc(cuoi.chu):'Bạn cứ dùng máy, cần bạn thì popup sẽ hỏi.')+'</span></div>'+
+        '<div class="act"><span class="mono">'+laiGio(j.giay||0)+'</span>'+(dang?'<button type="button" class="btn" data-lai="huy">Dừng test</button>':(j.buoc==='loi'&&/thư mục này/.test(j.loi)?'<button type="button" class="btn" data-lai="mo">Mở Antigravity ở thư mục này</button>':'')+(rt?'<button type="button" class="btn" data-lai="bc">Báo cáo Word</button>':''))+'</div></header>'+
       '<div class="lai-bar" role="progressbar" aria-label="Tiến độ" aria-valuemin="0" aria-valuemax="'+n+'" aria-valuenow="'+xong+'"><i style="width:'+pc+'%"></i></div><p class="lai-n">Tiến độ '+xong+'/'+n+' mục · '+pc+'%</p>'+
       '<ol data-sk="laiL">'+kq.map(function(r,i){var c=r==='ok'?'ok':r==='bad'?'bad':r==='skip'?'skip':dang&&j.muc===i?'run':'';return '<li class="'+c+'"><i>'+({ok:'✓',bad:'✗',skip:'–',run:'●'}[c]||'')+'</i><span>'+esc((it[i]||{}).t||'Mục '+(i+1))+'</span>'+(c?'<em>'+({ok:'Đạt',bad:'Lỗi',skip:'Chưa kiểm',run:'Đang làm'}[c])+'</em>':'')+'</li>';}).join('')+'</ol>'+
       (l.length?'<details><summary>Các thao tác đã làm</summary><div class="lai-log" data-sk="laiG">'+l.map(function(x){return '<p><span class="mono">'+laiGio(x.luc)+'</span> '+esc(x.chu)+'</p>';}).join('')+'</div></details>':'')+'</section>';}
@@ -13859,17 +13973,21 @@ if(typeof module!=='undefined')module.exports=PLAN;
     else if(a==='mo')rtKit('agy',{act:'lai_mo'}).catch(function(r){RT.err=errMsg(r);renderRetest();});else if(a==='bc')laiBaoCao(rtCurDoc());
     else if(a==='run'){var rt=rtCurDoc();if(rt&&laiDongY()){RT.lai=true;rtRunPlan(rt.id);}}});
   function agOpt(k,v){try{if(v!==undefined)localStorage.setItem('aq-agy-'+k,v);return localStorage.getItem('aq-agy-'+k);}catch(e){return null;}}
-  function agAuto(){return agOpt('tu-chay')!=='0';}
+  function agTu(id,v){try{if(v!==undefined)v?sessionStorage.setItem('aq-agy-tu',id):sessionStorage.getItem('aq-agy-tu')===String(id)&&sessionStorage.removeItem('aq-agy-tu');return sessionStorage.getItem('aq-agy-tu')===String(id);}catch(e){return false;}}
   function agStatus(f){if(!window.AQ_LOCAL||AG.sb||(AG.st&&!f))return;AG.sb=true;rtKit('agy').then(function(j){AG.st=j;if(j.chay&&!AG.run[j.chay])agFollow(j.chay);if(j.lai)laiTheo(j.lai);},function(e){AG.st={loi:errMsg(e)};}).then(function(){AG.sb=false;renderRetest();});}
-  function agRun(id){var P=rtPA(id);if(!P){AG.err[id]='Chưa đọc được nội dung case trên ACS.';renderRetest();return;}
-    if(agOpt('dong-y')!=='1'){if(!confirm('Gửi nội dung case cho Antigravity?\n\nApp thay tên người, mã SV, email, điện thoại, mật khẩu và đường dẫn bằng nhãn trước khi gửi; không gửi ảnh và code. Lượt gọi dùng tài khoản Antigravity của bạn. Tài khoản cá nhân: Google có thể dùng nội dung đã gửi để cải thiện sản phẩm – tắt ở Antigravity › Settings › Telemetry.\n\nMuốn đọc trước nội dung gửi, bấm Hủy rồi chọn "Xem nội dung gửi".'))return;agOpt('dong-y','1');}
+  function agRun(id,tu){var P=rtPA(id);if(!P){AG.err[id]='Chưa đọc được nội dung case trên ACS.';renderRetest();return;}
+    if(!agDongY(true,tu&&laiBat()))return;agTu(id,!!tu);delete AG.cho[id];
     delete AG.err[id];agStop();AG.run[id]={s:0};renderRetest();
     rtKit('agy',{act:'chay',id:id,text:P.t}).then(function(){agFollow(id);},function(e){delete AG.run[id];AG.err[id]=errMsg(e);renderRetest();});}
   function agFollow(id){AG.run[id]=AG.run[id]||{s:0};var lan=0;(function hoi(){rtKit('agy',{act:'theo_doi',id:id}).then(function(j){lan=0;
         if(j.chay){AG.run[id]={s:j.giay};var e=document.getElementById('agS');if(e&&RT.cur===id)e.textContent=j.giay+' giây';setTimeout(hoi,1500);return;}
         delete AG.run[id];if(j.loi){AG.err[id]=j.loi;renderRetest();return;}
-        RT.cdr=RT.cdr||{};RT.cdr[id]=j.doc;delete RT.cdSkip[id];delete RT.draft[id];
-        if(RT.cur===id&&!rtCurDoc()){RT.step[id]='duyet';renderRetest();agCount(id);}else renderRetest();},
+        var cu=RT.draft[id];RT.cdr=RT.cdr||{};RT.cdr[id]=j.doc;delete RT.cdSkip[id];delete RT.draft[id];var moi=rtDraftOf(id);
+        if(cu&&moi){['envPath','acct','envUrl'].forEach(function(k){if(cu[k]!=null)moi[k]=cu[k];});(moi.inputs||[]).forEach(function(x){(cu.inputs||[]).forEach(function(y){if(y.k===x.k&&y.v&&!x.v)x.v=y.v;});});}   /* giữ thông tin đã nhập trước khi phân tích */
+        if(agTu(id))AG.cho[id]=1;
+        if(RT.cur!==id||!rtCurDoc())RT.step[id]='duyet';
+        if(RT.cur===id&&!rtCurDoc()){renderRetest();agTiep(id);}
+        else{renderRetest();if(AG.cho[id])toast('Antigravity đã phân tích xong case #'+id+'. Mở lại case đó là test luôn.','ok',0);}},
       function(e){if(++lan<4){setTimeout(hoi,3000);return;}delete AG.run[id];AG.err[id]=errMsg(e);renderRetest();});})();}
   /* còn thiếu gì thì chưa tự chạy */
   function agThieu(id){var c=rtCase(id),dr=RT.draft[id];if(!c||!dr)return ['chưa có bảng kiểm tra'];var E=rtEnvOf(c,dr),o=[],f=(rtGates(id,dr.items,null)||[]).filter(function(x){return x.st==='f';});
@@ -13879,36 +13997,41 @@ if(typeof module!=='undefined')module.exports=PLAN;
     (dr.inputs||[]).forEach(function(x){if(!x.opt&&!String(x.v||'').trim())o.push(x.k);});if(!o.length&&!E.accOk)o.push('tài khoản test');
     if(((dr.claude||{}).hoi||[]).some(function(q){return q.chan;}))o.push('câu trả lời cho câu hỏi bên dưới');
     if(BR.state!=='ok')o.push('kết nối với máy chạy thử');return o;}
+  /* phân tích xong ở chế độ "test luôn": case đang mở thì đếm, đang ở case khác thì đợi người dùng quay lại */
+  async function agTiep(id){if(!AG.cho[id]||RT.cur!==id)return;delete AG.cho[id];if(rtCurDoc())return;if(BR.state!=='ok')try{await brTry();}catch(e){}
+    if(RT.cur!==id||!rtDraftOf(id))return;agCount(id);if($('#page-retest').classList.contains('active')){$('#aqToast').classList.add('hidden');return;}
+    var th=agThieu(id);toast(th.length?'Case #'+id+' đã có bước test nhưng còn thiếu '+th.join('; ')+'.':'Case #'+id+' bắt đầu test sau 10 giây. Mở Bàn test nếu muốn dừng lại.',th.length?'':'ok',th.length?0:9000);}
+  /* thiếu gì điền trước được thì nói ngay từ đầu, để bấm một lần là chạy tới cuối */
+  function agTruoc(id,dr){var c=rtCase(id);if(!c||!dr)return [];var E=rtEnvOf(c,dr),o=[];if(E.es&&!String(E.path).trim())o.push('file Edusoft bản test');if(E.es&&!String(E.acc).trim())o.push('tài khoản Edusoft');
+    if(E.web&&!/^https?:\/\//i.test(String(E.url)))o.push('địa chỉ trang web test');if(BR.state!=='ok'&&BR.state!=='checking')o.push('kết nối với máy chạy thử');return o;}
   function agStop(){if(AG.cd){clearInterval(AG.cd.t);AG.cd=null;}}
-  function agCount(id){agStop();if(!agAuto()||agThieu(id).length)return;
+  function agCount(id){agStop();if(!agTu(id)||agThieu(id).length)return;
     AG.cd={id:id,n:10,at:RT.draft[id].cd,t:setInterval(function(){var d=RT.draft[id];
       if(RT.cur!==id||!d||d.edited||d.cd!==AG.cd.at||RT.pe!=null){agStop();renderRetest();return;}   /* chuyển case hoặc đang sửa bảng: không tự chạy nữa */
       AG.cd.n--;var e=document.getElementById('agN');if(e)e.textContent=AG.cd.n;if(AG.cd.n<=0){agStop();agGo(id);}},1000)};renderRetest();}
-  async function agGo(id){agStop();if(RT.cur!==id||!(await rtTake()))return;for(var i=0;i<20;i++){var rt=rtCurDoc();if(rt&&rt.state==='testing'){RT.lai=laiSan()&&laiBat()&&laiDongY();await rtRunPlan(rt.id);return;}await new Promise(function(k){setTimeout(k,250);});}}
+  async function agGo(id){agStop();agTu(id,false);if(RT.cur!==id||!(await rtTake()))return;for(var i=0;i<20;i++){var rt=rtCurDoc();if(rt&&rt.state==='testing'){RT.lai=laiSan()&&laiBat()&&laiDongY();await rtRunPlan(rt.id);return;}await new Promise(function(k){setTimeout(k,250);});}}
   async function agXem(id){var P=rtPA(id);if(!P)return;try{var j=await rtKit('agy',{act:'xem',text:P.t});AG.xem={id:id,de:j.de,n:j.da_che};}catch(e){AG.err[id]=errMsg(e);}renderRetest();}
-  function agHtml(id,dr,rt){if(!window.AQ_LOCAL||(rt&&!RT.replan))return '';agStatus();var S=AG.st,run=AG.run[id],er=AG.err[id],k=dr&&dr.claude&&dr.claude.ag?dr.claude:null,b=function(a,t,p){return '<button type="button" class="btn'+(p?' primary':'')+'" data-ag="'+a+'">'+t+'</button>';};
+  function agHtml(id,dr,rt){if(!window.AQ_LOCAL||(rt&&!RT.replan))return '';agStatus();if(AG.cho[id])setTimeout(function(){agTiep(id);},0);var S=AG.st,run=AG.run[id],er=AG.err[id],k=dr&&dr.claude&&dr.claude.ag?dr.claude:null,b=function(a,t,p){return '<button type="button" class="btn'+(p?' primary':'')+'" data-ag="'+a+'">'+t+'</button>';};
     var box=function(cls,t,sub,act,more){return '<div class="rt3-ask ag '+cls+'"><div class="tx"><b>'+t+'</b><span>'+sub+'</span></div><div class="act">'+(act||'')+'</div>'+(more||'')+'</div>';};
     var xem=AG.xem&&AG.xem.id===id?'<details class="ag-xem" open><summary>Nội dung gửi · đã che '+AG.xem.n+' chỗ</summary><pre>'+esc(AG.xem.de)+'</pre></details>':'',lx='<button type="button" class="linkish" data-ag="xem">Xem nội dung gửi</button>';
-    if(run)return box('info','<i class="ag-spin"></i>Antigravity đang phân tích case','Đã chạy <span id="agS">'+run.s+' giây</span>. Thường mất 1–3 phút, bạn làm việc khác được.',b('huy','Dừng'));
+    if(run)return box('info','<i class="ag-spin"></i>Antigravity đang phân tích case','Đã chạy <span id="agS">'+run.s+' giây</span>. Thường mất 1–3 phút'+(agTu(id)?', xong thì test luôn. Bạn cứ dùng máy bình thường, giữ case này đang mở.':', bạn làm việc khác được.'),b('huy','Dừng'));
     if(!S)return '';
     if(!S.co)return box('info','Antigravity phân tích case giúp bạn','Máy chưa có Antigravity CLI. Mở PowerShell, chạy lệnh <code class="mono">'+esc(S.cai||'')+'</code> rồi bấm Kiểm tra lại.',b('st','Kiểm tra lại'));
     if(!S.dang_nhap)return box('info','Đăng nhập Antigravity','Bấm Đăng nhập, làm theo trình duyệt bằng tài khoản của bạn rồi bấm Kiểm tra lại.'+(S.loi?' ('+esc(S.loi)+')':''),b('dn','Đăng nhập',1)+b('st','Kiểm tra lại'));
-    if(er)return box('bad','Antigravity chưa phân tích được',esc(er),b('run','Phân tích lại')+lx,xem);
-    if(!k)return box('info','Phân tích bằng Antigravity','Đọc case, trả về các bước test và cách kiểm từng bước'+(agAuto()?', rồi bộ test tự chạy':'')+'. Thông tin cá nhân được che trước khi gửi.',b('run','Phân tích case',1)+lx,
-      '<label class="ag-tu"><input type="checkbox" data-ag="tu"'+(agAuto()?' checked':'')+'> Phân tích xong thì tự chạy test</label>'+laiTuyChon()+''+xem);
+    if(er)return box('bad','Antigravity chưa phân tích được',esc(er),b(agTu(id)?'chay':'run',agTu(id)?'Thử lại rồi test luôn':'Phân tích lại')+lx,xem);
+    if(!k){var tr=agTruoc(id,dr);return box('info','Để Antigravity làm case này','Nó đọc case, soạn bước test, rồi bộ test chạy và kết luận từng mục. Thông tin cá nhân được che trước khi gửi.'+(tr.length?' <b>Để chạy thẳng tới cuối, điền trước: '+esc(tr.join(', '))+'.</b>':''),b('chay','Phân tích và test luôn',1)+b('run','Chỉ phân tích')+lx,laiTuyChon()+xem);}
     var dz=rtDoers(dr.items,dr.pf,{},{caseId:id}),may=dz.filter(function(x){return x==='m';}).length,ban=dz.length-may,th=agThieu(id),cd=AG.cd&&AG.cd.id===id;
     var sub=dr.items.length+' bước: máy tự làm '+may+', bạn làm '+ban+'.'+(k.bu?' App bù '+k.bu+' kết quả case có nêu mà Antigravity bỏ sót.':'')+(k.bo.length?' Đã bỏ '+k.bo.length+' dòng không có căn cứ trong case.':'');
     var more=(k.hoi.length?'<ul class="ag-hoi">'+k.hoi.map(function(q){return '<li><b>'+esc(q.hoi_ai||'Hỏi')+'</b> '+esc(q.cau_hoi)+(q.de_xuat?' <span>Đề xuất: '+esc(q.de_xuat)+'</span>':'')+(q.chan?' <button type="button" class="linkish" data-ag="roi">Đã rõ</button>':'')+'</li>';}).join('')+'</ul>':'')+
-      (k.bo.length?'<details class="ag-xem"><summary>Dòng đã bỏ</summary><ul>'+k.bo.map(function(x){return '<li>'+esc(x.t)+' – '+esc(x.vi)+'</li>';}).join('')+'</ul></details>':'')+'<label class="ag-tu"><input type="checkbox" data-ag="tu"'+(agAuto()?' checked':'')+'> Phân tích xong thì tự chạy test</label>'+laiTuyChon()+'';
+      (k.bo.length?'<details class="ag-xem"><summary>Dòng đã bỏ</summary><ul>'+k.bo.map(function(x){return '<li>'+esc(x.t)+' – '+esc(x.vi)+'</li>';}).join('')+'</ul></details>':'')+laiTuyChon();
     if(cd)return box('ok','Bộ test tự chạy sau <span id="agN">'+AG.cd.n+'</span> giây',sub,b('go','Chạy ngay',1)+b('stop','Khoan, để tôi xem'),more);
-    return box(th.length?'need':'ok',th.length?'Đã có bước test, còn thiếu '+esc(th.join('; ')):'Đã có bước test, sẵn sàng chạy',sub,(th.length?'':b('go','Chạy test',1))+b('run','Phân tích lại'),more);}
+    return box(th.length?'need':'ok',th.length?'Đã có bước test, còn thiếu '+esc(th.join('; ')):'Đã có bước test, sẵn sàng chạy',sub+(th.length&&agTu(id)?' Điền đủ là test luôn.':''),(th.length?'':b('go','Chạy test',1))+b('run','Phân tích lại'),more);}
   document.addEventListener('click',function(e){var x=e.target.closest('[data-ag]');if(!x)return;var a=x.getAttribute('data-ag'),id=RT.cur;
-    if(a==='lai'){agOpt('lai',x.checked?'1':'0');renderRetest();return;}
-    if(a==='tu'){agOpt('tu-chay',x.checked?'1':'0');if(!x.checked)agStop();renderRetest();return;}
-    if(a==='run')agRun(id);else if(a==='go')agGo(id);else if(a==='stop'){agStop();renderRetest();}else if(a==='st'){AG.st=null;agStatus(true);}
+    if(a==='lai'){if(x.checked&&(agTu(id)||AG.cd)&&!laiDongY())x.checked=false;agOpt('lai',x.checked?'1':'0');renderRetest();return;}
+    if(a==='run')agRun(id);else if(a==='chay')agRun(id,true);else if(a==='go')agGo(id);else if(a==='stop'){agStop();agTu(id,false);renderRetest();}else if(a==='st'){AG.st=null;agStatus(true);}
     else if(a==='dn')rtKit('agy',{act:'dang_nhap'}).catch(function(r){AG.err[id]=errMsg(r);renderRetest();});
-    else if(a==='huy')rtKit('agy',{act:'huy'}).catch(function(){});else if(a==='xem'){if(AG.xem&&AG.xem.id===id){AG.xem=null;renderRetest();}else agXem(id);}
-    else if(a==='roi'){var d=RT.draft[id];if(d&&d.claude)d.claude.hoi.forEach(function(q){q.chan=false;});renderRetest();}});
+    else if(a==='huy'){agTu(id,false);rtKit('agy',{act:'huy'}).catch(function(){});}else if(a==='xem'){if(AG.xem&&AG.xem.id===id){AG.xem=null;renderRetest();}else agXem(id);}
+    else if(a==='roi'){var d=RT.draft[id];if(d&&d.claude)d.claude.hoi.forEach(function(q){q.chan=false;});renderRetest();agCount(id);}});
   function rtAsk(id,st,rt,dr,chk){var b=function(k,l,pri){return '<button type="button" class="btn'+(pri?' primary':'')+'" data-rtstep="'+k+'">'+l+'</button>';};
     var box=function(cls,t,s,act){return '<div class="rt3-ask '+cls+'"><div class="tx"><b>'+t+'</b><span>'+s+'</span></div><div class="act">'+(act||'')+'</div></div>';};
     if(st.cap[0]==='run')return box('info','Đang chụp case','Đọc Chi tiết xử lý, Trả lời KH, trao đổi test và ảnh trên ACS…');
@@ -15679,7 +15802,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.28-01';
+  var KITVER='2026.12.28-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,chayNen:r.chayNen===false?false:null,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
