@@ -21,7 +21,6 @@ import aqrun
 
 aqrun.ask_password = lambda *a, **k: "Mk@Thu 9"
 aqrun.input = lambda *a: ""                                 # không chờ Enter trên CI
-aqrun.edusoft_running = lambda: False
 
 # --- người dùng đang làm việc khác: một cửa sổ có ô chữ đang được chọn
 u = ctypes.windll.user32
@@ -170,8 +169,42 @@ def agy_gia():
 
 threading.Thread(target=agy_gia, daemon=True).start()
 kq2 = aqrun.nen_ngoai(["THU-LAI"], "Mk@Thu 9")
-aqrun.kiem_an("Sinh viên/ Hồ sơ/ Sinh viên học kỳ")
+# --- bấm Dừng ngay trên khung xem khi bước 2 đang chờ 90 giây: dừng ngay, bước 3 và kịch bản sau không chạy
+for ma in ("THU-DUNG", "THU-DUNG2"):
+    (d / ("kit/scenarios/%s.json" % ma)).write_text(json.dumps({"id": ma.lower(), "code": ma, "title": "Thử nút Dừng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở", "Chờ lâu", "Sau khi dừng"],
+                                                              "auto": [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ"], ["wait: 90"], ["shot: khong-duoc-chay"]]}, ensure_ascii=False), "utf-8")
+
+
+def bam_dung():
+    for _ in range(240):
+        if aqrun.CAP.st["code"] == "THU-DUNG" and aqrun.CAP.st["cur"] == ("step", 1):
+            break
+        time.sleep(0.5)
+    time.sleep(2)
+    aqrun.CAP.q.put(("__call__", xem["k"].b_dung.bam))
+    time.sleep(1)
+    do["chua_dung"] = not aqrun.DUNG.is_set()                 # bấm một lần chỉ hỏi lại
+    do["luc_dung"] = time.time()
+    aqrun.CAP.q.put(("__call__", xem["k"].b_dung.bam))
+
+
+threading.Thread(target=bam_dung, daemon=True).start()
+kq3 = aqrun.nen_ngoai(["THU-DUNG", "THU-DUNG2"], "Mk@Thu 9")
+do["giay_dung"] = time.time() - do.get("luc_dung", 0)
+aqrun.DUNG.clear()
 do["dung"] = True
+# --- người dùng đang mở Edusoft để làm việc khác: một cửa sổ ở thư mục khác (bản của trường), một cửa sổ mở từ chính file của bản test
+truong = d / "truong" / "Edusoft.NET.exe"
+truong.parent.mkdir()
+shutil.copy(exe, truong)
+rieng = [subprocess.Popen([str(x)], cwd=str(x.parent)) for x in (truong, exe)]
+time.sleep(3)
+do["cung_ban"] = aqrun.cung_ban(str(exe)), aqrun.cung_ban(str(truong))
+aqrun.kiem_an("Sinh viên/ Hồ sơ/ Sinh viên học kỳ")
+do["con_mo"] = [p.poll() is None for p in rieng]
+do["con_lai"] = aqrun.cung_ban(str(exe))
+for p in rieng:
+    p.kill()
 nd.kill()
 nk = (exe.parent / "nhat-ky.txt").read_text("utf-8").splitlines() if (exe.parent / "nhat-ky.txt").exists() else []
 print("KẾT QUẢ", kq, "%.0f giây" % (time.time() - t0), "\nNHẬT KÝ APP:", nk, "\nCHUỘT:", do["chuot"], "\nCỬA SỔ TRƯỚC:", do["cua_so"])
@@ -188,7 +221,7 @@ def can(dk, ten):
 
 
 can(kq == [("THU-AN", "pass")], "kịch bản đạt trên desktop ẩn")
-can(json.loads((d / "kit/kiem-an.json").read_text("utf-8"))["ok"], "bài kiểm tra chạy ẩn đạt")
+can(json.loads((d / "kit/kiem-an.json").read_text("utf-8"))["ok"], "bài kiểm tra chạy ẩn đạt khi người dùng đang mở hai Edusoft khác")
 for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc [SV002]", "phim Ctrl+Shift+T", "bam Xem thông báo", "dong thong bao", "ghi chu [đã xem ổ]", "dong Sinh viên học kỳ"):
     can(x in nk, "Edusoft giả nhận: " + x)
 k2 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
@@ -198,6 +231,13 @@ can(not any(x["t"] == "Maximize" for t, a, r in lai["ra"] if t == "xem" for w in
 can(any("ghi chu [AUTO lai]" in x for x in nk), "gõ theo mã phần tử tới đúng ô")
 can(lai.get("bia", {}).get("ok") is False, "căn cứ không có trên màn hình bị trả về")
 can(not (d / "kit/lai.json").exists(), "dọn lai.json")
+can(do["cung_ban"] == ({rieng[1].pid}, {rieng[0].pid}), "phân biệt Edusoft theo thư mục %s" % (do["cung_ban"],))
+can(do["con_mo"] == [True, True] and do["con_lai"] == {rieng[1].pid} and not (truong.parent / "nhat-ky.txt").exists(),
+    "Edusoft người dùng đang mở vẫn nguyên, bộ test không đụng vào, bản của bộ test đã đóng")
+k3 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
+k3 = next((r for r in k3 if r["scenarioCode"] == "THU-DUNG"), {"steps": []})
+can([x["res"] for x in k3["steps"]] == ["ok", "skip", "skip"] and k3["status"] == "blocked", "nút Dừng: bước đang chạy và bước sau không chạy tiếp %s" % kq3)
+can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
 la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}

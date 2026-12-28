@@ -222,6 +222,9 @@ cc('lam',muc=1,lenh=['nhap: @%%s = AUTO1'%%gc,'bam: @'+luu,'find_row: %%s @ Mã 
 cc('ket_qua',muc=1,ket_luan='dat',thay='Lưu được, dòng '+sv,bang_chung=['Lưu dữ liệu thành công',sv])
 cc('ket_qua',muc=2,ket_luan='dat',thay='Lưới có cột Niên khóa',bang_chung=['Niên khóa'])
 cc('ket_qua',muc=3,ket_luan='chua_kiem',thay='Không đọc được bản in')
+if kb=='dung':
+    open(D+'/bam-dung','w').close()
+    import time; time.sleep(1); cc('lam',muc=3,lenh=['bam: @'+luu]); time.sleep(20); cc('xem')
 if kb!='dodang': cc('xong',tom_tat='Kiểm 2 mục cho '+sv)
 json.dump({'a':a,'q':q,'tl':tl,'ra':ra,'cwd':os.getcwd()},open(D+'/goi.json','w'),ensure_ascii=False)
 p.stdin.close(); p.wait()
@@ -242,12 +245,16 @@ def luot(kieu, lan):
     (D / "kieu").write_text(kieu)
     TT.update(ghichu="cũ", luu=0, status="")
     ru = RUN(kich_ban(lan))
+    ru.abort = False
     kq = []
     S.k_agy({"act": "lai", "id": "1", "ma": "ACS-1", "lan": lan, "muc": MUC, "text": CASE, "menu": [{"ten": "SV / Danh mục lớp"}]})
     time.sleep(0.3)
     t = threading.Thread(target=lambda: kq.append(aqrun.Lai(ru).chay()), daemon=True)
     t.start()
     for _ in range(200):
+        if (D / "bam-dung").exists():                  # người test bấm nút Dừng trên popup / khung xem
+            (D / "bam-dung").unlink()
+            aqrun.DUNG.set()
         s = S.k_agy({"act": "lai_theo_doi", "id": "1"})
         if s["buoc"] not in ("cho", "lai"):
             break
@@ -280,6 +287,39 @@ ru, kq, s = luot("im", "c1b2c3d4e5")
 dung("agy không gọi công cụ: báo rõ, bộ test chạy thường", kq is False and s["buoc"] == "loi" and "Trust" in s["loi"], (kq, s))
 ru, kq, s = luot("loi403", "d1b2c3d4e5")
 dung("403: dừng, bộ test chạy thường", kq is False and "từ chối tài khoản" in s["loi"], (kq, s))
+t0 = time.time()
+ru, kq, s = luot("dung", "e1b2c3d4e5")
+dung("bấm Dừng: bộ test dừng cả lượt, không làm thêm lệnh nào", kq is True and ru.abort and TT["luu"] == 1, (kq, TT))
+dung("bấm Dừng: agy được tắt ngay", s["buoc"] == "loi" and s["loi"] in ("Đã dừng.", "Bộ test đã dừng.") and time.time() - t0 < 15, (s, time.time() - t0))
+aqrun.DUNG.clear()
+S.k_agy({"act": "lai", "id": "1", "ma": "ACS-1", "lan": "f1b2c3d4e5", "muc": MUC, "text": CASE, "menu": []})
+(kit / "lai.json").write_text(json.dumps({"ma": "ACS-1", "lan": "f1b2c3d4e5", "loi": "Chưa chạy: sai mật khẩu"}), "utf-8")
+time.sleep(1.5)
+s = S.k_agy({"act": "lai_theo_doi", "id": "1"})
+dung("bộ test không đăng nhập được: app thôi chờ, nêu lý do", s["buoc"] == "loi" and s["loi"] == "Chưa chạy: sai mật khẩu", s)
+e = aqrun.Edusoft()
+e.exe, e.dialog_text, e.kill = "D:/x/Edusoft.NET.exe", lambda w: "EduSoft đang mở, đóng tự động?", lambda: HOI.append("đóng bản của bộ test")
+e.hoi_dong(1)
+dung("không có Edusoft của người dùng: hộp hỏi đó không liên quan", HOI[-1] != "đóng bản của bộ test")
+e.cua_nguoi = {77}
+try:
+    e.hoi_dong(1)
+    dung("người dùng đang mở cùng bản: phải dừng", False)
+except RuntimeError as x:
+    dung("người dùng đang mở cùng bản: dừng và báo, không trả lời Có", "đóng cửa sổ đó" in str(x) and HOI[-1] == "đóng bản của bộ test")
+aqrun.DUNG.set()
+for ten, goi in (("lệnh kịch bản", lambda: aqrun.Run.do_actions(types.SimpleNamespace(es=types.SimpleNamespace(), expand=str), ["wait: 1"])), ("chờ đăng nhập", lambda: aqrun.Edusoft.wait_main(None, 5))):
+    try:
+        goi()
+        dung("đã bấm Dừng mà vẫn chạy " + ten, False)
+    except aqrun.DungTest:
+        dung("dừng ở " + ten, True)
+c = aqrun.Caption()
+c.root = True
+c.bao_dung = lambda: HOI.append("báo sang bộ test ẩn")
+threading.Timer(0.3, c.dung).start()
+dung("Dừng lúc đang hỏi người test: câu hỏi tự đóng", c.ask("__err__", "", "") == {"stop": True} and HOI[-1] == "báo sang bộ test ẩn")
+aqrun.DUNG.clear()
 
 # ---------- 3. Báo cáo Word
 png = b"\x89PNG\r\n\x1a\n" + b"".join(struct.pack(">I", len(d)) + k + d + struct.pack(">I", zlib.crc32(k + d)) for k, d in ((b"IHDR", struct.pack(">IIBBBBB", 40, 20, 8, 2, 0, 0, 0)), (b"IDAT", zlib.compress(b"".join(b"\0" + b"\x2b\x58\x98" * 40 for _ in range(20)))), (b"IEND", b"")))

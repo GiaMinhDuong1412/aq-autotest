@@ -44,7 +44,9 @@ KỊCH BẢN HIỆN CÓ
   (cây giao diện Edusoft lúc đó) vào thư mục lượt chạy để Claude chỉnh lại kịch bản.
 
 CHẠY ẨN – KHÔNG CHIẾM CHUỘT, BÀN PHÍM
-- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (đóng Edusoft đang mở trước; khoảng 2 phút,
+- Bạn vẫn mở Edusoft của trường để làm việc khác trong lúc test. Bộ test chỉ đụng cửa sổ do nó mở. Nên để bản test ở thư mục riêng
+  (vd "HVNG - Copy"): hai bên mở cùng một file .exe thì khi có bản cập nhật, bộ test sẽ dừng và nhờ bạn đóng bớt.
+- Kiểm tra một lần trên mỗi máy: console › Máy chạy thử › bước 3 › "Kiểm tra chạy ẩn" (khoảng 2 phút,
   không đổi dữ liệu). Hoặc gõ ở thư mục bộ test:  cmd /c chay-test.bat --thu-desktop-an
 - Đạt thì các lượt test sau tự chạy ẩn: Edusoft mở trên một màn hình riêng, bạn vẫn dùng máy bình thường.
 - Khung "AQ Autotest – Edusoft đang chạy ẩn" cho xem Edusoft. Bước cần bạn làm tay: bấm và gõ ngay trong khung này.
@@ -75,6 +77,8 @@ TRONG LÚC CHẠY
 - Script tự làm toàn bộ, support chỉ quan sát: chuột di chuyển thật, khung đỏ quanh ô/nút
   sắp thao tác, popup tiến trình ở góc phải dưới (kéo phần đầu để dời chỗ, nút – để thu gọn).
 - Bước chưa có lệnh tự động: làm tay trên Edusoft rồi bấm Đạt / Lỗi / Bỏ qua trên popup (hoặc F8 / F9 / F10).
+- Muốn dừng giữa chừng: bấm "Dừng test" trên popup hoặc trên khung xem (bấm hai lần). Test dừng sau thao tác đang làm;
+  dữ liệu test đã tạo thì chưa được dọn, bạn tự xóa hoặc chạy lại kịch bản đó.
 - Bước gặp lỗi script chưa xác định: test tạm dừng, popup hỏi Tạo lỗi / Không phải lỗi / Dừng test.
   Tạo lỗi → ghi thông tin → Tiếp tục: luồng lỗi dừng lại, các luồng khác test tiếp; lỗi vào menu Lỗi trên console.
 - Không chạm chuột/bàn phím trong lúc script chạy.

@@ -35,7 +35,9 @@ function Cai {
   }
   Dong "   OK - Node $(node -v)" Green
   Dong "2/4 REA $REA và agent-desktop $AGD (tải khoảng 70 MB)" Cyan
-  $r = Chay { npm install -g --no-audit --no-fund "rea-agents@$REA" "agent-desktop@$AGD" }
+  $co = (Get-Command rea -ErrorAction SilentlyContinue) -and (Get-Command agent-desktop -ErrorAction SilentlyContinue) -and "$(Chay { rea --version })" -match [regex]::Escape($REA) -and "$(Chay { agent-desktop --version })" -match [regex]::Escape($AGD)
+  if ($co) { $global:LASTEXITCODE = 0 }          # đã có đúng phiên bản: không cài lại
+  else { $r = Chay { npm install -g --no-audit --no-fund "rea-agents@$REA" "agent-desktop@$AGD" } }
   if ($LASTEXITCODE) { $r | Select-Object -Last 15; throw 'npm cài không được (xem dòng trên). Hay gặp: mất mạng hoặc bị phần mềm diệt virus chặn.' }
   NapPath
   Dong "   OK - REA $(rea --version), $(agent-desktop --version)" Green
@@ -51,7 +53,7 @@ function Cai {
     else {
       $env:REA_MCP_TOOL_FAMILIES = 'managed'        # chỉ bật nhóm đọc .NET cho gọn
       $r = Chay { rea setup --yes --client claude-desktop --tool-families managed }
-      $dk = @("$env:APPDATA\Claude\claude_desktop_config.json") + @(Get-ChildItem "$env:LOCALAPPDATA\Packages\Claude_*\LocalCache\Roaming\Claude\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)
+      $dk = @("$env:APPDATA\Claude\claude_desktop_config.json") + @(Get-ChildItem "$env:LOCALAPPDATA\Packages\Claude_*\LocalCache\Roaming\Claude\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName) + @(Get-ChildItem "$env:LOCALAPPDATA\Claude-Data\*\claude_desktop_config.json" -ErrorAction SilentlyContinue | ForEach-Object FullName)   # Claude-Data: bản Claude mới
       if ($dk | Where-Object { (Test-Path $_) -and ([IO.File]::ReadAllText($_) -match 'rea-agents') }) { Dong '   OK - mở lại Claude Desktop là dùng được (cấu hình cũ đã được sao lưu).' Green }
       else { $r | Select-Object -Last 15; Dong '   Chưa nối được với Claude Desktop (xem dòng trên). REA vẫn dùng được bằng dòng lệnh.' Yellow; if ($tuDong) { throw 'Chưa nối được' } }
     }

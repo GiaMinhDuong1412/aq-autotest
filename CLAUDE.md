@@ -38,6 +38,10 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   (không vào video). Quay → kịch bản tạm `VID-<MÃ>` (`kind:'video'`, `video:{module,name}`, `caps`/`voice`/`secs`, `noEdusoft` khi không bước nào trên Edusoft – kit không
   mở Edusoft, quay màn hình dưới con trỏ) qua `kitRunReq(codes,{files,cfg})`; kit tạo trước giọng đọc (`speak_all`, đo độ dài) để bước giữ đủ lâu, `Recorder.pause/resume`
   (nhiều đoạn → concat). Kết quả về `importRun` → `vhAfterRun` (status `da-quay`, `videoFile`), không ghi lỗi vào menu Lỗi. Trạng thái: chua / da-quay / da-upload (link upload).
+  **Nút Dừng test (28/12)** trên popup và khung xem (`Caption.nut_dung`, bấm hai lần): cờ `DUNG` → `xem_dung()` ném `DungTest` (BaseException, không bị `except Exception` nuốt) trước mỗi lệnh và trong các vòng chờ dài; bước còn lại = Bỏ qua,
+  kịch bản sau không chạy, luồng dọn dữ liệu cũng không chạy. Vòng chờ mới viết phải gọi `xem_dung()`; chạy ẩn báo qua cổng `hinh` (`{"k":"dung"}`), Antigravity nhận `dung` thì `LuotLai.huy`.
+  **Người dùng mở Edusoft khác trong lúc test (28/12)**: Edusoft không giới hạn số cửa sổ, máy chủ không đá phiên cũ; bộ test nhận tiến trình theo **đường dẫn exe + pid** (`cung_ban`, `Edusoft.cua_nguoi`), không theo tên.
+  Không bám / đóng Edusoft người dùng mở; hộp "EduSoft đang mở, đóng tự động?" (chỉ khi cùng file exe và có bản cập nhật) → không trả lời, dừng và báo (`hoi_dong`).
   Mã trong kit dùng `pkb.send_keys` / `mouse.click` / `click_input` như thường (`Nen.gan` đã thay); **không** gọi thẳng SendInput / SetCursorPos / SetForegroundWindow.
 - `data/` – dữ liệu dùng chung, đồng bộ qua git: `scenarios/`, `runs/`, `bugs/`, `runners/`, `releases/`, `releaseItems/`,
   `testPlans/`, `settings/`, `members/` (Danh mục user: tên gọi = tên ở cột Phân công, `modules` = phân hệ phụ trách dạng
@@ -185,6 +189,8 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   Cấu hình MCP đặt ở `<local>/agy/lai/lam/.agents/mcp_config.json`, quyền ở `quyen.json` (`mcp(aq-test/<công cụ>)`), **không** đụng cấu hình Antigravity của người dùng. Vòng "xem gọn → bấm theo mã @e… → xem lại" học từ agent-desktop, **không** cài agent-desktop.
   An toàn nằm ở kit (`Lai._quyen`): chỉ cửa sổ của Edusoft / web test đang mở, chỉ lệnh trong `LAI_LENH`, không Esc, không ô mật khẩu, không Đăng xuất / Thoát; nút ngoài danh sách chỉ xem (`LAI_XEM`) → popup `__quyen__` hỏi người test, Xóa / Thanh toán hỏi từng lần. `tep:` chỉ đọc / ghi trong thư mục lượt chạy.
   Kết luận Đạt của mục cần đạt phải có chữ đang thật sự hiện (kit quét lại màn hình) hoặc lệnh so đã chạy được. Chữ trên màn hình che ở `LuotLai._o` / `_che` trước khi gửi; ảnh không gửi.
+  **Một nút làm trọn (28/12)**: `data-ag="chay"` "Phân tích và test luôn" (`agRun(id,true)`, cờ `agTu(id)` trong sessionStorage) / "Chỉ phân tích"; hỏi đồng ý một lần lúc bấm (`agDongY`), xong thì `agTiep` đếm 10 giây rồi chạy;
+  đang ở case khác thì `AG.cho[id]` đợi quay lại, thiếu thông tin thì điền đủ là chạy. Vẫn giữ cổng G0–G8.
   `agy` hỏng / không gọi công cụ → bộ test chạy tiếp theo kịch bản như cũ. Trang: khối `LAI` (thẻ tiến độ `laiHtml`, nút "Antigravity tự test"). **Báo cáo Word**: `bao_cao.py` (`api/kit/bao_cao`), kết luận tính từ kết quả từng mục, còn mục chưa kiểm thì chỉ "Đạt một phần".
   Thử: `python tools/thu_agy_lai.py` (agy giả + Edusoft giả), CI `chay-an-windows` (kịch bản THU-LAI trên Windows thật). Chưa thử với `agy` thật.
 - **ILSpy (25/12)**: `ilspy.py`, `api/kit/ilspy` (status/tai/tim/dich/co_sua), khung "Đọc mã trong DLL" ở trang Bản đang cài, MCP `doc_ma_nguon`: tải `ilspycmd` đã ghim từ nuget.org (kiểm sha256) về `<local>/ilspy/`, dịch từng lớp của bản **người dùng khai báo**
