@@ -170,6 +170,8 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `tools/lien_ket_view.py <src> --trich <zip> --json web/edusoft-catalog.json` (chạy sau `gan_form_tay.py`) nối menu → view từ `CallSourceView` / `ViewList.X` / lớp cha, ghi `khung`;
   `tools/danh_muc_web.py <src>` → `web/web-catalog.json` (Netweb Angular + app web Next.js: trang → đường dẫn, tiêu đề, ô, nút, cột, tab; tab "Trang web" ở Màn hình Edusoft).
   **Không** chép source vào repo, chỉ nhãn / tên điều khiển.
+  `tools/api_netweb.py` (29/12): Netweb trang → API (`ApiList` trong `netweb/projects/libs`) → hàm ở `trunk2/Edusoft.NET/Edusoft.Api/Controllers` → bảng (`AQData.Entity/Entities`) → câu SELECT dựng từ LINQ (thử trên SQLite trống; ghi rõ số điều kiện
+  chưa đổi được; bỏ cột mật khẩu). Ra Excel / .sql / .json ở thư mục ngoài repo – **không** commit, không gắn vào app (app phát hành công khai, đây là sơ đồ API + CSDL). Câu SELECT cho dữ liệu gốc, web còn lọc theo chỉnh định.
   **Code theo case**: `code_case.py` (CLI `python code_case.py <mã case>`; MCP `case_code`; `api/kit/case_code`) tìm nhánh / PR mang mã case ở Source.NET, AQNewWeb, edunetcore → phần đã sửa, menu, trang web
   (`trang_mo`), chữ mới, đã merge chưa. App gọi TFS bằng phiên đăng nhập của người dùng (`desktop/src/tfs.js` `get`, chỉ `/_apis/git/`), máy chủ / cloud dùng `TFS_TOKEN`. Bỏ qua `*.config`, che dòng giống mật khẩu.
   Trang Test case ACS: khung "Code đã sửa" (`rtCodeHtml`), nguồn S từ code, luật L8, chấm C9; MCP `case_ghi_phan_tich` bắt buộc `dau_ra` [{noi_dung, cach_kiem, nguon}]; MCP `man_hinh` tra ô / nút / cột có thật.
