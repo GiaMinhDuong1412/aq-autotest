@@ -125,7 +125,7 @@ def doc_hang(ds):
 
 class Linq:
     def __init__(self, bang, hang):
-        self.b, self.hang, self.ts = bang, hang, {}
+        self.b, self.hang, self.ts, self.ng, self.mau = bang, hang, {}, {}, []
         self.thuong = {k: {c.lower(): c for c in v["cot"]} for k, v in bang.items()}
 
     def cot(self, x, bd):
@@ -149,6 +149,10 @@ class Linq:
         if m and (m.group(1), m.group(2)) in self.hang:
             v = self.hang[(m.group(1), m.group(2))]
             return f"N'{m.group(2)}'" if m.group(3) else f"{v} /* {m.group(2)} */" if isinstance(v, int) else f"N'{v}'"
+        m = re.fullmatch(r"(?:\([\w?]+\)\s*)?(\w+)((?:\??\.\w+)+?)(?:\.Value)?(?:\s*\?\?\s*\w+)?", x)
+        if m and m.group(1) in self.mau:                       # thẳng từ dữ liệu trang gửi lên: model.filter.hoc_ky
+            d = re.sub(r"\?", "", m.group(2)).strip(".")
+            self.ng.setdefault(d.split(".")[-1], "body:" + d)
         m = re.fullmatch(r"(?:\([\w?]+\)\s*)?(?:\w+\??\.)*(\w+)(?:\s*\?\?\s*\w+|\.Value)?", x)
         return "@" + m.group(1) if m and m.group(1) not in ("null", "Value", "Empty") else ""
 
@@ -368,7 +372,7 @@ def ra_sql(q, bang, top=True):
 # ------------------------------------------------------------------ hàm xử lý API
 class Ham:
     def __init__(self, goc_api, goc_da, bang):
-        self.h, self.api, self.bang, self.nho = {}, {}, bang, {}
+        self.h, self.api, self.bang, self.ky = {}, {}, bang, {}
         for goc in [goc_api] + goc_da:
             for p in tep_cs(goc):
                 if re.search(r"[\\/](Web References|Areas|Migrations|_TS|Entities)[\\/]", p):
@@ -394,6 +398,7 @@ class Ham:
                     continue
                 e = dong_ngoac(s, n.end() - 1) if n.group(1) == "{" else s.find(";", n.end())
                 self.h.setdefault((ten, m.group(2)), []).append(s[n.end():e])
+                self.ky[(ten, m.group(2))] = s[m.end():ng]
                 for r in re.findall(r'(?<!\w)Route\("([^"]*)"', m.group(1)):
                     if pre and not r.startswith("~"):
                         kieu = re.search(r"Http(Get|Post|Put|Delete)", m.group(1))
@@ -489,22 +494,62 @@ def trang_api(goc, ten, tuyen, msg):
     return out
 
 
-def khai_bao(ts):
+DON = ("int", "long", "BigID", "string", "short", "byte", "bool", "DateTime", "double")
+
+
+def nguon_ts(ky, th):
+    """Tham số của câu SQL lấy từ đâu: {biến: "sv" | "nv" | "user" | "body:filter.hoc_ky" | "url:tên"}; + tên các tham số kiểu lớp (dữ liệu trang gửi)."""
+    ng, mau = {}, []
+    for x in tach(ky, ","):
+        m = re.match(r"\s*(?:\[\w+\]\s*)?([\w.<>\[\]]+\??)\s+(\w+)", x)
+        if m and m.group(1).rstrip("?") in DON:
+            ng[m.group(2)] = "url:" + m.group(2)
+        elif m:
+            mau.append(m.group(2))
+    dem = {}
+    for a in re.findall(r"(?<![\w.])(\w+)\s*=(?![=>])", th):
+        dem[a] = dem.get(a, 0) + 1
+    for m in re.finditer(r"\b(?:var|int|long|BigID|string|short|EduUID)\??\s+(\w+)\s*=\s*([^;]+);", th):
+        a, v = m.group(1), re.sub(r"\s+", "", m.group(2))
+        if dem.get(a, 0) > 1:                                  # gán lại nhiều chỗ → không chắc giá trị
+            continue
+        k = {"GetIDSVLogin()": "sv", "GetIDNVLogin()": "nv", "User.GetId()": "user", "User.GetIDUser()": "user"}.get(v)
+        q = re.fullmatch(r"(?:\(\w+\??\))?(\w+)((?:\??\.\w+)+?)(?:\.Value)?(?:\?\?[\w.]+)?", v)
+        if k:
+            ng[a] = k
+        elif q and q.group(1) in mau:
+            ng[a] = "body:" + q.group(2).replace("?", "").strip(".")
+    return ng, mau
+
+
+def doi_ten(th, cot):
+    """Cột CSDL → tên trong JSON khi code đổi tên ở bước sau: ma_mon = x.MaMH → {"mamh": ["ma_mon"]}."""
+    out = {}
+    for a, b in re.findall(r"(?<![\w.])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\s*=\s*\(?\s*\w+\??\.(\w+)\s*(?:\?\?\s*(?:\"\"|0|\w+)\s*)?(?=[,}\n)])", th):
+        if b.lower() in cot and a.lower() != b.lower() and a not in out.setdefault(b.lower(), []):
+            out[b.lower()].append(a)
+    return out
+
+
+def khai_bao(ts, ng=()):
+    ng = dict(ng)
     out, co = [], set()
     for t, k, c in ts:
         if t.lower() in co:                                    # T-SQL không phân biệt hoa thường tên biến
             continue
         co.add(t.lower())
-        if t.lower() == "idsv" and k == "bigint":
+        if ng.get(t) == "nv":
+            out.append(f"DECLARE @{t} bigint = (SELECT IDNV FROM NDMNV WHERE MaNV = N'<mã GV test>');")
+        elif ng.get(t) == "sv" or t.lower() == "idsv" and k == "bigint":
             out.append(f"DECLARE @{t} bigint = (SELECT IDSV FROM SDMSV WHERE MaSV = N'<mã SV test>');")
         else:
             out.append(f"DECLARE @{t} {k} = NULL;  -- điền" + (f" ({c})" if c else ""))
     return "\n".join(out)
 
 
-def cau_day_du(q):
+def cau_day_du(q, ng=()):
     gc = f"-- còn {q['thieu']} điều kiện trong code chưa đổi sang SQL được: kết quả có thể nhiều dòng hơn web\n" if q["thieu"] else ""
-    return gc + (khai_bao(q["ts"]) + "\n" if q["ts"] else "") + q["sql"] + ";"
+    return gc + (khai_bao(q["ts"], ng) + "\n" if q["ts"] else "") + q["sql"] + ";"
 
 
 def xuat_sql(kq, p):
@@ -519,7 +564,7 @@ def xuat_sql(kq, p):
             if x.get("cau"):
                 f.write(f"\n\n-- ==================== {x['kieu']} /{a}\n" + "".join(f"-- trang: {t}\n" for t in tr.get(a, [])[:6]))
                 for i, q in enumerate(x["cau"], 1):
-                    f.write(f"\n-- [{i}] {', '.join(q['bang'])}\n{cau_day_du(q)}\nGO\n")
+                    f.write(f"\n-- [{i}] {', '.join(q['bang'])}\n{cau_day_du(q, x.get("ng", {}))}\nGO\n")
 
 
 def xuat_excel(kq, p):
@@ -547,7 +592,7 @@ def xuat_excel(kq, p):
     sheet("Trang - API", [("Site", 18), ("Đường dẫn trang", 38), ("Tiêu đề", 34), ("API", 46), ("Kiểu", 8), ("Bảng đọc trực tiếp", 60), ("Bảng ghi", 34), ("Số câu SQL", 10)],
           [(ten.get(t["sp"], t["sp"]), t["url"], t["td"] or t["lop"], "/" + a, A[a].get("kieu", ""), tb(A[a].get("chinh", [])) if A[a]["thay"] else "(không thấy hàm trong source)", tb(A[a].get("ghi", [])), len(A[a].get("cau", []))) for t in kq["trang"] for a in t["api"]])
     sheet("SQL", [("API", 46), ("Câu", 6), ("Bảng", 40), ("Điều kiện chưa đổi được", 14), ("Câu SELECT", 110)],
-          [("/" + a, i, ", ".join(q["bang"]), q["thieu"], cau_day_du(q)) for a, x in sorted(A.items()) for i, q in enumerate(x.get("cau", []), 1)])
+          [("/" + a, i, ", ".join(q["bang"]), q["thieu"], cau_day_du(q, x.get("ng", {}))) for a, x in sorted(A.items()) for i, q in enumerate(x.get("cau", []), 1)])
     dung = {}
     for t in kq["trang"]:
         for a in t["api"]:
@@ -600,7 +645,8 @@ def main():
         d, g = ham.bang_cua(x["ham"])
         d0, _ = ham.rieng(x["than"])
         cau = []
-        lq.ts = {}
+        ng, lq.mau = nguon_ts(ham.ky.get(x["ham"], ""), x["than"])
+        lq.ts, lq.ng = {}, {}
         for q in lq.tat_ca(x["than"]) + [q for c in ham.goi(x["ham"][0], x["than"]) if not x["than"].count("db.") for th in ham.h[c] for q in lq.tat_ca(th)]:
             s = ra_sql(q, bang)
             so["cau"] += 1
@@ -613,12 +659,13 @@ def main():
                     print(u, e, "\n" + s[:600], "\n")
                 continue
             if not CAM.search(s) and s not in [y["sql"] for y in cau]:
-                cau.append({"sql": s, "bang": [bang[b]["bang"] for b in q["bang"]], "thieu": q["thieu"], "ten": sum(bool(c[0]) for c in q["sel"]),
+                cau.append({"sql": s, "bang": [bang[b]["bang"] for b in q["bang"]], "thieu": q["thieu"], "ten": sum(bool(c[0]) for c in q["sel"]), "chon": q["sel"],
                             "ts": [[t, *(lambda b, c: (KIEU.get(bang[b]["cot"][c], "int"), bang[b]["bang"] + "." + c))(*lq.ts[t])] if t in lq.ts else [t, "int", ""] for t in dict.fromkeys(re.findall(r"@(\w+)", s))]})
         cau.sort(key=lambda y: (-y["ten"], -len(y["bang"])))
-        api[u] = {"thay": True, "kieu": x["kieu"], "quyen": x["quyen"], "ham": ".".join(x["ham"]), "doc": sorted(d), "chinh": sorted(d0), "ghi": sorted(g), "cau": cau[:8]}
+        cot = {(c[0] or c[1].split("[")[-1].strip("]")).lower() for q in cau for c in q.pop("chon")}
+        api[u] = {"ng": {**lq.ng, **ng}, "doi": doi_ten(x["than"], cot), "thay": True, "kieu": x["kieu"], "quyen": x["quyen"], "ham": ".".join(x["ham"]), "doc": sorted(d), "chinh": sorted(d0), "ghi": sorted(g), "cau": cau[:8]}
     dung = sorted({b for a in api.values() for b in a.get("doc", []) + a.get("ghi", [])})
-    kq = {"ver": 1, "trang": trang, "api": api, "bang": {b: {"bang": bang[b]["bang"], "ten": ten_bang.get(b.lower(), ""), "khoa": bang[b]["khoa"], "cot": [[c, k, ten_cot.get((b.lower(), c.lower())) or ten_cot.get(("", c.lower()), "")] for c, k in bang[b]["cot"].items() if not CAM.search(c)]} for b in dung}}
+    kq = {"ver": 2, "loai": "netweb-api", "trang": trang, "api": api, "bang": {b: {"bang": bang[b]["bang"], "ten": ten_bang.get(b.lower(), ""), "khoa": bang[b]["khoa"], "cot": [[c, k, ten_cot.get((b.lower(), c.lower())) or ten_cot.get(("", c.lower()), "")] for c, k in bang[b]["cot"].items() if not CAM.search(c)]} for b in dung}}
     os.makedirs(o.ra, exist_ok=True)
     json.dump(kq, open(os.path.join(o.ra, "netweb-api.json"), "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     xuat_sql(kq, os.path.join(o.ra, "netweb-api.sql"))

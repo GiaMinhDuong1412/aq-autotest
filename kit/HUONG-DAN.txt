@@ -52,6 +52,9 @@ CHẠY ẨN – KHÔNG CHIẾM CHUỘT, BÀN PHÍM
 - Khung "AQ Autotest – Edusoft đang chạy ẩn" cho xem Edusoft. Bước cần bạn làm tay: bấm và gõ ngay trong khung này.
 - Chưa đạt: bộ test chạy trên màn hình như trước. Lý do nằm trong AQ-ket-qua-<giờ>.zip và nen-log.txt.
 - Quay video và test web không chạy ẩn. Tắt hẳn: Máy chạy thử › bước 1 › Thêm › bỏ tick "Chạy ẩn, không chiếm chuột".
+- Đối chiếu web với CSDL test (tuỳ chọn): Máy chạy thử › thẻ "Netweb · đối chiếu CSDL" – nạp file netweb-api.json, nhập máy chủ, tên CSDL,
+  tài khoản SQL CHỈ ĐỌC, bấm Kiểm tra kết nối. Cuối mỗi bước web có dòng "Đối chiếu CSDL: … dòng khớp"; lệch thì có dấu ⚠, xem
+  doi-chieu-csdl.csv trong thư mục lượt chạy. Lệch chưa chắc là lỗi: web có thể tính lại số liệu theo chỉnh định của trường.
 
 QUAY VIDEO HƯỚNG DẪN (HDSD)
 - Trên console: Máy chạy thử → bước 1 → "Thêm…" → tick "Quay video hướng dẫn (HDSD)", nhập Mã MODULE (vd DKMH_OFF,
