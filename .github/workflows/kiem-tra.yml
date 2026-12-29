@@ -81,7 +81,7 @@ jobs:
           python-version: "3.12"
       - name: Cài thư viện theo cai-dat.bat
         run: |
-          $l = Select-String -Path kit/cai-dat.bat -Pattern '^\s+"%PY%" -m pip install --upgrade (pywinauto .*)$' | Select-Object -First 1
+          $l = Select-String -Path kit/cai-dat.bat -Pattern '^\s+"%PY%" -m pip install --upgrade (pywinauto [^>]*)$' | Select-Object -First 1
           python -m pip install --quiet $l.Matches[0].Groups[1].Value.Trim().Split(' ')
         shell: pwsh
       - name: Tự kiểm bộ cài (chưa có Playwright thì tự cài)
