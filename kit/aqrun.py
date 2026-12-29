@@ -19,7 +19,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-04"
+KIT_VERSION = "2026.12.29-05"
 from pathlib import Path
 
 
@@ -1404,6 +1404,7 @@ class Edusoft:
     # --- khởi động & đăng nhập (CHUNG-001)
     def launch(self):
         CAP.show("Mở Edusoft", self.exe)
+        self.main = self.login = None           # mở lại giữa chừng: bỏ cửa sổ của lần trước, không thì wait_login không nhận khung đăng nhập mới
         if not os.path.isfile(self.exe):
             raise FileNotFoundError("Không tìm thấy file: " + self.exe)
         self.cons_before = console_handles()     # cửa sổ dòng lệnh có sẵn (kể cả của bộ test) – không tính là trình cập nhật
@@ -1710,6 +1711,7 @@ class Edusoft:
             el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
+            self.t_bam = time.time()              # lúc bấm mục cuối = lúc bắt đầu mở màn hình (không tính thời gian đi tìm menu)
             if ct == "TabItem":
                 self.mark(el)
                 try:
@@ -5891,7 +5893,7 @@ class KiemMenu:
                 es.open_menu(path, settle=False)
             except LookupError as e:
                 raise XemLai("Không thấy menu này trên bản đang test (menu bị ẩn, đổi tên hoặc tài khoản test không có quyền). " + str(e)[:160])
-            giay = self.cho(cs0, t0)
+            giay = max(0.0, self.cho(cs0, max(t0, getattr(es, "t_bam", t0))))
             if not es.alive():
                 raise LoiMenu("Edusoft tự tắt khi mở menu này")
             for d in es.new_windows(cs0):

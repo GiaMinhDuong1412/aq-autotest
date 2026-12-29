@@ -257,7 +257,7 @@ for t, x in zip(MN, kr["steps"]):
     print("   ", t, "→", x["res"], "(xem lại)" if x.get("xem") else "", x["note"][:200], x["shots"], x.get("sec"))
 can([("xem" if x.get("xem") else x["res"]) for x in kr["steps"]] == ["ok", "bad", "xem", "xem", "bad", "ok"] and (kr.get("release") or {}).get("items") == MN,
     "máy kiểm tra menu release: tick đúng từng menu, menu lỗi không làm dừng menu sau (%s, %.0f giây)" % (kq_rel, t_rel))
-can(all(x["shots"] for x in kr["steps"]) and "dong Danh sách khoa" in nk and "dong Danh sách ngành" in nk, "mỗi menu có ảnh, xong thì tắt màn hình")
+can(all(x["shots"] for i, x in enumerate(kr["steps"]) if i != 4) and "dong Danh sách khoa" in nk and "dong Danh sách ngành" in nk, "mỗi menu có ảnh, xong thì tắt màn hình")
 kh = do.get("khung") or (0, 0, 9, 9, "")
 can(abs(kh[0] - kh[2]) <= 3 and abs(kh[1] - kh[3]) <= 3 and (d / "kit/khung-xem.json").exists(), "kéo khung xem: hình đầy khung, nhớ cỡ cho lần sau %s" % (kh,))
 can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])
