@@ -99,6 +99,11 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `updater.act` chờ `beforeInstall` (async) trước `quitAndInstall`.
   Bản thảo các mẫu cũ: artifact https://claude.ai/artifact/SdGBW2x1oNZLUGFZPxG6VV.
   Bản thảo các mẫu: artifact https://claude.ai/artifact/SdGBW2x1oNZLUGFZPxG6VV.
+- **Test release – máy kiểm tra menu (29/12)**: trang Phân công Edusoft / Netweb, nút "Máy kiểm tra menu" (`rlMayRun`): menu được chia cho mình → kịch bản tạm `REL-<phân hệ>` (`kind:'release'`, mỗi menu một bước, tối đa 25 menu / kịch bản,
+  `release:{releaseId,version,round,items}`) → kit `KiemMenu`: mở menu, xem lỗi EX / thông báo, chụp ảnh, tắt màn hình; **chỉ mở và xem, không nhập / lưu**, không hỏi người test. Web: `RL_WEB` (tên menu → trang), nghe HTTP ≥ 500 và lỗi JS.
+  Kết quả `importRun` → `rlMayNhan` tick `r<lần>.res`: `x` Không lỗi, `o` Có lỗi (ghi vào trang Lỗi), `k` Xem lại (không thấy menu, hiện thông báo, chưa đăng nhập…); `may` = kết quả máy, `auto:true` = máy tick chưa ai xác nhận. **Người đã tick thì máy không sửa.**
+  `update()` trên app chỉ gộp trường cấp 1 → ghi `r<lần>` luôn qua `rlUpdateItem` / `rlGhiR` (ghép trọn `r<lần>`), gửi thiếu là mất người phân công. Nhập phân công: chọn thẳng file Excel (sheet Menu_NEW), mặc định không lấy kết quả cũ. File phân công thật có tên người → **không** commit.
+  Thử: `python tools/thu_release.py` (trang + server + kit thật, Edusoft / Netweb giả), CI `chay-an-windows` (REL-THU).
 - Trang **Test case ACS** (menu, trước đây "Test sau sửa lỗi"; `page-retest`, khối JS `RT`, collection `retests/c<caseId>-<lần>`): lấy case coder đã xử lý từ ACS theo
   Query của người dùng → giao máy test (máy chạy thử / máy ảo khai báo ở Máy chạy thử) → chạy kịch bản (script: `kitRunReq`, tay: `startRun`,
   lượt chạy gắn phiếu qua `SC.run.retest` / `rtLink`) → duyệt ảnh từng bước → **Đạt**: điền nội dung test vào case; **Không đạt**: mở lại case,
@@ -207,7 +212,8 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
 - **Test web** (kit, class `Web`; `noEdusoft` + `webUrl` trong kịch bản): lệnh `web:`, `web_click:`, `web_save:`, `web_type:`, `web_choose:`, `web_tick:`, `web_has:`, `web_expect:`, `web_absent:`, `web_row:`, `web_scan:`
   (đọc mọi component trang đang mở → `web-<tên>.json`), `web_shot:`. Dùng Playwright + Edge / Chrome có sẵn (tự `pip install` lần đầu), hồ sơ trình duyệt riêng `<bộ test>/web-ho-so`;
   **tự đăng nhập** (25/12) bằng tài khoản test khai báo ở Máy chạy thử › Netweb (mật khẩu trong Windows Credential Manager, chỉ điền vào đúng máy chủ đã khai báo, không ghi file / log; `web_login: sv|gv` đổi tài khoản);
-  nút "Kiểm tra đăng nhập" chạy `aqrun.py --web-dang-nhap` (không gọi Claude); captcha / SSO → chờ người test tự làm; chỉ mở cùng máy chủ với `webUrl`; nút đổi dữ liệu → nhờ người test bấm (`web_save` tự bấm Lưu của dữ liệu test, Xóa / Thanh toán luôn do người). Plan web → `rtAdhocWeb`. Thử: `python tools/thu_web.py`.
+  nút "Kiểm tra đăng nhập" chạy `aqrun.py --web-dang-nhap` (không gọi Claude); captcha / SSO → chờ người test tự làm; chỉ mở cùng máy chủ với `webUrl`; nút đổi dữ liệu → nhờ người test bấm (`web_save` tự bấm Lưu của dữ liệu test, Xóa / Thanh toán luôn do người). Plan web → `rtAdhocWeb`. Thử: `python tools/thu_web.py` (trang giả kiểu Netweb + Mantine; `AQ_WEB_HIEN=1` = hiện cửa sổ),
+  CI `web-windows` (Edge thật, `--bat-buoc`: thiếu Playwright là lỗi – trước 29/12 CI bỏ qua phần này mà vẫn báo đạt). Bộ cài cài sẵn Playwright, `--chan-doan` có dòng "Test web" (`web_kiem`).
 - `kb/` – **knowledge base nghiệp vụ** (vault Obsidian): phân hệ **liên kết qua dữ liệu** – `00 Bản đồ phân hệ.md` (chuỗi + sơ đồ mermaid),
   `Phan-he/<mã ACS>.md` (Properties `nhan_tu`/`dua_sang`, mục Nhận dữ liệu từ / Tạo ra / Đưa sang / Sửa ở đây → kiểm lại, phần Edusoft / web),
   `Du-lieu/<tên>.md` (`tao_o`, `dung_o`, menu, trên web), `San-pham/`, `Truong/`, `Repo-coder/`, `Cach-test/`; `test_tren`: web|edusoft|app|api|mau-in;

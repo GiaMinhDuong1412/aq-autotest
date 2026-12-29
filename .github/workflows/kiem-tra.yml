@@ -72,6 +72,30 @@ jobs:
       - run: tools/thu_ilspy.ps1
         shell: pwsh
 
+  web-windows:                       # test web trên máy "mới cài": đúng lệnh pip của cai-dat.bat, Edge có sẵn của Windows, chạy ẩn rồi chạy hiện cửa sổ
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cài thư viện theo cai-dat.bat
+        run: |
+          $l = Select-String -Path kit/cai-dat.bat -Pattern '^\s+"%PY%" -m pip install --upgrade (pywinauto [^>]*)$' | Select-Object -First 1
+          python -m pip install --quiet $l.Matches[0].Groups[1].Value.Trim().Split(' ')
+        shell: pwsh
+      - name: Tự kiểm bộ cài (chưa có Playwright thì tự cài)
+        run: python -c "import sys; sys.path.insert(0,'kit'); import aqrun; r=aqrun.web_kiem(); print(r); sys.exit(0 if r[0] else 1)"
+        timeout-minutes: 4
+      - name: Chạy ẩn
+        run: python tools/thu_web.py --bat-buoc
+        timeout-minutes: 4
+      - name: Chạy hiện cửa sổ
+        run: python tools/thu_web.py --bat-buoc
+        env:
+          AQ_WEB_HIEN: "1"
+        timeout-minutes: 4
+
   csdl-windows:                      # đối chiếu CSDL: PowerShell + SqlClient đọc SQL Server LocalDB thật (tham số, NULL, câu báo lỗi, không ghi được gì)
     runs-on: windows-2022
     steps:

@@ -170,6 +170,13 @@ def agy_gia():
 
 threading.Thread(target=agy_gia, daemon=True).start()
 kq2 = aqrun.nen_ngoai(["THU-LAI"], "Mk@Thu 9")
+# --- máy kiểm tra menu release: menu mở được / lỗi EX / hiện thông báo / không có / làm Edusoft tắt / mở được sau khi mở lại
+MN = ["Danh sách khoa", "Báo lỗi hệ thống", "Hỏi học kỳ", "Menu không có thật", "Tự đóng chương trình", "Danh sách ngành"]
+(d / "kit/scenarios/REL-THU.json").write_text(json.dumps({"id": "rel-thu", "code": "REL-THU", "kind": "release", "title": "Kiểm tra menu release", "menu": "", "altFlows": [], "steps": MN,
+    "auto": [["menu: Sinh viên/ Kiểm tra menu/ " + x] for x in MN], "release": {"releaseId": "r", "version": "1", "round": 1, "items": MN}}, ensure_ascii=False), "utf-8")
+t_rel = time.time()
+kq_rel = aqrun.nen_ngoai(["REL-THU"], "Mk@Thu 9")
+t_rel = time.time() - t_rel
 # --- bấm Dừng ngay trên khung xem khi bước 2 đang chờ 90 giây: dừng ngay, bước 3 và kịch bản sau không chạy
 for ma in ("THU-DUNG", "THU-DUNG2"):
     (d / ("kit/scenarios/%s.json" % ma)).write_text(json.dumps({"id": ma.lower(), "code": ma, "title": "Thử nút Dừng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở", "Chờ lâu", "Sau khi dừng"],
@@ -244,6 +251,13 @@ can(do["con_mo"] == [True, True] and do["con_lai"] == {rieng[1].pid} and not (tr
 k3 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
 k3 = next((r for r in k3 if r["scenarioCode"] == "THU-DUNG"), {"steps": []})
 can([x["res"] for x in k3["steps"]] == ["ok", "skip", "skip"] and k3["status"] == "blocked", "nút Dừng: bước đang chạy và bước sau không chạy tiếp %s" % kq3)
+kr = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
+kr = next((r for r in kr if r["scenarioCode"] == "REL-THU"), {"steps": []})
+for t, x in zip(MN, kr["steps"]):
+    print("   ", t, "→", x["res"], "(xem lại)" if x.get("xem") else "", x["note"][:200], x["shots"], x.get("sec"))
+can([("xem" if x.get("xem") else x["res"]) for x in kr["steps"]] == ["ok", "bad", "xem", "xem", "bad", "ok"] and (kr.get("release") or {}).get("items") == MN,
+    "máy kiểm tra menu release: tick đúng từng menu, menu lỗi không làm dừng menu sau (%s, %.0f giây)" % (kq_rel, t_rel))
+can(all(x["shots"] for i, x in enumerate(kr["steps"]) if i != 4) and "dong Danh sách khoa" in nk and "dong Danh sách ngành" in nk, "mỗi menu có ảnh, xong thì tắt màn hình")
 kh = do.get("khung") or (0, 0, 9, 9, "")
 can(abs(kh[0] - kh[2]) <= 3 and abs(kh[1] - kh[3]) <= 3 and (d / "kit/khung-xem.json").exists(), "kéo khung xem: hình đầy khung, nhớ cỡ cho lần sau %s" % (kh,))
 can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])

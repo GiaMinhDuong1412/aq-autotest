@@ -60,7 +60,7 @@ try:                                                    # liên kết KB: trang 
 except Exception as e:
     loi.append("Không chạy được kiểm tra liên kết KB: %r" % e)
 THU = (("thu_chon_phan_tu.py", "Bộ chọn phần tử"),       # của kit, trên cây giao diện giả
-       ("thu_web.py", "Test web"),                      # lệnh web_… trên trang giả; máy không có Playwright thì tự bỏ qua
+       ("thu_web.py", "Test web"), ("thu_release.py", "Máy kiểm tra menu release"),                      # lệnh web_… trên trang giả; máy không có Playwright thì tự bỏ qua
        ("thu_server.py", "Dữ liệu theo user / ACS MCP"), ("thu_doc_nguoc.py", "Đọc ngược DLL"),
        ("thu_csdl.py", "Đối chiếu web với CSDL (SQLite giả)"), ("thu_plan_rules.py", "Quy tắc phân tích case"), ("thu_agy.py", "Antigravity (agy giả)"), ("thu_agy_lai.py", "Antigravity tự test (agy giả + Edusoft giả)"))
 _p = [(t, n, subprocess.Popen([sys.executable, str(ROOT / "tools" / t)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for t, n in THU]   # chạy cùng lúc

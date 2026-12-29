@@ -613,12 +613,22 @@ details.proc .process{margin-top:8px}
 .rl-note{padding:2px 7px;border-radius:6px;background:var(--run-soft);color:var(--run);font-family:var(--mono);font-size:.62rem}
 .rl-note.ex{background:var(--fail-soft);color:var(--fail)}
 .rl-who .mini-sel{width:100%}
-.rl-res{display:flex;gap:4px}
+.rl-res{display:flex;align-items:center;gap:4px}
 .rlres{width:34px;height:32px;padding:0;border:1px solid var(--line-2);border-radius:8px;background:var(--bg-2);color:var(--muted);font-family:var(--mono);font-size:.8rem;font-weight:700;text-transform:uppercase}
 .rlres:hover:not([disabled]){color:var(--fg)}
 .rlres.x.on{border-color:var(--pass);background:var(--pass);color:var(--on-pass)}
 .rlres.o.on{border-color:var(--fail);background:var(--fail);color:#fff}
 .rlres[disabled]{opacity:.55;cursor:not-allowed}
+.rl2 .rlres{width:auto;height:30px;padding:0 9px;font-family:inherit;font-size:.72rem;font-weight:600;text-transform:none;white-space:nowrap}
+.rlres.k.on{border-color:var(--warn,#b45309);background:var(--warn,#b45309);color:#fff}
+.rl2 .rlres.auto{box-shadow:inset 0 0 0 2px var(--bg-2)}
+.rl-may{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font-size:.74rem;color:var(--fg-dim)}
+.rl-may b{font-weight:600}.rl-may.o b{color:var(--fail)}.rl-may.k b{color:var(--warn,#b45309)}.rl-may.x b{color:var(--pass)}
+.rl-may img{display:block;height:34px;width:auto;border-radius:5px}
+.rl-may button.im{padding:0;border:1px solid var(--line-2);border-radius:6px;background:none;cursor:zoom-in}
+.rl-mayp{padding:14px 18px}.rl-mayp h3{margin:0 0 4px}.rl-mayp p{margin:0 0 10px;max-width:78ch}
+.rl-mayp .opt{display:flex;flex-direction:column;gap:7px;margin:0 0 12px}.rl-mayp .opt label{display:flex;gap:8px;align-items:center}
+.tbar .k{background:var(--warn,#b45309)}
 .rl-form{grid-column:1/-1;margin-top:0}
 .scchip{display:inline-flex;align-items:center;gap:2px}
 .mini-run{display:grid;place-items:center;width:22px;height:22px;padding:0;border:1px solid var(--line-2);border-radius:6px;background:var(--bg-2);color:var(--accent-2)}
@@ -2019,7 +2029,7 @@ input,select,textarea{font-family:var(--body)}
             <li><b>Khai báo trên console</b>Ở thẻ Edusoft, dán đường dẫn đầy đủ tới <code>Edusoft.NET.exe</code> và nhập tài khoản test, rồi bấm <b>Lưu</b>.<div class="help-note">Lấy đường dẫn nhanh: trong File Explorer giữ <kbd>Shift</kbd>, chuột phải vào file <code>Edusoft.NET.exe</code> → <b>Copy as path</b>, dán vào ô rồi xóa hai dấu ngoặc kép.</div></li>
             <li><b>Tải bộ cài</b>Bấm <b>Tải bộ cài (.zip)</b> rồi giải nén ở đâu cũng được (vd thư mục Tải về). Không chạy thẳng trong file .zip.<div class="help-note">Thư mục cài lấy từ ô <b>Thư mục bộ test trên máy này</b> ở bước 2 (để trống = <code>C:\Users\&lt;tên bạn&gt;\AQ-Autotest</code>). Mỗi máy có thể cài một thư mục khác; <code>cai-dat.bat</code> hỏi lại khi cài, gõ thư mục khác nếu muốn.</div></li>
             <li><b>Chạy cai-dat.bat</b>Bấm đúp <code>cai-dat.bat</code>, chọn <b>Yes</b> khi Windows hỏi quyền admin. Script tự làm:
-              <ul><li>cài Python 3.12 (qua winget) nếu máy chưa có;</li><li>cài thư viện (pywinauto, pillow, keyboard, keyring, openpyxl, obsws-python);</li><li>cài <b>AQ Autotest Agent</b> chạy nền cùng Windows để nhận lệnh chạy từ console;</li><li>chép bộ test vào thư mục cài cố định (thư mục giải nén xoá được);</li><li>đăng ký cầu nối <code>aq-autotest</code> vào Claude app của đúng người đang dùng máy;</li><li>in <b>bảng kiểm tra</b> (Python, thư viện, Edusoft.NET.exe, Agent, cầu nối, Claude app) và lưu ở <code>chan-doan.txt</code>; nếu Claude app cần nạp lại cầu nối thì hỏi và <b>tự khởi động lại Claude app</b> (Enter = đồng ý).</li></ul>
+              <ul><li>cài Python 3.12 (qua winget) nếu máy chưa có;</li><li>cài thư viện (pywinauto, pillow, keyboard, keyring, openpyxl, obsws-python, playwright để test web);</li><li>cài <b>AQ Autotest Agent</b> chạy nền cùng Windows để nhận lệnh chạy từ console;</li><li>chép bộ test vào thư mục cài cố định (thư mục giải nén xoá được);</li><li>đăng ký cầu nối <code>aq-autotest</code> vào Claude app của đúng người đang dùng máy;</li><li>in <b>bảng kiểm tra</b> (Python, thư viện, Edusoft.NET.exe, Agent, cầu nối, Claude app) và lưu ở <code>chan-doan.txt</code>; nếu Claude app cần nạp lại cầu nối thì hỏi và <b>tự khởi động lại Claude app</b> (Enter = đồng ý).</li></ul>
               Thấy dòng <b>Xong.</b> và các dòng <b>[ OK ]</b> là được. Nếu không tự cài được Python: tải từ python.org, khi cài tick <b>Add python.exe to PATH</b>, rồi chạy lại <code>cai-dat.bat</code>.</li>
             <li><b>Kết nối</b>Trong Claude app (vừa được tự mở lại), mở console → <b>Máy chạy thử</b> → <b>Kết nối</b>. Bấm Cho phép khi Claude hỏi. Bước 2 chuyển sang dấu ✓ và hiện thư mục bộ test của máy này.</li>
             <li><b>Chạy test đăng nhập</b>Bấm <b>Chạy test đăng nhập</b>. Sau vài giây cửa sổ đen mở ra. Lần đầu, nhập mật khẩu Edusoft 2 lần (gõ không hiện chữ). Mật khẩu được lưu trong Windows Credential Manager nên lần sau không hỏi lại. Script mở Edusoft, đăng nhập, thử các luồng sai (sai mật khẩu, bỏ trống tên…) rồi đóng Edusoft.</li>
@@ -2097,7 +2107,7 @@ input,select,textarea{font-family:var(--body)}
             <option value="all">Kịch bản: mọi trạng thái</option><option value="notrun">Chưa chạy</option><option value="pass">Đạt</option><option value="fail">Không đạt</option><option value="blocked">Bị chặn</option>
           </select>
           <select class="mini-sel" id="rlTester" aria-label="Lọc theo người test"><option value="all">Mọi người test</option></select>
-          <select class="mini-sel" id="rlRes" aria-label="Lọc menu theo kết quả"><option value="all">Menu: mọi kết quả</option><option value="todo">Menu chưa test</option><option value="x">Menu X – đạt</option><option value="o">Menu O – lỗi</option><option value="ex">Menu lỗi EX</option><option value="nosc">Menu chưa có kịch bản</option></select>
+          <select class="mini-sel" id="rlRes" aria-label="Lọc menu theo kết quả"><option value="all">Menu: mọi kết quả</option><option value="todo">Menu chưa test</option><option value="x">Menu không lỗi (x)</option><option value="o">Menu có lỗi (o)</option><option value="k">Menu cần xem lại</option><option value="may">Máy tick, chưa ai xác nhận</option><option value="ex">Menu lỗi EX</option><option value="nosc">Menu chưa có kịch bản</option></select>
         </div>
         <div class="sc-body">
           <aside class="card mod-rail" id="scRail" aria-label="Phân hệ"></aside>
@@ -2509,10 +2519,11 @@ Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong 
 Kịch bản video (trang Video HDSD của console, "kind": "video"): mỗi bước có chú thích (caps), lời thoại (voice – đọc
 bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (secs); lệnh slide: / point: / rec_pause / rec_resume;
 "noEdusoft": true = video chỉ trên web / slide, không mở Edusoft.
+"kind": "release" = máy kiểm tra menu của bảng phân công release (class KiemMenu): mỗi bước một menu, chỉ mở – xem lỗi – chụp – tắt.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-01"
+KIT_VERSION = "2026.12.29-05"
 from pathlib import Path
 
 
@@ -3897,6 +3908,7 @@ class Edusoft:
     # --- khởi động & đăng nhập (CHUNG-001)
     def launch(self):
         CAP.show("Mở Edusoft", self.exe)
+        self.main = self.login = None           # mở lại giữa chừng: bỏ cửa sổ của lần trước, không thì wait_login không nhận khung đăng nhập mới
         if not os.path.isfile(self.exe):
             raise FileNotFoundError("Không tìm thấy file: " + self.exe)
         self.cons_before = console_handles()     # cửa sổ dòng lệnh có sẵn (kể cả của bộ test) – không tính là trình cập nhật
@@ -4203,6 +4215,7 @@ class Edusoft:
             el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
+            self.t_bam = time.time()              # lúc bấm mục cuối = lúc bắt đầu mở màn hình (không tính thời gian đi tìm menu)
             if ct == "TabItem":
                 self.mark(el)
                 try:
@@ -5174,6 +5187,7 @@ class Web:
                     self.ctx = self.br.new_context(viewport=opt["viewport"], locale="vi-VN")
                 else:
                     self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                self.kenh = {"msedge": "Edge", "chrome": "Chrome"}.get(c.get("channel"), "trình duyệt chỉ định")
                 break
             except Exception as e:
                 loi.append(str(e).splitlines()[0][:120])
@@ -5481,7 +5495,7 @@ CSDL_PS = r"""$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false
 $j=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))|ConvertFrom-Json
 $b=New-Object Data.SqlClient.SqlConnectionStringBuilder
-$b['Data Source']=$j.server;$b['Initial Catalog']=$j.db;$b['Connect Timeout']=10;$b['ApplicationIntent']='ReadOnly';$b['Application Name']='AQ Autotest'
+$b['Data Source']=$j.server;$b['Initial Catalog']=$j.db;$b['Connect Timeout']=$j.cho;$b['ApplicationIntent']='ReadOnly';$b['Application Name']='AQ Autotest'
 if($j.win){$b['Integrated Security']=$true}
 $c=New-Object Data.SqlClient.SqlConnection $b.ConnectionString
 if(-not $j.win){$k=New-Object Security.SecureString;foreach($x in $j.mk.ToCharArray()){$k.AppendChar($x)};$k.MakeReadOnly();$c.Credential=New-Object Data.SqlClient.SqlCredential($j.user,$k)}
@@ -5530,15 +5544,15 @@ def csdl_mk(cf, mk=None):
     return mk
 
 
-def csdl_chay(cf, mk, cau):
+def csdl_chay(cf, mk, cau, cho=10):
     """Chạy các câu SELECT qua PowerShell + SqlClient có sẵn của Windows (không cài thêm gì). cau = [(sql, [(tên, giá trị)])]
     → [{cot, dong, loi}]. Mật khẩu đi qua stdin, không nằm trên dòng lệnh; giao dịch luôn ROLLBACK."""
     import subprocess
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    vao = base64.b64encode(json.dumps({"server": cf["server"], "db": cf["db"], "user": cf.get("user") or "", "win": bool(cf.get("win")), "mk": mk or "",
+    vao = base64.b64encode(json.dumps({"server": cf["server"], "db": cf["db"], "user": cf.get("user") or "", "win": bool(cf.get("win")), "mk": mk or "", "cho": cho,
                                        "cau": [{"sql": q, "ts": [[a, str(b)] for a, b in t]} for q, t in cau]}, ensure_ascii=False).encode("utf-8"))
     p = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", CSDL_PS], input=vao, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       timeout=30 + 20 * len(cau), creationflags=0x08000000 if os.name == "nt" else 0)
+                       timeout=20 + cho + 20 * len(cau), creationflags=0x08000000 if os.name == "nt" else 0)
     try:
         t = base64.b64decode(p.stdout.strip(), validate=True).decode("utf-8")
     except ValueError:
@@ -5551,8 +5565,12 @@ def csdl_chay(cf, mk, cau):
             raise RuntimeError("Sai tài khoản hoặc mật khẩu SQL")
         if so in ("4060", "916"):
             raise RuntimeError("Tài khoản này không vào được CSDL %s (sai tên hoặc chưa được cấp quyền)" % cf["db"])
-        if so in ("-2", "-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
-            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"])
+        if so == "-2" and cho < 30:                      # hết giờ chờ: máy chủ có thể chỉ đang chậm (vừa bật, vừa nối VPN) – chờ lâu hơn một lần
+            return csdl_chay(cf, mk, cau, 30)
+        if so == "-2":
+            raise RuntimeError("Máy chủ SQL %s không trả lời kịp (đang chậm, chưa mở cổng, hoặc cần VPN) – mã -2" % cf["server"])
+        if so in ("-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
+            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN) – mã %s" % (cf["server"], so))
         raise RuntimeError(chu.strip()[:240])
     out = []
     for x in t.split("\x1d")[1:]:
@@ -7633,6 +7651,11 @@ class Run:
                 if truoc is not None:
                     self.steps[i].update(res="skip", note="Chưa test – bước %d cùng cụm bị lỗi" % (truoc + 1))
                     continue
+                if sc.get("kind") == "release":              # máy kiểm tra menu release: menu nào ra menu đó, không dừng hỏi
+                    km = getattr(self, "km", None) or KiemMenu(self)
+                    self.km = km
+                    km.chay(i, text, acts, self.steps[i])
+                    continue
                 r = self.run_block("step", i, "Bước %d" % (i + 1), text, acts, self.steps[i])
                 if cum.co:
                     if r == "bad" and CFG.get("stopOnError", True) or self.halt:
@@ -7680,10 +7703,12 @@ class Run:
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")
         lines = []
         if status == "blocked":                        # dừng giữa chừng / bỏ qua bước: nêu bước đầu tiên chưa đạt
-            for i, st in enumerate(self.steps):
+            for i, st in enumerate([] if sc.get("kind") == "release" else self.steps):
                 if st["res"] != "ok":
                     lines.append("Dừng ở bước %d: %s" % (i + 1, st.get("note") or "chưa chạy"))
                     break
+        if sc.get("kind") == "release":
+            lines.append("Máy kiểm tra %d menu: %d không lỗi, %d có lỗi, %d cần xem lại" % (len(self.steps), res.count("ok"), res.count("bad"), sum(1 for x in self.steps if x.get("xem"))))
         for b in self.bugs:
             lab = ("Bước %d" if b["kind"] == "step" else "Luồng A%d") % (b["stepIndex"] + 1)
             lines.append(lab + " — " + ("Lỗi EX" + (" (menu code %s)" % b.get("menuCode") if b.get("menuCode") else "") + ": " + (b.get("exDetail", "").split("\n")[0][:160]) if b["type"] == "ex" else "Lỗi chức năng: " + b.get("actualData", "")[:160]))
@@ -7694,6 +7719,8 @@ class Run:
                    path=self.es.exe, version=getattr(self, "web_ban", "") or self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
                    steps=self.steps, alts=self.alts, process="\n".join(self.log), actual="\n".join(lines + ([self.summary()] if self.summary() else [])) if lines else (("Tất cả bước đạt. " if status == "pass" else "") + self.summary()),
                    video=self.video, videoFile=self.video_file, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
+        if sc.get("kind") == "release":
+            out["stepTexts"] = sc.get("steps")
         (self.dir / "result.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
         try:
             write_excel(out, self.dir, sc)
@@ -8244,6 +8271,265 @@ class Cum:
 
     def bi_chan(self, i, ds):
         return ds.get(self.so(i), ds.get(0)) if self.co else None
+
+
+# ---------------------------------------------------------------- máy kiểm tra menu release (kịch bản kind = "release")
+# Mỗi bước = một menu của bảng phân công: mở màn hình, chờ xong, xem có lỗi EX / thông báo không, chụp ảnh, tắt màn hình.
+# Chỉ mở và xem, không thêm / sửa / xóa. Kết quả: ok = mở được, không lỗi · bad = có lỗi · skip + xem = người test cần xem lại.
+MENU_LOI = re.compile(r"object reference not set|unhandled exception|\bat system\.[a-z]|stack ?trace|ora-\d{5}|invalid (column|object) name", re.I)
+MENU_CHO = re.compile(r"^.{0,40}(đang (tải|xử lý|nạp|lấy|mở)|vui lòng (chờ|đợi)|please wait|loading)", re.I | re.S)
+MENU_KHONG_MO = re.compile(r"^(đăng xuất|thoát|thoát khỏi chương trình|exit|log ?out|đổi mật khẩu)$", re.I)
+WEB_LOI_TRANG = re.compile(r"đã xảy ra lỗi|có lỗi xảy ra|lỗi hệ thống|internal server error|service unavailable|bad gateway|không tìm thấy trang|page not found", re.I)
+
+
+class XemLai(Exception):
+    """Máy không kết luận được menu này – để người test xem."""
+
+
+class LoiMenu(Exception):
+    """Phần mềm báo lỗi khi mở menu (khác với trục trặc của bộ test)."""
+
+
+def ten_gan(a, b):
+    """Tên màn hình mở ra có phải tên menu không: trùng, chứa nhau, hoặc chung ít nhất 60% số từ của tên ngắn hơn."""
+    a, b = fold(a), fold(b)
+    x, y = set(re.findall(r"\w+", a)), set(re.findall(r"\w+", b))
+    if not x or not y:
+        return False
+    return a in b or b in a or len(x & y) >= 0.6 * min(len(x), len(y))
+
+
+class KiemMenu:
+    def __init__(self, run):
+        self.r, self.es = run, run.es
+        self.loi_js, self.loi_api = [], []
+        self.web_hong = self.ed_hong = ""
+        self.vai_hong = {}
+
+    # --- Edusoft
+    def the(self):
+        """Tab đang mở + phần tử của cửa sổ chính (một lần quét)."""
+        main = self.es.main
+        nodes = uia_scan(main)
+        if nodes is None:
+            nodes = []
+            for e in main.descendants():
+                try:
+                    i = e.element_info
+                    nodes.append(Node(None, i.control_type, nfc(e.window_text() or ""), i.automation_id or "", "", (0, 0, 0, 0), False, "", True))
+                except Exception:
+                    continue
+        return [n.name for n in nodes if n.ct == "TabItem" and n.name], nodes
+
+    def don(self, ten, truoc_tab, truoc_cs):
+        """Tắt những gì menu vừa mở: hộp thông báo, form con (lệnh đóng cửa sổ, hỏi lưu → Không), tab màn hình (nút X)."""
+        es = self.es
+        es.keep_open()
+        es.close_dialogs(5)
+        for d in es.new_windows(truoc_cs):
+            try:
+                Desktop(backend="win32").window(handle=d.handle).wrapper_object().close()
+                time.sleep(0.8)
+            except Exception:
+                pass
+        for d in es.new_windows(truoc_cs):
+            no = es.dialog_button(d, ("không", "no"))
+            if no is not None:
+                es.press(no)
+        thu = set()
+        for _ in range(4):                                  # tab của màn hình có nút X; tab con bên trong màn hình thì không
+            moi = [t for t in self.moi(truoc_tab, self.the()[0]) if t not in thu]
+            if not moi:
+                return
+            t = next((x for x in moi if ten_gan(ten, x)), moi[0])
+            thu.add(t)
+            try:
+                es.snap = es.handles()
+                es.close_screen(t, timeout=2)
+                time.sleep(1)
+                for d in es.new_windows(es.snap):           # "Dữ liệu đã thay đổi, lưu không?" → Không
+                    no = es.dialog_button(d, ("không", "no"))
+                    if no is not None:
+                        es.press(no)
+            except DungTest:
+                raise
+            except Exception:
+                continue
+
+    @staticmethod
+    def moi(truoc, sau):
+        ra = list(sau)
+        for t in truoc:
+            if t in ra:
+                ra.remove(t)
+        return ra
+
+    def cho(self, cs0, t0):
+        """Chờ màn hình mở xong (tối đa 90 giây), kể cả khi Edusoft đang hiện khung "Đang tải / Vui lòng chờ". → số giây"""
+        while True:
+            t = self.es.wait_idle(timeout=90)
+            if time.time() - t0 > 90 or not self.es.alive() or not any(MENU_CHO.search(self.es.dialog_text(d)) for d in self.es.new_windows(cs0)):
+                return t - t0
+            xem_dung()
+            time.sleep(1)
+
+    def edusoft(self, i, path, rec):
+        es, r = self.es, self.r
+        ten = (menu_segs(path) or [path])[-1]
+        if MENU_KHONG_MO.search(ten):
+            raise XemLai("Máy không tự mở menu này")
+        if not es.alive():
+            if self.ed_hong or not getattr(r, "dang_nhap_lai", None):
+                raise XemLai(self.ed_hong or "Edusoft đã tắt")
+            r.say("Edusoft đã tắt – mở lại và đăng nhập")
+            try:
+                r.dang_nhap_lai()
+            except DungTest:
+                raise
+            except Exception as e:
+                self.ed_hong = "Edusoft đã tắt, mở lại không được: " + str(e)[:200]
+                raise XemLai(self.ed_hong)
+        tab0, _ = self.the()
+        cs0 = es.handles()
+        t0 = time.time()
+        try:
+            try:
+                es.open_menu(path, settle=False)
+            except LookupError as e:
+                raise XemLai("Không thấy menu này trên bản đang test (menu bị ẩn, đổi tên hoặc tài khoản test không có quyền). " + str(e)[:160])
+            giay = max(0.0, self.cho(cs0, max(t0, getattr(es, "t_bam", t0))))
+            if not es.alive():
+                raise LoiMenu("Edusoft tự tắt khi mở menu này")
+            for d in es.new_windows(cs0):
+                loai, chu = es.dialog_info(d)
+                if loai == "error" or EX_PAT.search(chu):
+                    r.shot_into([], "menu-%d-loi" % (i + 1))
+                    if r.check_ex(rec, "Menu %d" % (i + 1), "step", i, path):
+                        rec["note"] += ": " + re.sub(r"\s+", " ", chu)[:260]
+                        return
+            tab1, nodes = self.the()
+            cs = es.new_windows(cs0)
+            r.shot_into([], "menu-%d" % (i + 1))
+            for n in nodes:
+                if MENU_LOI.search(n.name) or MENU_LOI.search(n.val or ""):
+                    raise LoiMenu("Màn hình hiện chữ lỗi: " + re.sub(r"\s+", " ", (n.name if MENU_LOI.search(n.name) else n.val))[:260])
+            for d in cs:
+                loai, chu = es.dialog_info(d)
+                if loai == "msg" or not es.is_form(d):
+                    raise XemLai("Mở menu thì hiện thông báo: " + re.sub(r"\s+", " ", chu)[:260])
+            ten_mo = self.moi(tab0, tab1) + [nfc(d.window_text() or "") for d in cs]
+            if not ten_mo:
+                raise XemLai("Bấm menu xong không thấy màn hình nào mở ra")
+            if not any(ten_gan(ten, t) for t in ten_mo):
+                raise XemLai("Màn hình mở ra tên \"%s\", khác tên menu" % ten_mo[0][:80])
+            dem = lambda *c: sum(1 for n in nodes if n.ct in c and not n.off)
+            rec["res"] = "ok"
+            rec["note"] = "Mở được sau %.1f giây, không báo lỗi%s" % (giay, " · mở lâu, nên xem lại tốc độ" if giay > 10 else "")
+            r.say("   %d ô nhập, %d nút, %d ô lưới" % (dem("Edit", "ComboBox"), dem("Button"), dem("DataItem")))
+        finally:
+            if es.alive():
+                self.don(ten, tab0, cs0)
+
+    # --- Netweb
+    def nghe(self, w):
+        if getattr(w, "_nghe", False):
+            return
+        w._nghe = True
+        w.ctx.on("response", lambda p: p.status >= 500 and w.host_of(p.url) == w.host and self.loi_api.append("%d %s" % (p.status, p.url.split("?")[0].split("/api/")[-1][-80:])))
+        w.page.on("pageerror", lambda e: self.loi_js.append(str(e).splitlines()[0][:200]))
+
+    def web(self, i, acts, rec):
+        r = self.r
+        if self.web_hong:
+            raise XemLai(self.web_hong)
+        ghi = []
+        for a in acts:
+            verb, _, arg = r.expand(a).strip().partition(":")
+            verb, arg = verb.strip().lower(), arg.strip()
+            if verb == "web_login":
+                if arg in self.vai_hong:
+                    raise XemLai(self.vai_hong[arg])
+                if getattr(r, "web_vai", "") != arg:
+                    try:
+                        r.web_verb(verb, arg)
+                    except DungTest:
+                        raise
+                    except Exception as e:
+                        r.web_vai = ""
+                        self.vai_hong[arg] = "Chưa đăng nhập được web: " + str(e)[:200]
+                        raise XemLai(self.vai_hong[arg])
+                continue
+            if getattr(r, "web", None) and r.web.page:
+                self.nghe(r.web)
+            del self.loi_js[:], self.loi_api[:]
+            t0 = time.time()
+            try:
+                r.web_verb("web", arg)
+            except DungTest:
+                raise
+            except Exception as e:
+                if "đăng nhập" in str(e).lower():
+                    self.web_hong = "Chưa đăng nhập được trang web test: " + str(e)[:200]
+                    raise XemLai(self.web_hong)
+                raise LoiMenu("Không mở được trang: " + str(e).splitlines()[0][:220])
+            w = r.web
+            if not getattr(w, "_nghe", False):              # trang đầu tiên: bắt đầu nghe rồi tải lại để không sót lỗi lúc tải
+                self.nghe(w)
+                w.page.reload(wait_until="domcontentloaded")
+                w.cho_yen()
+            giay = time.time() - t0
+            r.shot_into([], "web-%d" % (i + 1))
+            chu = re.sub(r"\s+", " ", w.page.evaluate("()=>document.body?document.body.innerText:''") or "")
+            m = WEB_LOI_TRANG.search(chu)
+            vai = {"sv": " (sinh viên)", "gv": " (giảng viên)"}.get(getattr(r, "web_vai", ""), "")
+            if self.loi_api or m:
+                raise LoiMenu("Trang %s%s báo lỗi: %s" % (arg, vai, " · ".join(self.loi_api[:3]) or chu[max(0, m.start() - 40):m.end() + 120]))
+            bam = lambda u: (u.split("#", 1) + [""])[1].split("?")[0].strip("/").lower()
+            if arg.startswith("#") and not bam(w.page.url).startswith(bam(arg)):
+                raise XemLai("Mở %s%s thì trang tự chuyển về %s – chức năng đang tắt hoặc tài khoản test không có quyền" % (arg, vai, "#/" + bam(w.page.url)))
+            if len(chu) < 40:
+                raise XemLai("Trang %s%s mở ra trống" % (arg, vai))
+            if self.loi_js:
+                raise XemLai("Trang %s%s mở được nhưng trình duyệt báo lỗi mã: %s" % (arg, vai, self.loi_js[0]))
+            ghi.append("Mở được %s%s sau %.1f giây" % (arg, vai, giay))
+        rec["res"], rec["note"] = "ok", " · ".join(ghi) + ", không báo lỗi"
+
+    def chay(self, i, text, acts, rec):
+        """Một menu. Không bao giờ dừng lại hỏi người test; lỗi ở menu này không ảnh hưởng menu sau."""
+        r = self.r
+        t0 = time.time()
+        CAP.at("step", i, text)
+        r._pending_shots = []
+        try:
+            if not acts:
+                raise XemLai(((r.sc.get("lyDo") or []) + [""] * (i + 1))[i] or "Chưa biết đường dẫn menu này trong danh mục")
+            if str(acts[0]).strip().lower().startswith("menu"):
+                self.edusoft(i, str(acts[0]).partition(":")[2].strip(), rec)
+            else:
+                self.web(i, acts, rec)
+        except DungTest:
+            rec["res"], rec["note"] = "skip", "Người test dừng test tại đây"
+            r.abort = True
+        except XemLai as e:
+            rec.update(res="skip", xem=True, note="Cần xem lại · " + str(e))
+        except Exception as e:
+            if isinstance(e, LoiMenu):
+                rec["res"], rec["note"] = "bad", str(e)
+                r.bugs.append(dict(kind="step", stepIndex=i, stepText=text, type="func", action="Mở menu", expectedData="Màn hình mở được, không báo lỗi",
+                                   actualData=str(e), shots=[]))
+            else:                                               # trục trặc của chính bộ test: không đổ lỗi cho phần mềm
+                rec.update(res="skip", xem=True, note="Cần xem lại · Máy kiểm tra chưa xong: %s" % str(e)[:250])
+        rec["shots"] = (rec["shots"] + r._pending_shots)[:4]
+        if not rec["shots"] and not DUNG.is_set() and acts:
+            s = r.shot("menu-%d" % (i + 1))
+            if s:
+                rec["shots"].append(s)
+        for b in r.bugs:
+            if b["stepIndex"] == i:
+                b["shots"] = list(rec["shots"])
+        rec["at"], rec["sec"] = now_iso(), round(time.time() - t0, 1)
+        r.say("%d. %s: %s — %s" % (i + 1, text, "CẦN XEM LẠI" if rec.get("xem") else {"ok": "KHÔNG LỖI", "bad": "CÓ LỖI"}.get(rec["res"], "BỎ QUA"), rec["note"]))
+        return rec["res"]
 
 
 # ---------------------------------------------------------------- test đăng nhập (CHUNG-001)
@@ -9253,6 +9539,34 @@ def web_mk(host, ma, mk=None):
     return mk
 
 
+WEB_THU = """<!doctype html><meta charset=utf-8><label for=m>Mã sinh viên</label><input id=m><button onclick="kq.textContent='Đã tìm '+m.value">Tìm</button><p id=kq></p>"""
+
+
+def web_kiem():
+    """Kiểm tra phần test web đã cài đủ: mở Edge / Chrome ẩn, gõ – bấm – đọc trên một trang giả nằm sẵn trong bộ test (không vào mạng). → (được không, chi tiết)"""
+    w, cu = Web("http://127.0.0.1/", rieng=True), os.environ.get("AQ_WEB_AN")
+    os.environ["AQ_WEB_AN"] = "1"
+    try:
+        w.start()
+        w.page.set_content(WEB_THU)
+        w.page.get_by_label("Mã sinh viên").fill("TEST_01")
+        w.page.get_by_role("button", name="Tìm").click()
+        kq = w.page.inner_text("#kq")
+        if kq != "Đã tìm TEST_01":
+            return False, "mở được trình duyệt nhưng thao tác thử sai: " + kq[:60]
+        return True, "%s %s – gõ, bấm, đọc trang thử được" % (w.kenh, w.br.version)
+    except Exception as e:
+        return False, (str(e).splitlines() or [type(e).__name__])[0][:200]
+    finally:
+        os.environ.pop("AQ_WEB_AN")
+        if cu is not None:
+            os.environ["AQ_WEB_AN"] = cu
+        try:
+            w.dong()
+        except Exception:
+            pass
+
+
 def web_dang_nhap():
     """aqrun.py --web-dang-nhap: kiểm tra đăng nhập Netweb. Nhận JSON qua stdin {url, tk:[{vai, ma, mk}]} (mật khẩu không nằm trên dòng lệnh),
     in tiến độ "TD <chữ>" và một dòng "KQ <json>" {vai: {ok, loi, ly_do, trang, anh}}. Đăng nhập được thì nhớ mật khẩu để test web tự dùng."""
@@ -9267,7 +9581,8 @@ def web_dang_nhap():
         ten = "sinh viên" if vai == "sv" else "giảng viên"
         w, d = Web(a.get("url"), rieng=True), {}
         try:
-            td("Mở trình duyệt – tài khoản %s" % ten)
+            import importlib.util
+            td("Mở trình duyệt – tài khoản %s" % ten if importlib.util.find_spec("playwright") else "Lần đầu dùng: đang cài thư viện test web (khoảng 1 phút)")
             w.start()
             w.mo("")
             td("Đang đăng nhập %s %s" % (ten, ma))
@@ -9405,6 +9720,8 @@ def diagnose():
     exe = CFG.get("exe") or ""
     add("ok" if exe and Path(exe).exists() else "fail", "Edusoft.NET.exe",
         exe if exe and Path(exe).exists() else (exe or "chưa khai báo") + " – không thấy file; sửa đường dẫn ở bước 1 trên console rồi bấm Lưu")
+    web_ok, web_ct = web_kiem()
+    add("ok" if web_ok else "warn", "Test web (Playwright + Edge / Chrome)", web_ct)
     ff = ffmpeg_exe()
     add("ok" if ff else "warn", "ffmpeg (quay video hướng dẫn)", ff or "chưa có – chỉ cần khi quay video; bộ test tự cài bằng winget lần đầu quay")
     add("ok" if agent_running() else "warn", "AQ Autotest Agent",
@@ -10739,6 +11056,7 @@ def main():
                 continue
             try:
                 r = Run(sc, es)
+                r.dang_nhap_lai = lambda: es.start_and_login(CFG["account"], pw)
                 if not logged and not sc.get("noEdusoft") and not DUNG.is_set():      # vẫn ghi kết quả để console hiện lý do
                     r.abort, r.vi_sao = True, "Chưa chạy: " + (hong or "chưa đăng nhập được Edusoft")
                 summary.append((sc["code"], r.execute()))
@@ -10939,6 +11257,8 @@ if errorlevel 1 (
   if not defined AUTO pause
   exit /b 1
 )
+rem Test web: khong cai duoc thi van dung duoc phan Edusoft, bang kiem tra cuoi se bao
+if defined AUTO ("%PY%" -m pip install --upgrade playwright >>"%K%cai-dat.log" 2>&1) else "%PY%" -m pip install --upgrade playwright
 set "PYW=%PY:python.exe=pythonw.exe%"
 if not exist "%PYW%" set "PYW=%PY%"
 
@@ -11666,7 +11986,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     g.innerHTML=IC.lock+'<span>'+esc(msg)+'</span><button type="button" class="btn sm" data-page-go="runner">Mở Máy chạy thử</button>';g.classList.remove('hidden');
   }
 
-  function relBar(s){if(!s.pc)return '';return '<i class="p" style="width:'+pct(s.x,s.pc)+'%"></i><i class="f" style="width:'+pct(s.o,s.pc)+'%"></i><i class="n" style="width:'+pct(s.todo,s.pc)+'%"></i>';}
+  function relBar(s){if(!s.pc)return '';return '<i class="p" style="width:'+pct(s.x,s.pc)+'%"></i><i class="f" style="width:'+pct(s.o,s.pc)+'%"></i><i class="n" style="width:'+pct(s.todo+(s.k||0),s.pc)+'%"></i>';}
   function railItem(code,name,list,rl){var c=counts(list),ex=exCount(list),rs=rlStats(rl||[]);
     return '<button type="button" class="mod-item'+(SC.mod===code?' on':'')+(list.length||(rl&&rl.length)?'':' empty')+(ex?' ex':'')+'" data-mod="'+code+'">'+
       '<span class="mc">'+code+'</span><span class="mn">'+esc(name)+'</span><span class="mk" title="'+list.length+' kịch bản">'+(ex?'<span class="exdot" title="Có lỗi EX đang mở"></span>':'')+list.length+'</span>'+
@@ -11979,16 +12299,18 @@ if(typeof module!=='undefined')module.exports=PLAN;
     var items=relProd(),s=rlStats(items),st=rel.status||'planning',can=SC.canWrite,prev=rlPrev(),empty=!items.length&&RL.itemsLoaded,
         fails=items.filter(rlFailed),fixed=fails.filter(function(it){return fixOf(it)==='pass';}).length;
     return '<div class="card rl-sum"><div class="rl-sum-top"><div class="rl-sum-t"><h3>'+verHtml(rel)+' · '+PROD[SC.product]+(rel.status==='released'&&rel.finalVersion?' <span class="rnst pass">Đã chốt '+esc(rel.finalVersion)+'</span>':'')+'</h3>'+
-        (empty?'<p class="bmeta">Chưa phân công menu nào</p>':'<div class="stats"><span><b>'+items.length+'</b> menu</span><span>đã test <b>'+(s.x+s.o)+'/'+s.pc+'</b></span><span>lỗi <b>'+fails.length+'</b></span><span>đã sửa <b>'+fixed+'</b></span>'+(s.ex?'<span class="exs">EX <b>'+s.ex+'</b></span>':'')+(items.length>s.pc?'<span>chưa phân công <b>'+(items.length-s.pc)+'</b></span>':'')+'</div>')+'</div>'+
+        (empty?'<p class="bmeta">Chưa phân công menu nào</p>':'<div class="stats"><span><b>'+items.length+'</b> menu</span><span>đã test <b>'+(s.x+s.o)+'/'+s.pc+'</b></span><span>lỗi <b>'+fails.length+'</b></span><span>đã sửa <b>'+fixed+'</b></span>'+(s.k?'<span>cần xem lại <b>'+s.k+'</b></span>':'')+(s.ex?'<span class="exs">EX <b>'+s.ex+'</b></span>':'')+(items.length>s.pc?'<span>chưa phân công <b>'+(items.length-s.pc)+'</b></span>':'')+'</div>')+'</div>'+
         (can?'<select class="mini-sel plain" id="rlStatus" aria-label="Trạng thái release">'+Object.keys(RLST).map(function(k){return '<option value="'+k+'"'+(st===k?' selected':'')+'>'+RLST[k]+'</option>';}).join('')+'</select>':'<span class="rnst">'+RLST[st]+'</span>')+'</div>'+
       (s.pc?'<div class="bigbar">'+relBar(s)+'</div>':'')+
       (empty?'<p class="rl-empty">Phân công '+PROD[SC.product]+' của kỳ này đang trống. Bấm vào phân hệ bên dưới rồi <b>Chọn menu & kịch bản</b>, hoặc <b>Thêm kịch bản</b> để lấy hạng mục từ Danh mục kịch bản'+(prev?', hoặc đồng bộ toàn bộ menu từ release <b class="mono">'+esc(prev.version)+'</b>':'')+'.</p>':'')+
       (RL.flash&&RL.pick==null?'<div class="flash">'+esc(RL.flash)+'</div>':'')+
-      (can?'<div class="rl-acts"><button class="btn sm'+(empty?' primary':'')+'" type="button" data-rlpick="">'+IC.plus+'Thêm kịch bản</button>'+
+      (can?'<div class="rl-acts">'+(empty?'':'<button class="btn sm primary" type="button" data-rlact="may"'+(KIT.busy?' disabled':'')+'>'+IC.robot+'Máy kiểm tra menu</button>')+
+        (function(){var n=rlMayXn().length;return n?'<button class="btn sm" type="button" data-rlact="mayxn" title="Các menu đang hiện mà máy tick Không lỗi">'+'Xác nhận '+n+' menu máy tick không lỗi</button>':'';})()+
+        '<button class="btn sm'+(empty?' primary':'')+'" type="button" data-rlpick="">'+IC.plus+'Thêm kịch bản</button>'+
         (prev?'<button class="btn sm" type="button" data-rlact="syncprev"'+(RL.saving?' disabled':'')+' title="Mang tất cả menu test, kịch bản gắn kèm và phân công của release '+esc(prev.version)+' sang kỳ này">'+IC.copy+'Đồng bộ menu test từ release trước</button>':'')+
         (items.length&&MB.list.length?'<button class="btn sm" type="button" data-rlact="autoasg"'+(RL.saving?' disabled':'')+' title="Menu chưa có người test (lần '+RL.round+') giao cho người phụ trách phân hệ trong danh mục Người test">Giao theo danh mục Người test</button>':'')+
         '<button class="btn sm" type="button" data-kit="imp"'+(KIT.busy?' disabled':'')+' title="Chọn file AQ-ket-qua-….zip bộ test tạo trong thư mục Tải về – kết quả ghi vào kịch bản và menu phân công">'+IC.up+'Nhập kết quả máy chạy</button>'+
-        '<button class="linkish" type="button" data-rlact="imp">Nhập phân công từ sheet</button>'+(rel.sheetUrl?'<a class="linkish" href="'+esc(rel.sheetUrl)+'" target="_blank" rel="noopener">Mở sheet</a>':'')+'</div>':'')+'</div>';}
+        '<button class="'+(empty?'btn sm':'linkish')+'" type="button" data-rlact="imp">Nhập phân công từ sheet</button>'+(rel.sheetUrl?'<a class="linkish" href="'+esc(rel.sheetUrl)+'" target="_blank" rel="noopener">Mở sheet</a>':'')+'</div>':'')+'</div>';}
   /* tìm không dấu: "quyet dinh" khớp "Quyết định" */
   function fold(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/\s+/g,' ').trim();}
   function pickHit(x,q){return !q||fold([x.title,x.menu,x.docRef,x.scenarioCode,x.kind==='alt'?'luồng con':''].join(' ')).indexOf(q)>=0;}
@@ -12088,7 +12410,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     var open=RL.grp[p+':'+m.c]!==undefined?RL.grp[p+':'+m.c]:(f&&(vis.length>0));
     return '<details class="card mgroup'+(exCount(sc)?' ex':'')+(rl.length?'':' empty')+'" data-grp="'+p+':'+m.c+'"'+(open?' open':'')+'><summary>'+
       '<span class="mcode">'+m.c+'</span><span class="gname"><b>'+esc(m.n)+'</b>'+
-      '<span class="gsub">'+(rl.length?rl.length+' menu · đạt '+rs.x+' · lỗi '+rs.o+' · chưa '+rs.todo:'chưa có menu test')+(sc.length?' · '+sc.length+' kịch bản':'')+'</span></span>'+
+      '<span class="gsub">'+(rl.length?rl.length+' menu · không lỗi '+rs.x+' · có lỗi '+rs.o+(rs.k?' · xem lại '+rs.k:'')+' · chưa '+rs.todo:'chưa có menu test')+(sc.length?' · '+sc.length+' kịch bản':'')+'</span></span>'+
       (rl.length?'<span class="gbar"><span class="mbar rel">'+relBar(rs)+'</span><span class="gpct">'+pct(rs.x+rs.o,rs.pc)+'%</span></span>':'<span class="gbar"></span>')+
       (SC.canWrite?'<button type="button" class="btn sm gopen" data-rlpick="'+m.c+'" title="Thêm kịch bản từ danh mục '+m.c+'">＋ Thêm</button>':'')+'<button type="button" class="btn sm gopen" data-mod-open="'+m.c+'">Mở '+IC.arrow+'</button></summary>'+
       (rl.length?(vis.length?rlHead()+vis.map(itemRow).join(''):'<div class="sc-empty">Không có menu nào khớp bộ lọc.</div>'):'')+
@@ -12097,7 +12419,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function moduleHtml(){
     var p=SC.product,all=inProd(),h='';
     if(RL.newRel)h+=newRelHtml();
-    if(RL.imp&&rlCur())h+=importHtml();
+    if(RL.imp&&rlCur())h+=importHtml();if(RL.mayP&&rlCur())h+=rlMayHtml();
     if(SC.mod==='ALL'){
       var c=counts(all),mods=modsOf(p),rel=rlCur(),mine=rel?relProd():[],fails=mine.filter(rlFailed),openF=fails.filter(function(it){return fixOf(it)!=='pass';}).length;
       if(rel)h+='<div class="rl-tabs" role="tablist" aria-label="Phân công release"><button type="button" role="tab" aria-selected="'+(RL.tab!=='fix')+'" class="'+(RL.tab!=='fix'?'on':'')+'" data-rltab="assign">Phân công</button>'+
@@ -12427,7 +12749,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     withRetry(function(){return runRef.set(runDoc);})
       .then(function(){return withRetry(function(){return SC.col.doc(it.id).update(upd);});})
       .then(function(){return bugDocs.reduce(function(pr,b){return pr.then(function(){return withRetry(function(){return SC.bugCol.add(b);});});},Promise.resolve());})
-      .then(function(){return relPatch&&RL.itemCol?withRetry(function(){return RL.itemCol.doc(r.rel.itemId).update(relPatch);}):null;})
+      .then(function(){return relPatch&&RL.itemCol?rlGhiR(r.rel.itemId,relPatch):null;})
       .then(function(){SC.saving=false;r.saved++;r.bugs+=bugDocs.length;if(r.retest)rtAfterRun(r.retest,runRef.id,st,ver);nextRun();})
       .catch(function(e){SC.saving=false;r.err=errMsg(e);if(e&&e.code==='invalid_argument')SC.canWrite=false;renderMain();});
   }
@@ -12721,8 +13043,8 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function linkedScen(it){var ids=(it.scenarioIds||[]).slice();var k=normKey(it.menu);
     SC.items.forEach(function(s){if(ids.indexOf(s.id)<0&&s.menu&&normKey(s.menu)===k)ids.push(s.id);});
     return ids.map(byId).filter(Boolean);}
-  function rlStats(list,r){var s={pc:0,x:0,o:0,todo:0,ex:0,unassigned:0};list.forEach(function(it){var x=rr(it,r);
-      if(!x.assignee){s.unassigned++;return;}s.pc++;if(x.res==='x')s.x++;else if(x.res==='o')s.o++;else s.todo++;if(x.ex&&x.res==='o')s.ex++;});return s;}
+  function rlStats(list,r){var s={pc:0,x:0,o:0,k:0,todo:0,ex:0,unassigned:0};list.forEach(function(it){var x=rr(it,r);
+      if(!x.assignee){s.unassigned++;return;}s.pc++;if(x.res==='x')s.x++;else if(x.res==='o')s.o++;else if(x.res==='k')s.k++;else s.todo++;if(x.ex&&x.res==='o')s.ex++;});return s;}
   function rlTesters(){var rel=rlCur(),t=mbActive().map(function(u){return u.name;});(rel&&rel.testers||[]).forEach(function(n){if(t.indexOf(n)<0)t.push(n);});
     var ks=rlRoundKeys();RL.items.forEach(function(it){ks.forEach(function(r){var a=rr(it,r).assignee;if(a&&t.indexOf(a)<0)t.push(a);});});return t;}
   function rlFiltered(){var f=RL.f,q=f.q.trim().toLowerCase(),me=myAlias();
@@ -12734,7 +13056,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
       else if(f.tester!=='all'&&x.assignee!==f.tester)return false;
       if(f.res==='todo'&&(x.res||!x.assignee))return false;
       if(f.res==='x'&&x.res!=='x')return false;
-      if(f.res==='o'&&x.res!=='o')return false;
+      if((f.res==='o'||f.res==='k')&&x.res!==f.res)return false;if(f.res==='may'&&!x.auto)return false;
       if(f.res==='ex'&&!(x.res==='o'&&x.ex))return false;
       if(q&&[it.menu,x.assignee,x.note,x.caseNo].join(' ').toLowerCase().indexOf(q)<0)return false;
       return true;});}
@@ -12757,22 +13079,22 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function testerTable(){var t=rlTesters(),me=myAlias(),rows=t.map(function(n){return {n:n,s:rlStats(RL.items.filter(function(it){return rr(it).assignee===n;}))};}).filter(function(x){return x.s.pc;}),
       tot=rlStats(RL.items);
     if(!rows.length)return '<div class="sc-empty">Lần '+RL.round+' chưa phân công menu nào.</div>';
-    return '<div class="table-wrap"><table class="rn-table rl-table"><thead><tr><th>Người test</th><th>Phân công</th><th>X (đạt)</th><th>O (lỗi)</th><th>Chưa</th><th>EX</th><th>Tiến độ</th></tr></thead><tbody>'+
+    return '<div class="table-wrap"><table class="rn-table rl-table"><thead><tr><th>Người test</th><th>Phân công</th><th>Không lỗi</th><th>Có lỗi</th><th>Xem lại</th><th>Chưa</th><th>EX</th><th>Tiến độ</th></tr></thead><tbody>'+
       rows.map(function(r){var s=r.s,on=RL.f.tester===r.n;
         return '<tr class="'+(on?'on':'')+'"><td><button type="button" class="linkish" data-rlt="'+esc(r.n)+'">'+esc(r.n)+'</button>'+(me&&me===r.n?' <span class="youtag">bạn</span>':'')+'</td>'+
-          '<td class="mono">'+s.pc+'</td><td class="mono ok">'+s.x+'</td><td class="mono bad">'+s.o+'</td><td class="mono">'+s.todo+'</td><td class="mono'+(s.ex?' bad':'')+'">'+s.ex+'</td>'+
+          '<td class="mono">'+s.pc+'</td><td class="mono ok">'+s.x+'</td><td class="mono bad">'+s.o+'</td><td class="mono">'+s.k+'</td><td class="mono">'+s.todo+'</td><td class="mono'+(s.ex?' bad':'')+'">'+s.ex+'</td>'+
           '<td><div class="tbar"><i class="x" style="width:'+pct(s.x,s.pc)+'%"></i><i class="o" style="width:'+pct(s.o,s.pc)+'%"></i></div><span class="subtext">'+pct(s.x+s.o,s.pc)+'%</span></td></tr>';}).join('')+
-      '<tr class="tot"><td>Tổng</td><td class="mono">'+tot.pc+'</td><td class="mono ok">'+tot.x+'</td><td class="mono bad">'+tot.o+'</td><td class="mono">'+tot.todo+'</td><td class="mono'+(tot.ex?' bad':'')+'">'+tot.ex+'</td><td><span class="subtext">'+pct(tot.x+tot.o,tot.pc)+'% · '+tot.unassigned+' menu chưa phân công</span></td></tr>'+
+      '<tr class="tot"><td>Tổng</td><td class="mono">'+tot.pc+'</td><td class="mono ok">'+tot.x+'</td><td class="mono bad">'+tot.o+'</td><td class="mono">'+tot.k+'</td><td class="mono">'+tot.todo+'</td><td class="mono'+(tot.ex?' bad':'')+'">'+tot.ex+'</td><td><span class="subtext">'+pct(tot.x+tot.o,tot.pc)+'% · '+tot.unassigned+' menu chưa phân công</span></td></tr>'+
       '</tbody></table></div>';}
   function itemRow(it){var x=rr(it),sc=linkedScen(it),open=RL.open===it.id,busy=RL.busyItem[it.id],can=SC.canWrite,tl=rlTesters();
     var by=(x.by||x.at)?' — '+(x.by?nameOf(x.by)+', ':'')+fmt(x.at):'';
-    var resBtn=function(k){var on=x.res===k;return '<button type="button" class="rlres '+k+(on?' on':'')+'" data-rlres="'+esc(it.id)+':'+k+'"'+(can&&!busy?'':' disabled')+' aria-pressed="'+on+'" title="'+(k==='x'?'Đạt':'Lỗi')+(on?by:'')+'">'+k+'</button>';};
+    var resBtn=function(k){var on=x.res===k;return '<button type="button" class="rlres '+k+(on?' on':'')+(on&&x.auto?' auto':'')+'" data-rlres="'+esc(it.id)+':'+k+'"'+(can&&!busy?'':' disabled')+' aria-pressed="'+on+'" title="'+esc(on&&x.auto?'Máy tick'+by+'. Bấm để xác nhận, hoặc bấm kết quả khác để sửa':RLRES[k]+(k==='k'?'':' (cột kết quả trên sheet: '+k+')')+(on?by+'. Bấm lần nữa để bỏ':''))+'">'+RLRES[k]+'</button>';};
     var parts=menuParts(it.menu),leaf=parts.pop(),path=parts.join(' / ');
-    var extra=(it.title?'<span class="bmeta">'+esc(it.title)+'</span>':'')+(x.note?'<span class="rl-note'+(x.ex?' ex':'')+'">'+esc(x.note)+'</span>':'')+(x.caseNo?caseA(x.caseNo,'casetag'):'');
+    var extra=(it.title?'<span class="bmeta">'+esc(it.title)+'</span>':'')+(x.note&&x.res&&!x.auto&&x.note!==(x.may||{}).note?'<span class="rl-note'+(x.ex?' ex':'')+'">'+esc(x.note)+'</span>':'')+(x.caseNo?caseA(x.caseNo,'casetag'):'');
     return '<div class="rl-row rl2'+(x.res==='o'?' bad':x.res==='x'?' ok':'')+(x.res==='o'&&x.ex?' ex':'')+'">'+
       '<span class="rl-stt mono">'+it.stt+'</span>'+
       '<div class="rl-main"><div class="rl-menu" title="'+esc(it.menu)+'">'+(it.product==='netweb'?'<span class="ptag netweb">Netweb</span>':'')+'<b>'+esc(leaf)+'</b>'+(path?'<span class="mpath">'+esc(path)+'</span>':'')+'</div>'+
-        (extra?'<div class="rl-sub">'+extra+'</div>':'')+'</div>'+
+        (extra?'<div class="rl-sub">'+extra+'</div>':'')+rlMayLine(it,x)+'</div>'+
       '<div class="rl-sc">'+(sc.length?sc.map(function(s){return '<span class="scchip"><button type="button" class="fchip'+(exOpenFor(s.id)?' ex':'')+'" data-goto="'+esc(s.id)+'">'+esc(s.code)+'</button>'+
             '<button type="button" class="mini-run" data-drawer="'+esc(s.id)+':res" title="Kết quả test và lỗi">'+IC.eye+'</button>'+
             (can&&s.product==='edusoft'?'<button type="button" class="mini-run" data-kitrun="'+esc(s.code)+'" title="'+esc(kitRunTip(s))+'"'+((s.steps||[]).length&&(DL||BR.state==='ok')&&!KIT.busy?'':' disabled')+'>'+IC.pc+'</button>':'')+'</span>';}).join('')
@@ -12780,9 +13102,13 @@ if(typeof module!=='undefined')module.exports=PLAN;
             (can?'<button type="button" class="mini-add" data-rlnew="'+esc(it.id)+'" title="Tự tạo kịch bản test cho menu này">'+IC.plus+'KB</button>':(n?'':'<span class="bmeta">—</span>'));})())+'</div>'+
       '<div class="rl-who">'+(can?'<select class="mini-sel plain" data-rlasg="'+esc(it.id)+'" aria-label="Phân công">'+['<option value="">— chưa phân công</option>'].concat(tl.map(function(n){return '<option'+(x.assignee===n?' selected':'')+'>'+esc(n)+'</option>';})).join('')+'</select>'
         :'<span>'+esc(x.assignee||'—')+'</span>')+'</div>'+
-      '<div class="rl-res">'+resBtn('x')+resBtn('o')+'</div>'+
+      '<div class="rl-res">'+resBtn('x')+resBtn('o')+resBtn('k')+(can&&!KIT.busy?'<button type="button" class="mini-run" data-rlmay1="'+esc(it.id)+'" title="Máy kiểm tra riêng menu này">'+IC.robot+'</button>':'')+'</div>'+
       (open?rlFormHtml(it):'')+
     '</div>';}
+  var RLRES={x:'Không lỗi',o:'Có lỗi',k:'Xem lại'};
+  function rlMayLine(it,x){var m=x.may;if(!m||!RLRES[m.res])return '';
+    return '<div class="rl-may '+m.res+'">'+(m.shots||[]).slice(0,3).map(function(id){return '<button type="button" class="im" data-img="'+esc(id)+'" aria-label="Xem ảnh máy chụp"><img src="'+imgUrl(id)+'" alt="Ảnh máy chụp" loading="lazy"></button>';}).join('')+
+      '<span><b>Máy: '+RLRES[m.res].toLowerCase()+'</b> · '+esc(String(m.note||'').replace(/^Cần xem lại · /,''))+' · '+esc(fmt(m.at))+(x.auto?' · chưa ai xác nhận':'')+'</span></div>';}
   function rlFormHtml(it){var f=RL.form||{};
     return '<div class="rl-form errbox '+(f.type||'none')+'"><div class="errtype"><span class="lbl">MENU LỖI · LOẠI LỖI</span>'+
       '<button type="button" class="etbtn func'+(f.type==='func'?' on':'')+'" data-rlft="func">Lỗi chức năng / dữ liệu</button>'+
@@ -12793,10 +13119,19 @@ if(typeof module!=='undefined')module.exports=PLAN;
         '<div class="fld full'+(RL.err&&!String(f.desc||'').trim()?' bad':'')+'"><label for="rlDesc">'+(f.type==='ex'?'CHI TIẾT LỖI (Ctrl+Shift+E)':'MÔ TẢ LỖI / DỮ LIỆU THỰC TẾ')+' <i>*</i></label><textarea id="rlDesc" rows="3" class="'+(f.type==='ex'?'mono':'')+'">'+esc(f.desc||'')+'</textarea></div>'+
       '</div><div class="form-actions">'+(RL.err?'<span class="save-err">'+esc(RL.err)+'</span>':'<span class="hint">Lưu sẽ đánh dấu menu là O và ghi một lỗi vào trang Lỗi.</span>')+
         '<button type="button" class="btn sm" data-rlact="cancelo">Hủy</button><button type="button" class="btn sm primary" data-rlact="saveo"'+(RL.saving?' disabled':'')+'>Lưu lỗi</button></div></div>';}
+  /* đọc thẳng file .xlsx phân công (sheet Menu_NEW, cột A→K) – khỏi phải bôi đen, dán */
+  async function rlImpFile(f){if(!RL.imp)return;RL.err='';RL.imp.prev=null;RL.imp.file='Đang đọc '+f.name+'…';renderMain();
+    try{var X=await loadXlsx(),wb=X.read(await f.arrayBuffer(),{type:'array',sheets:'Menu_NEW'}),ws=wb.Sheets.Menu_NEW;if(!ws)throw new Error('file không có sheet Menu_NEW');
+      RL.imp.text=X.utils.sheet_to_json(ws,{header:1,defval:'',raw:false,blankrows:true}).map(function(r){return r.slice(0,11).map(function(c){return String(c==null?'':c).replace(/[\t\r\n]+/g,' ').trim();}).join('\t');}).join('\n');
+      RL.imp.file=f.name;renderMain();rlPreview();}
+    catch(e){RL.imp.file='';RL.err='Không đọc được '+f.name+': '+(e&&e.code==='xlsx_load'?'không tải được thư viện Excel, kiểm tra mạng.':errMsg(e));renderMain();}}
+  function rlDemNguoi(items,k){var m={},o=[];items.forEach(function(x){var a=x[k].assignee;if(!a)return;if(!m[a]){m[a]=0;o.push(a);}m[a]++;});return o.map(function(a){return a+' '+m[a];}).join(', ')||'chưa phân công';}
   function importHtml(){var im=RL.imp;var prev=im.prev;
-    return '<div class="card rl-imp"><div class="list-head"><div><h3>Nhập phân công từ sheet</h3><p>Mở sheet <b>Menu_NEW</b>, chọn từ ô A3 (STT đầu tiên) tới hết cột K của menu cuối, Ctrl+C rồi dán vào đây. Menu đã có trong release được cập nhật phân công / kết quả; menu mới được thêm. Mỗi menu tự tìm kịch bản tương ứng (trùng menu) để gắn vào.</p></div></div>'+
-      '<div class="rn-form"><textarea id="rlImpText" class="mono" rows="7" placeholder="Dán vùng A3:K… của sheet Menu_NEW">'+esc(im.text||'')+'</textarea>'+
-      (prev?'<div class="stats" style="margin-top:10px"><span><b>'+prev.items.length+'</b> menu</span><span><b>'+prev.groups+'</b> phân hệ</span><span>người test: <b>'+esc(prev.testers.join(', ')||'—')+'</b></span><span>mới <b>'+prev.add+'</b></span><span>cập nhật <b>'+prev.upd+'</b></span>'+
+    return '<div class="card rl-imp"><div class="list-head"><div><h3>Nhập phân công từ sheet</h3><p>Chọn file Excel phân công (sheet <b>Menu_NEW</b>), hoặc bôi đen từ ô A3 tới hết cột K rồi dán vào đây. Menu đã có trong release được cập nhật phân công / kết quả; menu mới được thêm. Mỗi menu tự tìm kịch bản tương ứng (trùng menu) để gắn vào.</p></div></div>'+
+      '<div class="rn-form"><div class="rl-acts" style="margin:0 0 10px"><label class="btn sm primary">'+IC.up+'Chọn file Excel…<input type="file" id="rlImpFile" accept=".xlsx,.xlsm" hidden></label>'+(im.file?'<span class="bmeta">'+esc(im.file)+'</span>':'')+'</div><textarea id="rlImpText" class="mono" rows="7" placeholder="Dán vùng A3:K… của sheet Menu_NEW">'+esc(im.text||'')+'</textarea>'+
+      (prev?'<div class="form-grid" style="margin-top:10px"><div class="fld"><label for="rlImpLan">Lấy phân công ở cột</label><select id="rlImpLan"><option value="1"'+(im.lan==='1'?' selected':'')+'>Lần 1: '+esc(rlDemNguoi(prev.items,'r1'))+'</option><option value="2"'+(im.lan==='2'?' selected':'')+'>Lần 2: '+esc(rlDemNguoi(prev.items,'r2'))+'</option><option value="ca"'+(im.lan==='ca'?' selected':'')+'>Cả hai lần, giữ như sheet</option></select></div>'+
+        '<label class="kit-chk fld full"><span><input type="checkbox" id="rlImpKq"'+(im.kq?' checked':'')+'> Lấy cả kết quả đang ghi trong sheet ('+prev.items.filter(function(x){return x.r1.res||x.r2.res;}).length+' menu). Bỏ trống nếu bắt đầu đợt test mới.</span></label></div>'+
+        '<div class="stats" style="margin-top:10px"><span><b>'+prev.items.length+'</b> menu</span><span><b>'+prev.groups+'</b> phân hệ</span><span>người test: <b>'+esc(prev.testers.join(', ')||'—')+'</b></span><span>mới <b>'+prev.add+'</b></span><span>cập nhật <b>'+prev.upd+'</b></span>'+
         '<span>tìm được kịch bản <b>'+prev.withSc+'/'+prev.items.length+'</b></span></div>'+impScenHtml(prev):'')+
       '</div><div class="form-actions rn-acts">'+(RL.err?'<span class="save-err">'+esc(RL.err)+'</span>':'')+
         '<button type="button" class="btn sm" data-rlact="impcancel">Đóng</button><button type="button" class="btn sm" data-rlact="impprev">Xem trước</button>'+
@@ -12813,6 +13148,67 @@ if(typeof module!=='undefined')module.exports=PLAN;
       '<div class="fld full"><label for="rlNewSheet">LINK SHEET PHÂN CÔNG</label><input id="rlNewSheet" value="'+esc(n.sheetUrl||'')+'" placeholder="https://…sharepoint.com/…Release(TestMenu).xlsx"></div></div>'+
       '<div class="form-actions rn-acts">'+(RL.err?'<span class="save-err">'+esc(RL.err)+'</span>':'')+'<button type="button" class="btn sm" data-rlact="newcancel">Hủy</button><button type="button" class="btn sm primary" data-rlact="newgo"'+(RL.saving?' disabled':'')+'>Tạo</button></div></div>';}
 
+  /* ---------- máy kiểm tra menu release: mỗi menu một bước trong kịch bản tạm REL-<phân hệ> (kind "release", kit KiemMenu) ----------
+     Máy chỉ mở màn hình, xem có lỗi EX / thông báo không, chụp ảnh rồi tắt. Kết quả về (importRun → rlMayNhan) tự tick từng menu:
+     x = không lỗi · o = có lỗi · k = cần xem lại. r<lần>.may = kết quả máy, r<lần>.auto = máy tick, chưa ai xác nhận. Người đã tick thì máy không sửa. */
+  var RL_WEB=[  /* [tên menu trên sheet (đã bỏ dấu), vai mặc định, trang] – trang có trong web-catalog.json */
+    [/tra cuu thong tin xet tuyen/,'',['#/tracuuthisinh']],[/dang ky xet tuyen/,'',['#/dkxettuyen']],[/ly lich/,'sv',['#/capnhatlylich']],
+    [/diem danh mon giang day/,'gv',['#/gvdiemdanhmongiangday']],[/ket qua diem danh/,'sv',['#/dsdiemdanhcuasinhvien']],[/ren luyen/,'sv',['#/danhgiarenluyensv'],['#/danhgiarenluyengv']],
+    [/tra cuu thong tin tot nghiep/,'',['#/tracuutotnghiep']],[/giay chung nhan/,'sv',['#/dkgiaychungnhan']],[/sinh vien quan ly/,'gv',['#/cvhtxemsv']],
+    [/tkb dang tuan/,'sv',['#/tkb-tuan']],[/tkb dang hoc ky/,'sv',['#/tkb-hocky']],[/chuong trinh dao tao/,'sv',['#/ctdt']],[/mon tien quyet/,'sv',['#/montienquyet']],
+    [/duyet dang ky mon/,'gv',['#/duyetkqdk']],[/rut mon hoc/,'sv',['#/rutmonhoc']],[/dang ky mon hoc/,'sv',['#/dangkymonhoc']],[/lich coi thi/,'gv',['#/lichcoithi']],[/lich thi/,'sv',['#/lichthi']],
+    [/nhap diem/,'gv',['#/nhapdiemnhomhoc','#/nhapdiemtothi','#/nhapdiemphach']],[/diem mon giang day/,'gv',['#/xemdiemgiangday']],[/xem diem/,'sv',['#/diem']],[/hoc phi/,'sv',['#/hocphi']],
+    [/xet tot nghiep/,'sv',['#/xemkqtotnghiep']],[/ket qua khao sat/,'gv',['#/report-ksdg']],[/khao sat danh gia/,'sv',['#/home/danhgia']],[/ky tuc xa/,'sv',['#/dkkytucxa']],
+    [/gop y/,'sv',['#/gopykien']],[/thong bao tu ban/,'sv',['#/xemthongbao']],[/van bang/,'',['#/tracuuvbcc']]];
+  function rlWebActs(it){var t=fold(it.menu),dau=t.split(':')[0],ten=t.split(':').slice(1).join(':')||t,sv=/sinh vien|\bsv\b/.test(dau),gv=/giang vien|\bgv\b/.test(dau);
+    if(/mat khau/.test(ten))return {ly:'Trang mật khẩu: máy không tự làm, bạn kiểm tay'};if(/admin/.test(dau))return {ly:'Trang quản trị: chưa có tài khoản test quản trị, bạn kiểm tay'};
+    var d=RL_WEB.filter(function(x){return x[0].test(ten);})[0];if(!d)return {ly:'Chưa biết trang web của mục này, bạn kiểm tay'};
+    var vai=sv&&gv?['sv','gv']:sv?['sv']:gv?['gv']:d[1]?[d[1]]:[''],a=[];
+    vai.forEach(function(v){if(v)a.push('web_login: '+v);(v==='gv'&&d[3]?d[3]:d[2]).forEach(function(u){a.push('web: '+u);});});return {a:a,v:vai.join('')};}
+  /* menu trên sheet → đường dẫn đúng trong danh mục (sheet viết "vào / ra", dư dấu chấm…); không có trong danh mục thì dùng chữ trên sheet */
+  function rlDuong(it,cat){var kp=function(x){return String(x||'').normalize('NFC').split('/').map(function(y){return y.toLowerCase().replace(/\s+/g,' ').replace(/[\s.]+$/,'').trim();}).filter(Boolean).join('/');},
+      la=function(x){var y=String(x||'').split(/\s+\/\s*|\/\s+/).map(kp).filter(Boolean);return y[0]+'|'+y[y.length-1];};   /* cấp menu ngăn bằng "/ "; "hệ/ngành" viết liền là một tên */
+    if(cat&&!cat._rl){cat._rl={p:{},l:{}};(cat.menus||[]).forEach(function(m){var k=kp(m.path),lf=la(m.path);cat._rl.p[k]=m.path;(cat._rl.l[lf]=cat._rl.l[lf]||[]).push(m.path);});}
+    var k=kp(it.menu),l=cat?cat._rl.l[la(String(it.menuRaw||it.menu).replace(/^\s*\(|\)\s*$/g,''))]||[]:[];
+    return cat&&cat._rl.p[k]||(l.length===1?l[0]:'')||String(it.menuRaw||it.menu).trim().replace(/^\((.*)\)$/,'$1').trim();}
+  function rlMayList(pv,lai){var P=RL.mayP||{};pv=pv||P.pv;if(lai===undefined)lai=P.lai;var me=myAlias();
+    return relProd().filter(function(it){var x=rr(it);if(pv==='me'&&!(me&&x.assignee===me))return false;if(pv==='loc'&&!rlPass(it))return false;return lai||!x.res||x.res==='k';});}
+  function rlMayXn(){return relProd().filter(function(it){var x=rr(it);return x.auto&&x.res==='x'&&rlPass(it);});}
+  async function rlMayOk(){var l=rlMayXn();for(var i=0;i<l.length;i++){var p={};p[rk()]={auto:false,at:new Date().toISOString(),by:SC.me||null};try{await rlUpdateItem(l[i],p);}catch(e){return;}}
+    RL.flash='Đã xác nhận '+l.length+' menu không lỗi.';renderRelease();}
+  function rlMayHtml(){var P=RL.mayP,web=SC.product==='netweb',me=myAlias(),r=myRunner()||{},l=rlMayList(),op=function(v,t){var n=rlMayList(v).length;return '<label><input type="radio" name="rlMayPv" value="'+v+'"'+(P.pv===v?' checked':'')+'> '+t+' <b>'+n+'</b> menu</label>';},
+      thieu=web?((r.netweb||{}).url?'':'Chưa khai báo trang web test ở Máy chạy thử › Netweb.'):(r.path?'':'Chưa khai báo Edusoft test ở Máy chạy thử, bước 1.');
+    return '<div class="card rl-mayp"><h3>Máy kiểm tra menu</h3><p>Máy mở lần lượt từng '+(web?'trang web bằng tài khoản test':'menu trên Edusoft test')+', xem có báo lỗi không, chụp ảnh rồi tắt. Xong thì tự tick <b>Không lỗi</b>, <b>Có lỗi</b> hoặc <b>Xem lại</b> cho từng menu. '+
+        'Máy chỉ mở và xem, không thêm, sửa, xóa dữ liệu, nên <b>Không lỗi</b> nghĩa là màn hình mở được và không báo lỗi. Số liệu và nghiệp vụ vẫn cần bạn kiểm.</p><div class="opt">'+
+      (me?op('me','Menu của tôi ('+esc(me)+')'):'')+(rlFiltering()?op('loc','Menu đang lọc'):'')+op('all','Tất cả menu '+PROD[SC.product])+
+      '<label><input type="checkbox" id="rlMayLai"'+(P.lai?' checked':'')+'> Kiểm lại cả menu đã có kết quả (kết quả người test tick vẫn giữ)</label></div>'+
+      (me?'':'<p class="hint">Muốn chọn "Menu của tôi": điền Tên trong bảng phân công ở Máy chạy thử, bước 1.</p>')+
+      '<div class="form-actions rn-acts">'+(thieu?'<span class="save-err">'+thieu+'</span>':l.length?'<span class="hint">Khoảng '+Math.max(1,Math.round(l.length*(web?12:15)/60))+' phút. Kết quả về theo từng phân hệ.</span>':'')+
+        '<button type="button" class="btn sm" data-rlact="mayx">Đóng</button><button type="button" class="btn sm primary" data-rlact="maygo"'+(thieu||!l.length||KIT.busy?' disabled':'')+'>Kiểm tra '+l.length+' menu</button></div></div>';}
+  async function rlMayFiles(list){var rel=rlCur(),web=SC.product==='netweb',cat=web?null:await kitCatGet(),url=((myRunner()||{}).netweb||{}).url||'',nhom={},ds=[],files={},codes=[];
+    list.forEach(function(it){var w=web?rlWebActs(it):null,o={id:it.id,t:it.menu,a:web?(w.a||[]):['menu: '+rlDuong(it,cat)],ly:web?(w.ly||''):'',v:web?(w.v||'~'):''},g=web?'WEB':String(it.group||it.module||'KHAC').replace(/[^A-Za-z0-9]/g,'').toUpperCase();if(!nhom[g]){nhom[g]=[];ds.push(g);}nhom[g].push(o);});
+    ds.forEach(function(g){var l=nhom[g];if(web)l.sort(function(a,b){return a.v<b.v?-1:a.v>b.v?1:0;});                /* cùng tài khoản đi liền nhau, đỡ đăng nhập lại */
+      for(var i=0,n=1;i<l.length;i+=25,n++){var c=l.slice(i,i+25),code='REL-'+g+(l.length>25?'-'+n:'');codes.push(code);
+        files['scenarios/'+code+'.json']=JSON.stringify(Object.assign({id:code.toLowerCase(),code:code,kind:'release',title:'Kiểm tra menu release '+rel.version+' · '+(web?'Netweb':rlGroupName(g)),product:SC.product,module:web?'':g,menu:'',version:rel.version,
+          steps:c.map(function(x){return x.t;}),auto:c.map(function(x){return x.a;}),lyDo:c.map(function(x){return x.ly;}),expected:'',vars:{},altFlows:[],release:{releaseId:rel.id,version:rel.version,round:RL.round,items:c.map(function(x){return x.id;})}},
+          web?{noEdusoft:true,webUrl:url,webHost:(url.match(/^https?:\/\/([^\/]+)/i)||[])[1]||'',webTk:kitWebTk()}:{}),null,1);}});
+    return {files:files,codes:codes};}
+  async function rlMayRun(list){var rel=rlCur();if(!rel||!list.length)return;
+    if(!SC.canWrite)return;RL.flash='Đang gửi '+list.length+' menu cho máy kiểm tra…';renderRelease();
+    try{var f=await rlMayFiles(list);await kitRunReq(f.codes,{files:f.files,noMap:true});RL.flash=KIT.err||('Máy đang kiểm tra '+list.length+' menu. '+KIT.msg);}
+    catch(e){RL.flash='Không gửi được: '+errMsg(e);}
+    renderRelease();toast(RL.flash,KIT.err?'bad':'');}
+  /* kết quả máy về: tick từng menu */
+  async function rlMayNhan(res,steps,runDoc,notes){var R=res.release,k='r'+(R.round||1),n={x:0,o:0,k:0},giu=0;
+    for(var i=0;i<R.items.length;i++){var raw=(res.steps||[])[i]||{},kq=raw.xem?'k':raw.res==='ok'?'x':raw.res==='bad'?'o':'';if(!kq)continue;n[kq]++;
+      var cur=null;try{cur=RL.itemCol?(await RL.itemCol.doc(R.items[i]).get()):{exists:true,data:function(){return RL.items.filter(function(x){return x.id===R.items[i];})[0]||{};}};}catch(e){cur=null;}
+      if(!cur||!cur.exists){notes.push('Menu '+(i+1)+' không còn trong release');continue;}
+      var d=cur.data(),c=d[k]||{},note=String(raw.note||''),p={},may={res:kq,note:note,shots:(steps[i]||{}).shots||[],at:raw.at||runDoc.finishedAt,runId:res.runId,giay:raw.sec||null};
+      p[k]={may:may};if(c.res&&!c.auto)giu++;else Object.assign(p[k],{res:kq,auto:true,ex:kq==='o'&&/^Lỗi EX/.test(note),note:note,at:may.at,by:runDoc.runnerId,runId:res.runId});
+      p.updatedAt=new Date().toISOString();
+      await rlGhiR(R.items[i],p).catch(function(){notes.push('Không ghi được kết quả menu '+(i+1));});}
+    RL.flash='Máy kiểm tra xong '+(n.x+n.o+n.k)+' menu ('+res.scenarioCode+'): '+n.x+' không lỗi, '+n.o+' có lỗi, '+n.k+' cần xem lại.'+(giu?' '+giu+' menu bạn đã tick nên giữ nguyên.':'');}
+
   function nwMod(menu){var m=String(menu||'').toLowerCase();
     if(/admin/.test(m))return 'QTRI';if(/guest/.test(m)&&!/sv|gv/.test(m))return 'KHACH';if(/xét tuyển|tuyển sinh|nhập học/.test(m))return 'TS';
     if(/mật khẩu|quy chế|góp ý|thông báo/.test(m))return 'CHUNG';if(/phụ huynh/.test(m))return 'PH';if(/giảng viên/.test(m))return 'GV';return 'SV';}
@@ -12827,14 +13223,14 @@ if(typeof module!=='undefined')module.exports=PLAN;
     else if(f.tester!=='all'&&x.assignee!==f.tester)return false;
     if(f.res==='todo'&&(x.res||!x.assignee))return false;
     if(f.res==='x'&&x.res!=='x')return false;
-    if(f.res==='o'&&x.res!=='o')return false;
+    if((f.res==='o'||f.res==='k')&&x.res!==f.res)return false;if(f.res==='may'&&!x.auto)return false;
     if(f.res==='ex'&&!(x.res==='o'&&x.ex))return false;
     if(f.res==='nosc'&&linkedScen(it).length)return false;
     if(q&&[it.menu,x.assignee,x.note,x.caseNo].concat(linkedScen(it).map(function(s){return s.code;})).join(' ').toLowerCase().indexOf(q)<0)return false;
     return true;}
   function relTagFor(sc){if(!rlCur())return '';var its=RL.items.filter(function(it){return linkedScen(it).some(function(s){return s.id===sc.id;});});
     if(!its.length)return '';return its.slice(0,2).map(function(it){var x=rr(it);
-      return '<span class="reltag'+(x.res==='o'?' bad':x.res==='x'?' ok':'')+'" title="'+esc(it.menu)+'">menu release '+(x.res?x.res.toUpperCase():'chưa test')+(x.assignee?' · '+esc(x.assignee):'')+'</span>';}).join('');}
+      return '<span class="reltag'+(x.res==='o'?' bad':x.res==='x'?' ok':'')+'" title="'+esc(it.menu)+'">menu release: '+(RLRES[x.res]||'chưa test').toLowerCase()+(x.assignee?' · '+esc(x.assignee):'')+'</span>';}).join('');}
   function renderRelToolbar(){
     var sel=$('#rlSel');
     if(sel)sel.innerHTML=RL.list.length?RL.list.map(function(r){return '<option value="'+esc(r.id)+'"'+(r.id===RL.sel?' selected':'')+'>'+esc(r.version)+' · '+(RLST[r.status]||'')+'</option>';}).join(''):'<option>'+(RL.loaded?'chưa có phiên bản':'đang tải…')+'</option>';
@@ -12847,21 +13243,28 @@ if(typeof module!=='undefined')module.exports=PLAN;
   }
   function renderRelease(){rlMeta();renderRelToolbar();renderRail();renderMeta();if(SC.view==='module')renderMain();if($('#page-catalog').classList.contains('active'))renderCatalog();renderYear();}
   /* ---------- ghi dữ liệu release ---------- */
-  function rlUpdateItem(it,patch){var now=new Date().toISOString();patch.updatedAt=now;
+  /* update() trên app chỉ gộp trường cấp 1: r1 gửi thiếu trường nào là mất trường đó (vd mất người được phân công) → luôn ghép với r1 đang có */
+  function rlGhep(it,patch){Object.keys(patch).forEach(function(k){if(/^r\d+$/.test(k)&&patch[k])patch[k]=Object.assign({},(it||{})[k]||{},patch[k]);});return patch;}
+  async function rlGhiR(id,patch){var it=RL.items.filter(function(x){return x.id===id;})[0];
+    if(!RL.itemCol){if(it)Object.assign(it,rlGhep(it,patch));return;}
+    await withRetry(async function(){var s=await RL.itemCol.doc(id).get();if(!s.exists)return;return RL.itemCol.doc(id).update(rlGhep(s.data(),patch));});}
+  function rlUpdateItem(it,patch){var now=new Date().toISOString();patch.updatedAt=now;rlGhep(it,patch);
     if(!RL.itemCol){Object.keys(patch).forEach(function(k){if(patch[k]&&typeof patch[k]==='object'&&!Array.isArray(patch[k]))it[k]=Object.assign({},it[k]||{},patch[k]);else it[k]=patch[k];});renderRelease();return Promise.resolve();}
     RL.busyItem[it.id]=true;renderRelease();
     return withRetry(function(){return RL.itemCol.doc(it.id).update(patch);}).then(function(){delete RL.busyItem[it.id];},function(e){delete RL.busyItem[it.id];RL.flash='';notice(errMsg(e));renderRelease();throw e;});}
-  function rlSetRes(it,k){var x=rr(it),now=new Date().toISOString(),p={};
-    if(x.res===k){p[rk()]={res:null,at:null,by:null};return rlUpdateItem(it,p).catch(function(){});}
-    if(k==='o'){RL.open=it.id;RL.form={type:x.ex?'ex':'func',caseNo:x.caseNo||'',desc:'',menuCode:''};RL.err='';renderRelease();var d=document.getElementById('rlDesc');if(d)d.focus();return;}
-    p[rk()]={res:'x',at:now,by:SC.me||null};if(!x.assignee&&myAlias())p[rk()].assignee=myAlias();
-    rlUpdateItem(it,p).catch(function(){});}
+  function rlSetRes(it,k){var x=rr(it),now=new Date().toISOString(),p={},me={at:now,by:SC.me||null,auto:false};if(!x.assignee&&myAlias())me.assignee=myAlias();
+    if(x.res===k&&x.auto){p[rk()]=me;return rlUpdateItem(it,p).catch(function(){});}                       /* máy đã tick, người test xác nhận */
+    if(x.res===k){p[rk()]={res:null,at:null,by:null,auto:false};return rlUpdateItem(it,p).catch(function(){});}
+    if(k==='o'){RL.open=it.id;RL.form={type:x.ex?'ex':'func',caseNo:x.caseNo||'',desc:x.auto?String((x.may||{}).note||''):'',menuCode:''};RL.err='';renderRelease();var d=document.getElementById('rlDesc');if(d)d.focus();return;}
+    p[rk()]=Object.assign(me,{res:k,ex:false,note:x.auto?'':(x.note||'')});
+    var bo=k==='x'&&x.auto&&x.res==='o'&&SC.bugCol?SC.bugs.filter(function(b){return b.releaseItemId===it.id&&b.source==='script'&&b.status==='open';}):[];   /* máy báo lỗi nhưng người test kết luận không lỗi */
+    rlUpdateItem(it,p).then(function(){bo.forEach(function(b){withRetry(function(){return SC.bugCol.doc(b.id).update({status:'invalid',updatedAt:now,updatedBy:SC.me||null});}).catch(function(){});});}).catch(function(){});}
   function rlCollectForm(){var g=function(id){var e=document.getElementById(id);return e?e.value:null;},f=RL.form;if(!f)return;var v;
     if((v=g('rlCase'))!==null)f.caseNo=v;if((v=g('rlCode'))!==null)f.menuCode=v;if((v=g('rlDesc'))!==null)f.desc=v;}
   function rlSaveO(){rlCollectForm();var f=RL.form,it=RL.items.filter(function(x){return x.id===RL.open;})[0],rel=rlCur();if(!it||!rel)return;
     if(!f.desc.trim()){RL.err='Ghi mô tả lỗi'+(f.type==='ex'?' (chi tiết Ctrl+Shift+E)':'')+'.';renderRelease();return;}
     var now=new Date().toISOString(),x=rr(it),note=(f.type==='ex'?'EX':'Lỗi')+(f.caseNo.trim()?': '+f.caseNo.trim():''),p={};
-    p[rk()]={res:'o',ex:f.type==='ex',caseNo:f.caseNo.trim(),note:note,at:now,by:SC.me||null};if(!x.assignee&&myAlias())p[rk()].assignee=myAlias();
+    p[rk()]={res:'o',ex:f.type==='ex',caseNo:f.caseNo.trim(),note:note,at:now,by:SC.me||null,auto:false};if(!x.assignee&&myAlias())p[rk()].assignee=myAlias();
     var bug={product:it.product,module:it.module,kind:'release',releaseId:rel.id,releaseVersion:rel.version,round:RL.round,releaseItemId:it.id,
       scenarioId:null,scenarioCode:'',scenarioTitle:'',stepIndex:0,stepText:it.menu,type:f.type,action:'',expectedData:'',actualData:f.type==='func'?f.desc:'',exDetail:f.type==='ex'?f.desc:'',
       menu:it.menu,menuCode:f.menuCode.trim(),caseNo:f.caseNo.trim(),shots:[],version:rel.version,status:'open',createdAt:now,createdBy:SC.me||null,updatedAt:now,updatedBy:SC.me||null};
@@ -12892,16 +13295,20 @@ if(typeof module!=='undefined')module.exports=PLAN;
     SC.items.forEach(function(sc){if(sc.product===p&&sc.menu&&hit(sc.menu,modOf(sc)===m)&&ids.indexOf(sc.id)<0)ids.push(sc.id);});
     var pl=tpOf(p,m);((pl&&pl.items)||[]).forEach(function(x){if(!x.scenarioCode||!hit(x.menu||x.title,true))return;var sc=scenByCode(p,x.scenarioCode);if(sc&&ids.indexOf(sc.id)<0)ids.push(sc.id);});
     return ids;}
-  function rlPreview(){var t=document.getElementById('rlImpText');RL.imp.text=t?t.value:RL.imp.text;var p=parseSheet(RL.imp.text);RL.err='';
+  function rlPreview(){var t=document.getElementById('rlImpText');RL.imp.text=t?t.value:RL.imp.text;RL.imp.lan=RL.imp.lan||'1';var p=parseSheet(RL.imp.text);RL.err='';
     if(!p.items.length){RL.imp.prev=null;RL.err='Không đọc được dòng menu nào — cần dán từ cột A (STT) tới cột K.';renderRelease();return;}
     var keys={};RL.items.forEach(function(it){keys[normKey(it.menu)+'#'+it.group]=it;});
     p.add=0;p.upd=0;p.withSc=0;p.items.forEach(function(x){if(keys[normKey(x.menu)+'#'+x.group])p.upd++;else p.add++;
       x.scenarioIds=scenForMenu(x.product,x.module,x.menu);if(x.scenarioIds.length)p.withSc++;});RL.imp.prev=p;renderRelease();}
   function rlImport(){var rel=rlCur(),p=RL.imp&&RL.imp.prev;if(!rel||!p)return;var now=new Date().toISOString(),keys={},maxIdx=0;
     RL.items.forEach(function(it){keys[normKey(it.menu)+'#'+it.group]=it;});
-    var ops=p.items.map(function(x){var ex=keys[normKey(x.menu)+'#'+x.group];
-      if(ex)return {id:ex.id,upd:true,data:{idx:x.idx,stt:x.stt,group:x.group,scenarioIds:(ex.scenarioIds||[]).concat((x.scenarioIds||[]).filter(function(id){return (ex.scenarioIds||[]).indexOf(id)<0;})),r1:{assignee:x.r1.assignee,res:x.r1.res,note:x.r1.note,caseNo:x.r1.caseNo,ex:x.r1.ex},r2:{assignee:x.r2.assignee,res:x.r2.res,note:x.r2.note,caseNo:x.r2.caseNo,ex:x.r2.ex},updatedAt:now}};
-      return {id:rel.id+'--'+String(x.idx).padStart(3,'0'),upd:false,data:Object.assign({releaseId:rel.id,scenarioIds:[],createdAt:now,updatedAt:now},x)};});
+    var lan=RL.imp.lan||'1',kq=!!RL.imp.kq,lay=function(c,cu){var o=Object.assign({},cu||{},{assignee:c.assignee||(cu||{}).assignee||''});   /* ô kết quả trên sheet trống thì giữ kết quả đang có */
+      if(kq&&c.res)Object.assign(o,{res:c.res,note:c.note,caseNo:c.caseNo,ex:!!c.ex,auto:false});return o;};
+    var ops=p.items.map(function(x0){var x=Object.assign({},x0),ex=keys[normKey(x.menu)+'#'+x.group],R={};
+      if(lan==='ca'){R.r1=lay(x0.r1,ex&&ex.r1);R.r2=lay(x0.r2,ex&&ex.r2);}else R[rk()]=lay(x0['r'+lan],ex&&ex[rk()]);
+      delete x.r1;delete x.r2;
+      if(ex)return {id:ex.id,upd:true,data:Object.assign({idx:x.idx,stt:x.stt,group:x.group,scenarioIds:(ex.scenarioIds||[]).concat((x.scenarioIds||[]).filter(function(id){return (ex.scenarioIds||[]).indexOf(id)<0;})),updatedAt:now},R)};
+      return {id:rel.id+'--'+String(x.idx).padStart(3,'0'),upd:false,data:Object.assign({releaseId:rel.id,scenarioIds:[],createdAt:now,updatedAt:now},x,R)};});
     var testers=(rel.testers||[]).slice();p.testers.forEach(function(t){if(testers.indexOf(t)<0)testers.push(t);});
     var fin=function(){RL.saving=false;RL.flash='Đã nhập '+ops.length+' menu từ sheet'+(p.withSc?' · '+p.withSc+' menu đã gắn kịch bản':'')+'.';RL.imp=null;renderRelease();};
     if(!RL.itemCol){ops.forEach(function(o){if(o.upd){var it=RL.items.filter(function(y){return y.id===o.id;})[0];Object.assign(it,o.data);}else RL.items.push(Object.assign({id:o.id},o.data));});
@@ -14286,7 +14693,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
 
   /* ---------- trang Lượt chạy ---------- */
   var RN={id:null,q:'',st:''};
-  function rnItems(r){var it=byId(r.scenarioId)||{},rt=RT.list.filter(function(x){return x.runId===r.id;})[0],pi=rt&&rt.adhoc?rtItemsOf(rt):[],al=it.altFlows||[];
+  function rnItems(r){var it=byId(r.scenarioId)||{steps:r.stepTexts},rt=RT.list.filter(function(x){return x.runId===r.id;})[0],pi=rt&&rt.adhoc?rtItemsOf(rt):[],al=it.altFlows||[];
     return (r.steps||[]).map(function(x,i){x=x||{};return {g:'',t:(it.steps||[])[i]||(pi[i]&&pi[i].t)||('Bước '+(i+1)),res:x.res,note:x.note,shots:x.shots||[],at:x.at};})
       .concat((r.alts||[]).map(function(x,i){x=x||{};return {g:'Luồng thay thế',t:(al[i]&&al[i].name)||('Luồng '+(i+1)),res:x.res,note:x.note,shots:x.shots||[],at:x.at};}));}
   function renderRuns(){var nav=$('#rnsNavCount');if(nav)nav.textContent=SC.runsLoaded?String(SC.runs.length):'—';var el=$('#rnsMain');if(!el||!$('#page-runs').classList.contains('active'))return;
@@ -15198,6 +15605,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     if(b.hasAttribute('data-rlpadd')){var idx=Object.keys(RL.pickSel||{}).filter(function(i){return RL.pickSel[i];}).map(Number);if(!idx.length)return;rlAddFromPlan(SC.product,RL.pick,idx).then(function(){RL.pickSel={};renderMain();});return;}
     var ga=b.getAttribute('data-grpall');if(ga!==null){var p=SC.product;MODS[p].forEach(function(m){RL.grp[p+':'+m.c]=ga==='1';});saveUi();renderMain();return;}
     var t=b.getAttribute('data-rlt');if(t!==null){RL.f.tester=(t==='all'||RL.f.tester===t)?'all':t;renderRelease();return;}
+    var m1=b.getAttribute('data-rlmay1');if(m1){rlMayRun(RL.items.filter(function(x){return x.id===m1;}));return;}
     var rs=b.getAttribute('data-rlres');if(rs){var q=rs.split(':'),it=RL.items.filter(function(x){return x.id===q[0];})[0];if(it)rlSetRes(it,q[1]);return;}
     var run=b.getAttribute('data-rlrun');if(run){var q2=run.split(':'),rel=rlCur();if(!rel)return;
       startRun([q2[1]],{releaseId:rel.id,version:rel.version,round:RL.round,itemId:q2[0]});return;}
@@ -15207,6 +15615,10 @@ if(typeof module!=='undefined')module.exports=PLAN;
     if(a==='cancelo'){RL.open=null;RL.form=null;RL.err='';renderMain();return;}
     if(a==='saveo')return rlSaveO();
     if(a==='imp'){RL.imp={text:''};RL.err='';renderMain();var tt=document.getElementById('rlImpText');if(tt)tt.focus();return;}
+    if(a==='may'){RL.mayP={pv:RL.f.tester==='all'&&RL.f.res==='all'&&!SC.f.q.trim()&&relProd().some(function(it){return myAlias()&&rr(it).assignee===myAlias();})?'me':'loc',lai:false};RL.flash='';SC.mod='ALL';SC.view='module';renderAll();renderMain();return;}
+    if(a==='mayx'){RL.mayP=null;renderMain();return;}
+    if(a==='maygo'){var ml=rlMayList();RL.mayP=null;rlMayRun(ml);return;}
+    if(a==='mayxn'){rlMayOk();return;}
     if(a==='impcancel'){RL.imp=null;RL.err='';renderMain();return;}
     if(a==='impprev')return rlPreview();
     if(a==='impgo')return rlImport();
@@ -15217,6 +15629,8 @@ if(typeof module!=='undefined')module.exports=PLAN;
     if(a==='newgo')return rlCreate();
   });
   rlMain.addEventListener('change',function(e){var t=e.target;
+    if(t.name==='rlMayPv'&&RL.mayP){RL.mayP.pv=t.value;renderMain();return;}if(t.id==='rlMayLai'&&RL.mayP){RL.mayP.lai=t.checked;renderMain();return;}
+    if(t.id==='rlImpFile'&&t.files&&t.files[0]){rlImpFile(t.files[0]);return;}if(t.id==='rlImpLan'&&RL.imp){RL.imp.lan=t.value;rlPreview();return;}if(t.id==='rlImpKq'&&RL.imp){RL.imp.kq=t.checked;return;}
     var mpm=t.getAttribute('data-mpm');if(mpm!==null&&RL.mp){RL.mp.sel[mpm]=t.checked;
       if(!t.checked)$$('#scMain [data-mpk]').forEach(function(x){if(x.getAttribute('data-mpk')===mpm&&!x.disabled){x.checked=false;RL.mp.scs[x.getAttribute('data-mps')]=false;}});mpSync();return;}
     var mps=t.getAttribute('data-mps');if(mps!==null&&RL.mp){var k=t.getAttribute('data-mpk');RL.mp.scs[mps]=t.checked?k:false;
@@ -15459,7 +15873,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
       var done=function(){SC.caseEdit=null;SC.caseMsg=null;rerenderBugViews();};
       if(!SC.bugCol){Object.assign(bg2,patch);done();return;}
       withRetry(function(){return SC.bugCol.doc(cs).update(patch);}).then(function(){
-        if(bg2.releaseItemId&&bg2.round&&RL.itemCol&&v){var p={};p['r'+bg2.round]={caseNo:v};return RL.itemCol.doc(bg2.releaseItemId).update(p).catch(function(){});}
+        if(bg2.releaseItemId&&bg2.round&&RL.itemCol&&v){var p={};p['r'+bg2.round]={caseNo:v};return rlGhiR(bg2.releaseItemId,p).catch(function(){});}
       }).then(done).catch(function(err){SC.caseMsg={id:cs,t:errMsg(err),err:true};rerenderBugViews();});return;}
   });
   /* ---------- cấu hình ACS ---------- */
@@ -15996,7 +16410,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.29-01';
+  var KITVER='2026.12.29-05';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,chayNen:r.chayNen===false?false:null,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},
@@ -16050,7 +16464,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
     if(!kitScens().length&&!opts.files){KIT.err='Không tìm thấy kịch bản CHUNG-001 (đăng nhập).';renderRunner();return;}
     var cfg=kitCfg(r);delete cfg.generatedAt;if(opts.cfg)Object.keys(opts.cfg).forEach(function(k){cfg[k]=opts.cfg[k];});var now=new Date().toISOString();
     var files=Object.assign({},kitCodeFiles(),kitScenFiles(codes),opts.files||{});
-    try{await kitAddUiMap(files);}catch(e){}                       /* không tải được danh mục → chạy như cũ (tìm theo nhãn) */
+    try{if(!opts.noMap)await kitAddUiMap(files);}catch(e){}                       /* không tải được danh mục → chạy như cũ (tìm theo nhãn) */
     var body={format:'aq-autotest-update/1',kitVersion:KITVER,generatedAt:now,replaceScenarios:true,files:files,config:cfg,
       run:{codes:codes,requestedAt:now,requestedBy:SC.me||null}};
     if(BR.state==='ok'){KIT.busy=true;KIT.prog='Đang gửi lệnh tới máy chạy test…';renderRunner();
@@ -16169,8 +16583,9 @@ if(typeof module!=='undefined')module.exports=PLAN;
     catch(e){if(manual)KIT.err='Không đọc được kết quả: '+brErr(e);}
     BR.busy=false;KIT.prog='';renderRunner();if(n){renderAll();renderBugs();renderRelease();}return n;}
   function brWatch(codes,since){if(BR.watch)clearInterval(BR.watch);var t0=Date.now();
-    BR.watch=setInterval(function(){if(Date.now()-t0>25*60*1000||BR.state!=='ok'){clearInterval(BR.watch);BR.watch=null;renderRunner();return;}
-      brInfo().then(function(){return brSync(false);}).then(function(n){var done=SC.runs.some(function(x){return codes.indexOf(x.scenarioCode)>=0&&String(x.finishedAt||'')>since;})||!!agFail(((BR.info||{}).agent||{}).log);
+    var rel=codes.length&&codes.every(function(c){return /^REL-/.test(c);}),ve=function(c){return SC.runs.some(function(x){return x.scenarioCode===c&&String(x.finishedAt||'')>since;});};
+    BR.watch=setInterval(function(){if(Date.now()-t0>(rel?240:25)*60*1000||BR.state!=='ok'){clearInterval(BR.watch);BR.watch=null;renderRunner();return;}
+      brInfo().then(function(){return brSync(false);}).then(function(n){var done=(rel?codes.every(ve):codes.some(ve))||!!agFail(((BR.info||{}).agent||{}).log);
         if(done){clearInterval(BR.watch);BR.watch=null;renderRunner();}});},15000);}
   /* trạng thái cài đặt Edusoft trên máy của người đang xem: 1 khai báo · 2 cài bộ test · 3 test đăng nhập */
   function esSetup(){var r=myRunner()||{},c=r.check||{},i=BR.info||{},ag=!!(i.agent&&i.agent.running);
@@ -16208,6 +16623,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
         var vid=null;if(!it&&(vid=vhByScen(res.scenarioCode))){tmp=true;it={id:res.scenarioId,code:res.scenarioCode,title:res.scenarioTitle||vid.title,product:vid.product==='netweb'?'netweb':'edusoft',module:vid.folder||'',menu:'',version:DEFAULT_VERSION};} /* kịch bản video tạm VID-<mã> (trang Video HDSD) */
         if(!it){var rq=(RT.list||[]).filter(function(x){return x.adhoc&&(x.scenarioId===res.scenarioId||x.scenarioCode===res.scenarioCode);})[0]; /* kịch bản tạm ACS-<case> chạy từ plan test – không nằm trong danh sách kịch bản */
           if(rq){tmp=true;it={id:rq.scenarioId||res.scenarioId,code:res.scenarioCode||rq.scenarioCode,title:res.scenarioTitle||('Test case ACS #'+rq.caseId),product:'edusoft',module:rq.module||'',menu:'',version:rq.version||DEFAULT_VERSION};}}
+        var RM=res.release&&Array.isArray(res.release.items)?res.release:null;if(!it&&RM){tmp=true;it={id:res.scenarioId,code:res.scenarioCode,title:res.scenarioTitle||'Kiểm tra menu release',product:res.product==='netweb'?'netweb':'edusoft',module:res.module||'',menu:'',version:res.version||''};}   /* máy kiểm tra menu release */
         if(!it){return {r:'bad',note:res.scenarioCode+': không còn kịch bản trên console'};}
         if(it.builtin)tmp=true;
         var cache={};
@@ -16232,13 +16648,17 @@ if(typeof module!=='undefined')module.exports=PLAN;
             exDetail:b.type==='ex'?(b.exDetail||''):'',menu:it.menu||'',menuCode:b.menuCode||'',shots:(s.shots||[]).slice(),version:ver,status:'open',source:'script',
             createdAt:now,createdBy:runDoc.runnerId,updatedAt:now,updatedBy:SC.me||null};
           if(rel){d.releaseId=rel.releaseId;d.releaseVersion=rel.version;d.round=rel.round;d.releaseItemId=rel.itemId;}return d;});
+        if(RM){runDoc.releaseId=RM.releaseId;runDoc.releaseVersion=RM.version;runDoc.round=RM.round;runDoc.stepTexts=res.stepTexts||[];
+          bdocs=bdocs.filter(function(b){b.releaseId=RM.releaseId;b.releaseVersion=RM.version;b.round=RM.round;b.releaseItemId=RM.items[b.stepIndex]||'';b.menu=b.stepText;
+            return !SC.bugs.some(function(o){return activeBug(o)&&o.source==='script'&&o.releaseItemId===b.releaseItemId;});});   /* lỗi cùng menu còn mở thì không ghi thêm */
+          await rlMayNhan(res,steps,runDoc,notes);}
         if(vid){bdocs=[];await vhAfterRun(vid,res).catch(function(){});}   /* quay video: không ghi lỗi vào menu Lỗi */
         if(!SC.runCol){SC.runs.push(Object.assign({id:res.runId},runDoc));if(!tmp)Object.assign(it,upd);bdocs.forEach(function(b,q){SC.bugs.unshift(Object.assign({id:'local-bug-'+Date.now()+q},b));});}
         else{await withRetry(function(){return SC.runCol.doc(res.runId).set(runDoc);});
           if(!tmp)await withRetry(function(){return SC.col.doc(it.id).update(upd);});
           for(var q=0;q<bdocs.length;q++){await withRetry(function(){return SC.bugCol.add(bdocs[q]);});}
           if(rel&&(st==='pass'||st==='fail')&&RL.itemCol){var p={};p['r'+rel.round]={res:st==='pass'?'x':'o',ex:hasEx,note:(st==='pass'?'Đạt theo ':(hasEx?'EX':'Lỗi')+' · ')+(it.code||'')+' (script)',runId:res.runId,at:runDoc.finishedAt,by:runDoc.runnerId};p.updatedAt=now;
-            await withRetry(function(){return RL.itemCol.doc(rel.itemId).update(p);}).catch(function(){notes.push(it.code+': không cập nhật được menu release');});}}
+            await rlGhiR(rel.itemId,p).catch(function(){notes.push(it.code+': không cập nhật được menu release');});}}
         if(it.code==='CHUNG-001'&&SC.rnCol&&SC.me&&(runDoc.runnerId===SC.me)&&!(myRunner()&&myRunner().check&&myRunner().check.at>runDoc.finishedAt)){
           await withRetry(function(){return SC.rnCol.doc(SC.me).update({check:{status:st==='pass'?'ok':'fail',via:'script',at:runDoc.finishedAt,version:ver,account:res.account||'',runId:res.runId,kitVersion:res.kitVersion||'',
             message:st==='pass'?'Mở và đăng nhập thành công (script)':(runDoc.actual||'Đăng nhập không thành công').slice(0,300)},updatedAt:now});}).catch(function(){});}

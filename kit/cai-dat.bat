@@ -112,6 +112,8 @@ if errorlevel 1 (
   if not defined AUTO pause
   exit /b 1
 )
+rem Test web: khong cai duoc thi van dung duoc phan Edusoft, bang kiem tra cuoi se bao
+if defined AUTO ("%PY%" -m pip install --upgrade playwright >>"%K%cai-dat.log" 2>&1) else "%PY%" -m pip install --upgrade playwright
 set "PYW=%PY:python.exe=pythonw.exe%"
 if not exist "%PYW%" set "PYW=%PY%"
 
