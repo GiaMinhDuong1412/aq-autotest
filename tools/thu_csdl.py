@@ -198,8 +198,18 @@ def windows():
     a = thu({"server": may, "db": "KHONG_CO_DB", "win": True})
     dung("sai tên CSDL", not a["ok"] and "không vào được CSDL" in a["loi"], a)
     a = thu({"server": "127.0.0.1,14999", "db": db, "win": True})
-    dung("không tới được máy chủ", not a["ok"] and a["loi"], a)
-    ps("$c=New-Object Data.SqlClient.SqlConnection 'Server=%s;Integrated Security=true';$c.Open();$m=$c.CreateCommand();$m.CommandText='ALTER DATABASE %s SET SINGLE_USER WITH ROLLBACK IMMEDIATE;DROP DATABASE %s';[void]$m.ExecuteNonQuery()" % (may, db, db))
+    dung("không tới được máy chủ", not a["ok"] and "Không tới được máy chủ" in a["loi"], a)
+    # tài khoản SQL chỉ đọc (cách khuyên dùng): nối được, không báo quyền ghi, đọc được, ghi bị SQL Server từ chối
+    chay = lambda t: ps("$ErrorActionPreference='Stop';$c=New-Object Data.SqlClient.SqlConnection 'Server=%s;Integrated Security=true';$c.Open();foreach($q in @(%s)){$m=$c.CreateCommand();$m.CommandText=$q;[void]$m.ExecuteNonQuery()};$c.Close()" % (may, ",".join("'" + x.replace("'", "''") + "'" for x in t)))      # noqa: E731
+    p = chay(["CREATE LOGIN [aq_thu_doc] WITH PASSWORD = N'Thu;\"x y''-%d', CHECK_POLICY = OFF" % os.getpid(), "USE " + db, "CREATE USER [aq_thu_doc] FOR LOGIN [aq_thu_doc]", "ALTER ROLE [db_datareader] ADD MEMBER [aq_thu_doc]", "ALTER ROLE [db_denydatawriter] ADD MEMBER [aq_thu_doc]"])
+    print(p.stdout, p.stderr)
+    cd, mk = {"server": may, "db": db, "user": "aq_thu_doc"}, "Thu;\"x y'-%d" % os.getpid()
+    a = thu(dict(cd, mk=mk))
+    dung("tài khoản SQL chỉ đọc: nối được, không có quyền ghi", a["ok"] and not a["ghi"], a)
+    if a["ok"]:
+        d = aqrun.csdl_chay(cd, mk, [("SELECT MaSV FROM SDMSV", []), ("UPDATE SDMSV SET MaSV = 'HONG'", [])])
+        dung("tài khoản chỉ đọc: đọc được, ghi bị từ chối", d[0]["dong"] == [["TEST_SV"]] and d[1]["loi"], d)
+    ps("$c=New-Object Data.SqlClient.SqlConnection 'Server=%s;Integrated Security=true';$c.Open();$m=$c.CreateCommand();$m.CommandText='ALTER DATABASE %s SET SINGLE_USER WITH ROLLBACK IMMEDIATE;DROP DATABASE %s;IF SUSER_ID(''aq_thu_doc'') IS NOT NULL DROP LOGIN [aq_thu_doc]';[void]$m.ExecuteNonQuery()" % (may, db, db))
 
 
 if __name__ == "__main__":

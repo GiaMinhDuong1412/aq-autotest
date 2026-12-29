@@ -5487,7 +5487,7 @@ $c=New-Object Data.SqlClient.SqlConnection $b.ConnectionString
 if(-not $j.win){$k=New-Object Security.SecureString;foreach($x in $j.mk.ToCharArray()){$k.AppendChar($x)};$k.MakeReadOnly();$c.Credential=New-Object Data.SqlClient.SqlCredential($j.user,$k)}
 $o=New-Object Text.StringBuilder;$inv=[Globalization.CultureInfo]::InvariantCulture
 function Ghi($t){[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)))}
-try{$c.Open()}catch{$e=$_.Exception;while($e.InnerException){$e=$e.InnerException};$n='';if($e.Number -ne $null){$n=[string]$e.Number};Ghi([string][char]3+$n+' '+$e.Message);exit}
+try{$c.Open()}catch{$e=$_.Exception;$n='';while($true){if($e -is [Data.SqlClient.SqlException]){$n=[string]$e.Number;break};if(-not $e.InnerException){break};$e=$e.InnerException};Ghi([string][char]3+$n+' '+$e.Message);exit}
 $t=$c.BeginTransaction([Data.IsolationLevel]::ReadUncommitted)
 foreach($q in $j.cau){
  [void]$o.Append([char]29)
@@ -5547,9 +5547,13 @@ def csdl_chay(cf, mk, cau):
         raise RuntimeError("Không chạy được trình đọc CSDL (PowerShell): " + (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["không rõ lý do"])[0][:200])
     if t[0] == "\x03":
         so, _, chu = t[1:].partition(" ")
-        raise RuntimeError({"18456": "Sai tài khoản hoặc mật khẩu SQL", "4060": "Tài khoản này không vào được CSDL %s (sai tên hoặc chưa được cấp quyền)" % cf["db"],
-                            "53": "Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"], "-1": "Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"],
-                            "26": "Không thấy instance SQL %s" % cf["server"]}.get(so, chu.strip()[:240]))
+        if so == "18456":
+            raise RuntimeError("Sai tài khoản hoặc mật khẩu SQL")
+        if so in ("4060", "916"):
+            raise RuntimeError("Tài khoản này không vào được CSDL %s (sai tên hoặc chưa được cấp quyền)" % cf["db"])
+        if so in ("-2", "-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
+            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"])
+        raise RuntimeError(chu.strip()[:240])
     out = []
     for x in t.split("\x1d")[1:]:
         if x.startswith("\x02"):
