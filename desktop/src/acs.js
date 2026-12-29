@@ -5,6 +5,10 @@
  * ACS đang dùng (/auth/me, /cs/lookups, /cs/query, /cs/cases/{id}/history…) TỪ BÊN TRONG trang ACS (cùng origin,
  * cookie của người dùng) – chỉ thấy/sửa được những gì tài khoản đó được phép. App không lưu mật khẩu.
  *
+ * HAI cửa sổ cùng phiên: acsWin = cửa sổ người dùng thấy (đăng nhập, mở case, khảo sát); viecWin = cửa sổ ẩn, chỉ để gọi API.
+ * Không gọi API từ acsWin, không hiện viecWin: trước đây dùng chung nên trang kỹ thuật (/auth/providers) đè lên trang đăng nhập.
+ * Thử: desktop/thu-acs.js.
+ *
  * IPC cho trang console (chỉ cửa sổ chính được gọi):
  *   acs-status            → { ok, me:{name,username,id} } | { needLogin } | { error }
  *   acs-login             → mở cửa sổ đăng nhập, chờ tới khi đăng nhập xong hoặc đóng cửa sổ → như acs-status
@@ -19,15 +23,18 @@
 const path = require('path');
 const fs = require('fs');
 
-const BASE = 'https://acs.aqtech.io.vn';
-const LIGHT_URL = BASE + '/auth/providers';   // trang JSON nhẹ cùng origin để gọi API
+const ACS_URL = 'https://acs.aqtech.io.vn';
 const PARTITION = 'persist:acs';
 const PATH_OK = /^\/(auth\/me|cs\/)[A-Za-z0-9_\-./?=&%,@:+~]*$/;
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'];
 
-module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getWin, log, RIENG }) {
+module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getWin, log, RIENG, base }) {
+  const BASE = base || ACS_URL;                 // base: chỉ bài thử truyền vào (ACS giả)
+  const LIGHT_URL = BASE + '/auth/providers';   // trang JSON nhẹ cùng origin để gọi API – chỉ mở trong viecWin
   let acsWin = null;
-  let workerOk = false;
+  let viecWin = null;
+  let viecOk = false;
+  let viecTai = null;        // lần tải trang nhẹ đang chạy (nhiều cuộc gọi cùng chờ một lần)
   let loginWait = null;      // { resolve, poll }
   let survey = null;         // { calls: [], pending: Map }
   let quitting = false;
@@ -51,21 +58,38 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
       if (loginWait) endLogin();
       if (survey) push({ survey: 'hidden' });
     });
-    acsWin.webContents.on('did-finish-load', () => { workerOk = true; });
-    acsWin.webContents.on('did-fail-load', (_e, code, _d, _u, main) => { if (main && code !== -3) workerOk = false; });
-    workerOk = false;
+    acsWin.webContents.on('did-fail-load', (_e, code, desc, url, main) => {
+      if (!main || code === -3 || !String(url).startsWith(BASE)) return;
+      log('Không mở được trang ACS: ' + desc);
+      acsWin.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><title>AQ Support Hub</title><body style="font:16px/1.6 Segoe UI,sans-serif;padding:48px;color:#1f2937;background:#fff"><h2>Không mở được ACS</h2>'
+        + '<p>Kiểm tra mạng hoặc VPN, đóng cửa sổ này rồi bấm lại.</p><p style="color:#6b7280">Mã lỗi: ' + String(desc).replace(/[^\w .-]/g, '') + '</p>')).catch(() => {});
+    });
     return acsWin;
   }
 
-  async function ensureWorker() {
+  /** mở một trang ACS cho người dùng */
+  function hienTrang(url) {
     const w = ensureWin();
-    const wc = w.webContents;
-    if (loginWait || survey) return wc.getURL().startsWith(BASE);   // đang đăng nhập/khảo sát: dùng trang đang mở
-    if (!workerOk || !wc.getURL().startsWith(BASE) || wc.isLoading()) {
-      try { await w.loadURL(LIGHT_URL); } catch (e) {
-        if (!String(e && e.message).includes('ERR_ABORTED')) throw new Error('Không kết nối được acs.aqtech.io.vn (kiểm tra mạng/VPN)');
-      }
+    if (w.isMinimized()) w.restore();
+    w.show(); w.focus();
+    w.loadURL(url).catch(() => { /* chuyển hướng tới trang đăng nhập, hoặc did-fail-load đã báo */ });
+    return w;
+  }
+
+  /** cửa sổ ẩn, cùng phiên, đang ở trang nhẹ của ACS */
+  async function ensureWorker() {
+    if (!viecWin || viecWin.isDestroyed()) {
+      viecWin = new BrowserWindow({ width: 400, height: 300, show: false, skipTaskbar: true, webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true } });
+      viecWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+      viecOk = false;
     }
+    const wc = viecWin.webContents;
+    if (viecOk && wc.getURL().startsWith(BASE)) return true;
+    if (!viecTai) {
+      viecTai = viecWin.loadURL(LIGHT_URL).then(() => { viecOk = true; }, () => { throw new Error('Không kết nối được acs.aqtech.io.vn (kiểm tra mạng/VPN)'); })
+        .finally(() => { viecTai = null; });
+    }
+    await viecTai;
     return wc.getURL().startsWith(BASE);
   }
 
@@ -80,10 +104,10 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
       const r=await fetch(${JSON.stringify(p)},init);let t='';try{t=await r.text();}catch(e){}
       let d=null;try{d=t?JSON.parse(t):null;}catch(e){d=t.slice(0,2000);}return {status:r.status,data:d};})()`;
     try {
-      return await acsWin.webContents.executeJavaScript(code, true);
+      return await viecWin.webContents.executeJavaScript(code, true);
     } catch (e) {
       const m = String((e && e.message) || e);
-      if (/Failed to fetch|NetworkError|ERR_/i.test(m)) { workerOk = false; throw new Error('Không kết nối được acs.aqtech.io.vn (kiểm tra mạng/VPN)'); }
+      if (/Failed to fetch|NetworkError|ERR_/i.test(m)) { viecOk = false; throw new Error('Không kết nối được acs.aqtech.io.vn (kiểm tra mạng/VPN)'); }
       throw e;
     }
   }
@@ -100,7 +124,7 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
       const r=await fetch('/cs/attachments?name='+encodeURIComponent(${JSON.stringify(name)}),{method:'POST',credentials:'same-origin',cache:'no-store',
         headers:{'Content-Type':'application/octet-stream'},body:u});let t='';try{t=await r.text();}catch(e){}
       let d=null;try{d=t?JSON.parse(t):null;}catch(e){d=t.slice(0,2000);}return {status:r.status,data:d};})()`;
-    return acsWin.webContents.executeJavaScript(code, true);
+    return viecWin.webContents.executeJavaScript(code, true);
   }
 
   // ---------- ảnh trong case (KH / BA / Dev chụp) – chỉ GET cùng origin, chỉ nhận image/* ----------
@@ -130,7 +154,7 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
       const b=new Uint8Array(await r.arrayBuffer());if(b.length>15e6)return {status:413,mime:ct};
       let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));
       return {status:200,mime:ct,b64:btoa(s)};})()`;
-    const r = await acsWin.webContents.executeJavaScript(code, true);
+    const r = await viecWin.webContents.executeJavaScript(code, true);
     if (r.status !== 200 || !r.b64) return { status: r.status, mime: r.mime, error: r.status === 200 ? 'Không phải ảnh' : 'ACS trả mã ' + r.status };
     return Object.assign({ status: 200 }, shrink(Buffer.from(r.b64, 'base64'), r.mime, max));
   }
@@ -147,17 +171,16 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
   function endLogin(res) {
     if (!loginWait) return;
     clearInterval(loginWait.poll);
-    const w = loginWait; loginWait = null; workerOk = false;
+    const w = loginWait; loginWait = null;
     status().then((s) => { push({ status: s }); w.resolve(res || s); });
   }
 
   async function login() {
+    if (loginWait) { const w = ensureWin(); if (w.isMinimized()) w.restore(); w.show(); w.focus(); }
     if (loginWait) return new Promise((r) => { const old = loginWait.resolve; loginWait.resolve = (x) => { old(x); r(x); }; });
-    const w = ensureWin();
     return new Promise((resolve) => {
       loginWait = { resolve, poll: null };
-      w.show(); w.focus();
-      w.loadURL(BASE + '/').catch(() => { /* chuyển hướng tới trang đăng nhập */ });
+      const w = hienTrang(BASE + '/');
       loginWait.poll = setInterval(async () => {
         try {
           const wc = w.webContents;
@@ -171,7 +194,6 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
 
   async function logout() {
     try { await session.fromPartition(PARTITION).clearStorageData(); } catch { /* bỏ qua */ }
-    workerOk = false;
     const s = { needLogin: true };
     push({ status: s });
     return s;
@@ -207,8 +229,7 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
       } catch { /* bỏ qua */ }
     });
     await dbg.sendCommand('Network.enable');
-    w.show(); w.focus();
-    if (!w.webContents.getURL().startsWith(BASE) || w.webContents.getURL().startsWith(LIGHT_URL)) w.loadURL(BASE + '/').catch(() => {});
+    if (!w.webContents.getURL().startsWith(BASE)) hienTrang(BASE + '/'); else { w.show(); w.focus(); }
     return { ok: true };
   }
   function surveyStop() {
@@ -217,7 +238,6 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
     try { const dbg = acsWin && acsWin.webContents.debugger; if (dbg && dbg.isAttached()) dbg.detach(); } catch { /* bỏ qua */ }
     try { fs.mkdirSync(RIENG, { recursive: true }); fs.writeFileSync(path.join(RIENG, 'acs-khao-sat.json'), JSON.stringify({ at: new Date().toISOString(), calls }, null, 1)); } catch (e) { log('Không lưu được khảo sát ACS:', e.message); }
     if (acsWin && !acsWin.isDestroyed()) acsWin.hide();
-    workerOk = false;
     return { calls };
   }
 
@@ -242,10 +262,7 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
   ipcMain.handle('acs-open', (e, a) => {
     if (!fromMain(e)) return false;
     const id = String((a && a.caseId) || '');
-    const w = ensureWin();
-    w.show(); w.focus();
-    w.loadURL(/^\d+$/.test(id) ? `${BASE}/cs-case/${id}` : BASE + '/').catch(() => {});
-    workerOk = false;
+    hienTrang(/^\d+$/.test(id) ? `${BASE}/cs-case/${id}` : BASE + '/');
     return true;
   });
   ipcMain.handle('acs-survey-start', async (e) => {
@@ -259,6 +276,6 @@ module.exports = function setupAcs({ BrowserWindow, ipcMain, session, ICON, getW
     image,                                        // ảnh trong case (chỉ GET, chỉ image/*)
     shrink,
     status,
-    shutdown() { quitting = true; try { if (acsWin && !acsWin.isDestroyed()) acsWin.destroy(); } catch { /* bỏ qua */ } },
+    shutdown() { quitting = true; for (const w of [acsWin, viecWin]) { try { if (w && !w.isDestroyed()) w.destroy(); } catch { /* bỏ qua */ } } },
   };
 };

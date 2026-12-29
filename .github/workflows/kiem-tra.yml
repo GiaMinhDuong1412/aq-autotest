@@ -45,6 +45,10 @@ jobs:
           npm version "0.0.${GITHUB_RUN_NUMBER}" --no-git-tag-version --allow-same-version
           npm install --no-audit --no-fund
           npx electron-builder --win --x64 --publish never
+      - name: Thử cửa sổ ACS (ACS giả)
+        working-directory: desktop
+        run: npx electron thu-acs.js
+        timeout-minutes: 3
       - name: Chạy thử (--smoke)
         shell: pwsh
         run: |
