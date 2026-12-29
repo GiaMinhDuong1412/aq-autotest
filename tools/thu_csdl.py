@@ -2,7 +2,7 @@
 """Thử đối chiếu số liệu web với CSDL test (kit/aqrun.py: DoiChieu, dc_so, csdl_ok, csdl_chay).
   python tools/thu_csdl.py             so sánh + chọn điều kiện + (có Playwright) trang giả gọi API, CSDL = SQLite
   python tools/thu_csdl.py --windows   chạy PowerShell + SqlClient thật trên SQL Server LocalDB (CI Windows)"""
-import http.server, json, os, sqlite3, subprocess, sys, tempfile, threading, types
+import http.server, json, os, re, sqlite3, subprocess, sys, tempfile, threading, types
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -195,10 +195,10 @@ def windows():
     dung("--csdl-thu nối được, báo tài khoản có quyền ghi", a["ok"] and a["ghi"], a)
     a = thu({"server": may, "db": db, "user": "khong_co", "mk": "Sai-123"})
     dung("tài khoản SQL sai → câu báo dễ hiểu", not a["ok"] and "Sai tài khoản" in a["loi"] and "Sai-123" not in a["loi"], a)
-    a = thu({"server": may, "db": "KHONG_CO_DB", "win": True})
-    dung("sai tên CSDL", not a["ok"] and "không vào được CSDL" in a["loi"], a)
+    ds = [thu({"server": may, "db": "KHONG_CO_DB", "win": True}) for _ in range(5)]          # 29/12: từng có lúc báo nhầm "không tới được máy chủ" khi máy chậm
+    dung("sai tên CSDL (5 lần)", all(not a["ok"] and "không vào được CSDL" in a["loi"] for a in ds), ds)
     a = thu({"server": "127.0.0.1,14999", "db": db, "win": True})
-    dung("không tới được máy chủ", not a["ok"] and "Không tới được máy chủ" in a["loi"], a)
+    dung("không tới được máy chủ", not a["ok"] and re.search("Không tới được máy chủ|không trả lời kịp", a["loi"]), a)
     # tài khoản SQL chỉ đọc (cách khuyên dùng): nối được, không báo quyền ghi, đọc được, ghi bị SQL Server từ chối
     chay = lambda t: ps("$ErrorActionPreference='Stop';$c=New-Object Data.SqlClient.SqlConnection 'Server=%s;Integrated Security=true';$c.Open();foreach($q in @(%s)){$m=$c.CreateCommand();$m.CommandText=$q;[void]$m.ExecuteNonQuery()};$c.Close()" % (may, ",".join("'" + x.replace("'", "''") + "'" for x in t)))      # noqa: E731
     p = chay(["CREATE LOGIN [aq_thu_doc] WITH PASSWORD = N'Thu;\"x y''-%d', CHECK_POLICY = OFF" % os.getpid(), "USE " + db, "CREATE USER [aq_thu_doc] FOR LOGIN [aq_thu_doc]", "ALTER ROLE [db_datareader] ADD MEMBER [aq_thu_doc]", "ALTER ROLE [db_denydatawriter] ADD MEMBER [aq_thu_doc]"])

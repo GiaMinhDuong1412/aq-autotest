@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-02"
+KIT_VERSION = "2026.12.29-03"
 from pathlib import Path
 
 
@@ -2988,7 +2988,7 @@ CSDL_PS = r"""$ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object Text.UTF8Encoding $false
 $j=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))|ConvertFrom-Json
 $b=New-Object Data.SqlClient.SqlConnectionStringBuilder
-$b['Data Source']=$j.server;$b['Initial Catalog']=$j.db;$b['Connect Timeout']=10;$b['ApplicationIntent']='ReadOnly';$b['Application Name']='AQ Autotest'
+$b['Data Source']=$j.server;$b['Initial Catalog']=$j.db;$b['Connect Timeout']=$j.cho;$b['ApplicationIntent']='ReadOnly';$b['Application Name']='AQ Autotest'
 if($j.win){$b['Integrated Security']=$true}
 $c=New-Object Data.SqlClient.SqlConnection $b.ConnectionString
 if(-not $j.win){$k=New-Object Security.SecureString;foreach($x in $j.mk.ToCharArray()){$k.AppendChar($x)};$k.MakeReadOnly();$c.Credential=New-Object Data.SqlClient.SqlCredential($j.user,$k)}
@@ -3037,15 +3037,15 @@ def csdl_mk(cf, mk=None):
     return mk
 
 
-def csdl_chay(cf, mk, cau):
+def csdl_chay(cf, mk, cau, cho=10):
     """Chạy các câu SELECT qua PowerShell + SqlClient có sẵn của Windows (không cài thêm gì). cau = [(sql, [(tên, giá trị)])]
     → [{cot, dong, loi}]. Mật khẩu đi qua stdin, không nằm trên dòng lệnh; giao dịch luôn ROLLBACK."""
     import subprocess
     exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
-    vao = base64.b64encode(json.dumps({"server": cf["server"], "db": cf["db"], "user": cf.get("user") or "", "win": bool(cf.get("win")), "mk": mk or "",
+    vao = base64.b64encode(json.dumps({"server": cf["server"], "db": cf["db"], "user": cf.get("user") or "", "win": bool(cf.get("win")), "mk": mk or "", "cho": cho,
                                        "cau": [{"sql": q, "ts": [[a, str(b)] for a, b in t]} for q, t in cau]}, ensure_ascii=False).encode("utf-8"))
     p = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", CSDL_PS], input=vao, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                       timeout=30 + 20 * len(cau), creationflags=0x08000000 if os.name == "nt" else 0)
+                       timeout=20 + cho + 20 * len(cau), creationflags=0x08000000 if os.name == "nt" else 0)
     try:
         t = base64.b64decode(p.stdout.strip(), validate=True).decode("utf-8")
     except ValueError:
@@ -3058,8 +3058,12 @@ def csdl_chay(cf, mk, cau):
             raise RuntimeError("Sai tài khoản hoặc mật khẩu SQL")
         if so in ("4060", "916"):
             raise RuntimeError("Tài khoản này không vào được CSDL %s (sai tên hoặc chưa được cấp quyền)" % cf["db"])
-        if so in ("-2", "-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
-            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"])
+        if so == "-2" and cho < 30:                      # hết giờ chờ: máy chủ có thể chỉ đang chậm (vừa bật, vừa nối VPN) – chờ lâu hơn một lần
+            return csdl_chay(cf, mk, cau, 30)
+        if so == "-2":
+            raise RuntimeError("Máy chủ SQL %s không trả lời kịp (đang chậm, chưa mở cổng, hoặc cần VPN) – mã -2" % cf["server"])
+        if so in ("-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
+            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN) – mã %s" % (cf["server"], so))
         raise RuntimeError(chu.strip()[:240])
     out = []
     for x in t.split("\x1d")[1:]:
