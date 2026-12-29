@@ -15,10 +15,11 @@ Edusoft, phụ đề từng bước, video <MODULE>_<STT>_<tên menu>.mp4 trong 
 Kịch bản video (trang Video HDSD của console, "kind": "video"): mỗi bước có chú thích (caps), lời thoại (voice – đọc
 bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (secs); lệnh slide: / point: / rec_pause / rec_resume;
 "noEdusoft": true = video chỉ trên web / slide, không mở Edusoft.
+"kind": "release" = máy kiểm tra menu của bảng phân công release (class KiemMenu): mỗi bước một menu, chỉ mở – xem lỗi – chụp – tắt.
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-03"
+KIT_VERSION = "2026.12.29-04"
 from pathlib import Path
 
 
@@ -5144,6 +5145,11 @@ class Run:
                 if truoc is not None:
                     self.steps[i].update(res="skip", note="Chưa test – bước %d cùng cụm bị lỗi" % (truoc + 1))
                     continue
+                if sc.get("kind") == "release":              # máy kiểm tra menu release: menu nào ra menu đó, không dừng hỏi
+                    km = getattr(self, "km", None) or KiemMenu(self)
+                    self.km = km
+                    km.chay(i, text, acts, self.steps[i])
+                    continue
                 r = self.run_block("step", i, "Bước %d" % (i + 1), text, acts, self.steps[i])
                 if cum.co:
                     if r == "bad" and CFG.get("stopOnError", True) or self.halt:
@@ -5191,10 +5197,12 @@ class Run:
         status = "fail" if "bad" in res else ("pass" if main_res and all(x == "ok" for x in main_res) else "blocked")
         lines = []
         if status == "blocked":                        # dừng giữa chừng / bỏ qua bước: nêu bước đầu tiên chưa đạt
-            for i, st in enumerate(self.steps):
+            for i, st in enumerate([] if sc.get("kind") == "release" else self.steps):
                 if st["res"] != "ok":
                     lines.append("Dừng ở bước %d: %s" % (i + 1, st.get("note") or "chưa chạy"))
                     break
+        if sc.get("kind") == "release":
+            lines.append("Máy kiểm tra %d menu: %d không lỗi, %d có lỗi, %d cần xem lại" % (len(self.steps), res.count("ok"), res.count("bad"), sum(1 for x in self.steps if x.get("xem"))))
         for b in self.bugs:
             lab = ("Bước %d" if b["kind"] == "step" else "Luồng A%d") % (b["stepIndex"] + 1)
             lines.append(lab + " — " + ("Lỗi EX" + (" (menu code %s)" % b.get("menuCode") if b.get("menuCode") else "") + ": " + (b.get("exDetail", "").split("\n")[0][:160]) if b["type"] == "ex" else "Lỗi chức năng: " + b.get("actualData", "")[:160]))
@@ -5205,6 +5213,8 @@ class Run:
                    path=self.es.exe, version=getattr(self, "web_ban", "") or self.es.version or CFG.get("version", ""), status=status, startedAt=self.started, finishedAt=now_iso(),
                    steps=self.steps, alts=self.alts, process="\n".join(self.log), actual="\n".join(lines + ([self.summary()] if self.summary() else [])) if lines else (("Tất cả bước đạt. " if status == "pass" else "") + self.summary()),
                    video=self.video, videoFile=self.video_file, bugs=self.bugs, release=sc.get("release") or CFG.get("release"), dumps=self.dumps, vars=self.vars, kitVersion=KIT_VERSION)
+        if sc.get("kind") == "release":
+            out["stepTexts"] = sc.get("steps")
         (self.dir / "result.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), "utf-8")
         try:
             write_excel(out, self.dir, sc)
@@ -5755,6 +5765,265 @@ class Cum:
 
     def bi_chan(self, i, ds):
         return ds.get(self.so(i), ds.get(0)) if self.co else None
+
+
+# ---------------------------------------------------------------- máy kiểm tra menu release (kịch bản kind = "release")
+# Mỗi bước = một menu của bảng phân công: mở màn hình, chờ xong, xem có lỗi EX / thông báo không, chụp ảnh, tắt màn hình.
+# Chỉ mở và xem, không thêm / sửa / xóa. Kết quả: ok = mở được, không lỗi · bad = có lỗi · skip + xem = người test cần xem lại.
+MENU_LOI = re.compile(r"object reference not set|unhandled exception|\bat system\.[a-z]|stack ?trace|ora-\d{5}|invalid (column|object) name", re.I)
+MENU_CHO = re.compile(r"^.{0,40}(đang (tải|xử lý|nạp|lấy|mở)|vui lòng (chờ|đợi)|please wait|loading)", re.I | re.S)
+MENU_KHONG_MO = re.compile(r"^(đăng xuất|thoát|thoát khỏi chương trình|exit|log ?out|đổi mật khẩu)$", re.I)
+WEB_LOI_TRANG = re.compile(r"đã xảy ra lỗi|có lỗi xảy ra|lỗi hệ thống|internal server error|service unavailable|bad gateway|không tìm thấy trang|page not found", re.I)
+
+
+class XemLai(Exception):
+    """Máy không kết luận được menu này – để người test xem."""
+
+
+class LoiMenu(Exception):
+    """Phần mềm báo lỗi khi mở menu (khác với trục trặc của bộ test)."""
+
+
+def ten_gan(a, b):
+    """Tên màn hình mở ra có phải tên menu không: trùng, chứa nhau, hoặc chung ít nhất 60% số từ của tên ngắn hơn."""
+    a, b = fold(a), fold(b)
+    x, y = set(re.findall(r"\w+", a)), set(re.findall(r"\w+", b))
+    if not x or not y:
+        return False
+    return a in b or b in a or len(x & y) >= 0.6 * min(len(x), len(y))
+
+
+class KiemMenu:
+    def __init__(self, run):
+        self.r, self.es = run, run.es
+        self.loi_js, self.loi_api = [], []
+        self.web_hong = self.ed_hong = ""
+        self.vai_hong = {}
+
+    # --- Edusoft
+    def the(self):
+        """Tab đang mở + phần tử của cửa sổ chính (một lần quét)."""
+        main = self.es.main
+        nodes = uia_scan(main)
+        if nodes is None:
+            nodes = []
+            for e in main.descendants():
+                try:
+                    i = e.element_info
+                    nodes.append(Node(None, i.control_type, nfc(e.window_text() or ""), i.automation_id or "", "", (0, 0, 0, 0), False, "", True))
+                except Exception:
+                    continue
+        return [n.name for n in nodes if n.ct == "TabItem" and n.name], nodes
+
+    def don(self, ten, truoc_tab, truoc_cs):
+        """Tắt những gì menu vừa mở: hộp thông báo, form con (lệnh đóng cửa sổ, hỏi lưu → Không), tab màn hình (nút X)."""
+        es = self.es
+        es.keep_open()
+        es.close_dialogs(5)
+        for d in es.new_windows(truoc_cs):
+            try:
+                Desktop(backend="win32").window(handle=d.handle).wrapper_object().close()
+                time.sleep(0.8)
+            except Exception:
+                pass
+        for d in es.new_windows(truoc_cs):
+            no = es.dialog_button(d, ("không", "no"))
+            if no is not None:
+                es.press(no)
+        thu = set()
+        for _ in range(4):                                  # tab của màn hình có nút X; tab con bên trong màn hình thì không
+            moi = [t for t in self.moi(truoc_tab, self.the()[0]) if t not in thu]
+            if not moi:
+                return
+            t = next((x for x in moi if ten_gan(ten, x)), moi[0])
+            thu.add(t)
+            try:
+                es.snap = es.handles()
+                es.close_screen(t, timeout=2)
+                time.sleep(1)
+                for d in es.new_windows(es.snap):           # "Dữ liệu đã thay đổi, lưu không?" → Không
+                    no = es.dialog_button(d, ("không", "no"))
+                    if no is not None:
+                        es.press(no)
+            except DungTest:
+                raise
+            except Exception:
+                continue
+
+    @staticmethod
+    def moi(truoc, sau):
+        ra = list(sau)
+        for t in truoc:
+            if t in ra:
+                ra.remove(t)
+        return ra
+
+    def cho(self, cs0, t0):
+        """Chờ màn hình mở xong (tối đa 90 giây), kể cả khi Edusoft đang hiện khung "Đang tải / Vui lòng chờ". → số giây"""
+        while True:
+            t = self.es.wait_idle(timeout=90)
+            if time.time() - t0 > 90 or not self.es.alive() or not any(MENU_CHO.search(self.es.dialog_text(d)) for d in self.es.new_windows(cs0)):
+                return t - t0
+            xem_dung()
+            time.sleep(1)
+
+    def edusoft(self, i, path, rec):
+        es, r = self.es, self.r
+        ten = (menu_segs(path) or [path])[-1]
+        if MENU_KHONG_MO.search(ten):
+            raise XemLai("Máy không tự mở menu này")
+        if not es.alive():
+            if self.ed_hong or not getattr(r, "dang_nhap_lai", None):
+                raise XemLai(self.ed_hong or "Edusoft đã tắt")
+            r.say("Edusoft đã tắt – mở lại và đăng nhập")
+            try:
+                r.dang_nhap_lai()
+            except DungTest:
+                raise
+            except Exception as e:
+                self.ed_hong = "Edusoft đã tắt, mở lại không được: " + str(e)[:200]
+                raise XemLai(self.ed_hong)
+        tab0, _ = self.the()
+        cs0 = es.handles()
+        t0 = time.time()
+        try:
+            try:
+                es.open_menu(path, settle=False)
+            except LookupError as e:
+                raise XemLai("Không thấy menu này trên bản đang test (menu bị ẩn, đổi tên hoặc tài khoản test không có quyền). " + str(e)[:160])
+            giay = self.cho(cs0, t0)
+            if not es.alive():
+                raise LoiMenu("Edusoft tự tắt khi mở menu này")
+            for d in es.new_windows(cs0):
+                loai, chu = es.dialog_info(d)
+                if loai == "error" or EX_PAT.search(chu):
+                    r.shot_into([], "menu-%d-loi" % (i + 1))
+                    if r.check_ex(rec, "Menu %d" % (i + 1), "step", i, path):
+                        rec["note"] += ": " + re.sub(r"\s+", " ", chu)[:260]
+                        return
+            tab1, nodes = self.the()
+            cs = es.new_windows(cs0)
+            r.shot_into([], "menu-%d" % (i + 1))
+            for n in nodes:
+                if MENU_LOI.search(n.name) or MENU_LOI.search(n.val or ""):
+                    raise LoiMenu("Màn hình hiện chữ lỗi: " + re.sub(r"\s+", " ", (n.name if MENU_LOI.search(n.name) else n.val))[:260])
+            for d in cs:
+                loai, chu = es.dialog_info(d)
+                if loai == "msg" or not es.is_form(d):
+                    raise XemLai("Mở menu thì hiện thông báo: " + re.sub(r"\s+", " ", chu)[:260])
+            ten_mo = self.moi(tab0, tab1) + [nfc(d.window_text() or "") for d in cs]
+            if not ten_mo:
+                raise XemLai("Bấm menu xong không thấy màn hình nào mở ra")
+            if not any(ten_gan(ten, t) for t in ten_mo):
+                raise XemLai("Màn hình mở ra tên \"%s\", khác tên menu" % ten_mo[0][:80])
+            dem = lambda *c: sum(1 for n in nodes if n.ct in c and not n.off)
+            rec["res"] = "ok"
+            rec["note"] = "Mở được sau %.1f giây, không báo lỗi%s" % (giay, " · mở lâu, nên xem lại tốc độ" if giay > 10 else "")
+            r.say("   %d ô nhập, %d nút, %d ô lưới" % (dem("Edit", "ComboBox"), dem("Button"), dem("DataItem")))
+        finally:
+            if es.alive():
+                self.don(ten, tab0, cs0)
+
+    # --- Netweb
+    def nghe(self, w):
+        if getattr(w, "_nghe", False):
+            return
+        w._nghe = True
+        w.ctx.on("response", lambda p: p.status >= 500 and w.host_of(p.url) == w.host and self.loi_api.append("%d %s" % (p.status, p.url.split("?")[0].split("/api/")[-1][-80:])))
+        w.page.on("pageerror", lambda e: self.loi_js.append(str(e).splitlines()[0][:200]))
+
+    def web(self, i, acts, rec):
+        r = self.r
+        if self.web_hong:
+            raise XemLai(self.web_hong)
+        ghi = []
+        for a in acts:
+            verb, _, arg = r.expand(a).strip().partition(":")
+            verb, arg = verb.strip().lower(), arg.strip()
+            if verb == "web_login":
+                if arg in self.vai_hong:
+                    raise XemLai(self.vai_hong[arg])
+                if getattr(r, "web_vai", "") != arg:
+                    try:
+                        r.web_verb(verb, arg)
+                    except DungTest:
+                        raise
+                    except Exception as e:
+                        r.web_vai = ""
+                        self.vai_hong[arg] = "Chưa đăng nhập được web: " + str(e)[:200]
+                        raise XemLai(self.vai_hong[arg])
+                continue
+            if getattr(r, "web", None) and r.web.page:
+                self.nghe(r.web)
+            del self.loi_js[:], self.loi_api[:]
+            t0 = time.time()
+            try:
+                r.web_verb("web", arg)
+            except DungTest:
+                raise
+            except Exception as e:
+                if "đăng nhập" in str(e).lower():
+                    self.web_hong = "Chưa đăng nhập được trang web test: " + str(e)[:200]
+                    raise XemLai(self.web_hong)
+                raise LoiMenu("Không mở được trang: " + str(e).splitlines()[0][:220])
+            w = r.web
+            if not getattr(w, "_nghe", False):              # trang đầu tiên: bắt đầu nghe rồi tải lại để không sót lỗi lúc tải
+                self.nghe(w)
+                w.page.reload(wait_until="domcontentloaded")
+                w.cho_yen()
+            giay = time.time() - t0
+            r.shot_into([], "web-%d" % (i + 1))
+            chu = re.sub(r"\s+", " ", w.page.evaluate("()=>document.body?document.body.innerText:''") or "")
+            m = WEB_LOI_TRANG.search(chu)
+            vai = {"sv": " (sinh viên)", "gv": " (giảng viên)"}.get(getattr(r, "web_vai", ""), "")
+            if self.loi_api or m:
+                raise LoiMenu("Trang %s%s báo lỗi: %s" % (arg, vai, " · ".join(self.loi_api[:3]) or chu[max(0, m.start() - 40):m.end() + 120]))
+            bam = lambda u: (u.split("#", 1) + [""])[1].split("?")[0].strip("/").lower()
+            if arg.startswith("#") and not bam(w.page.url).startswith(bam(arg)):
+                raise XemLai("Mở %s%s thì trang tự chuyển về %s – chức năng đang tắt hoặc tài khoản test không có quyền" % (arg, vai, "#/" + bam(w.page.url)))
+            if len(chu) < 40:
+                raise XemLai("Trang %s%s mở ra trống" % (arg, vai))
+            if self.loi_js:
+                raise XemLai("Trang %s%s mở được nhưng trình duyệt báo lỗi mã: %s" % (arg, vai, self.loi_js[0]))
+            ghi.append("Mở được %s%s sau %.1f giây" % (arg, vai, giay))
+        rec["res"], rec["note"] = "ok", " · ".join(ghi) + ", không báo lỗi"
+
+    def chay(self, i, text, acts, rec):
+        """Một menu. Không bao giờ dừng lại hỏi người test; lỗi ở menu này không ảnh hưởng menu sau."""
+        r = self.r
+        t0 = time.time()
+        CAP.at("step", i, text)
+        r._pending_shots = []
+        try:
+            if not acts:
+                raise XemLai(((r.sc.get("lyDo") or []) + [""] * (i + 1))[i] or "Chưa biết đường dẫn menu này trong danh mục")
+            if str(acts[0]).strip().lower().startswith("menu"):
+                self.edusoft(i, str(acts[0]).partition(":")[2].strip(), rec)
+            else:
+                self.web(i, acts, rec)
+        except DungTest:
+            rec["res"], rec["note"] = "skip", "Người test dừng test tại đây"
+            r.abort = True
+        except XemLai as e:
+            rec.update(res="skip", xem=True, note="Cần xem lại · " + str(e))
+        except Exception as e:
+            if isinstance(e, LoiMenu):
+                rec["res"], rec["note"] = "bad", str(e)
+                r.bugs.append(dict(kind="step", stepIndex=i, stepText=text, type="func", action="Mở menu", expectedData="Màn hình mở được, không báo lỗi",
+                                   actualData=str(e), shots=[]))
+            else:                                               # trục trặc của chính bộ test: không đổ lỗi cho phần mềm
+                rec.update(res="skip", xem=True, note="Cần xem lại · Máy kiểm tra chưa xong: %s" % str(e)[:250])
+        rec["shots"] = (rec["shots"] + r._pending_shots)[:4]
+        if not rec["shots"] and not DUNG.is_set() and acts:
+            s = r.shot("menu-%d" % (i + 1))
+            if s:
+                rec["shots"].append(s)
+        for b in r.bugs:
+            if b["stepIndex"] == i:
+                b["shots"] = list(rec["shots"])
+        rec["at"], rec["sec"] = now_iso(), round(time.time() - t0, 1)
+        r.say("%d. %s: %s — %s" % (i + 1, text, "CẦN XEM LẠI" if rec.get("xem") else {"ok": "KHÔNG LỖI", "bad": "CÓ LỖI"}.get(rec["res"], "BỎ QUA"), rec["note"]))
+        return rec["res"]
 
 
 # ---------------------------------------------------------------- test đăng nhập (CHUNG-001)
@@ -8281,6 +8550,7 @@ def main():
                 continue
             try:
                 r = Run(sc, es)
+                r.dang_nhap_lai = lambda: es.start_and_login(CFG["account"], pw)
                 if not logged and not sc.get("noEdusoft") and not DUNG.is_set():      # vẫn ghi kết quả để console hiện lý do
                     r.abort, r.vi_sao = True, "Chưa chạy: " + (hong or "chưa đăng nhập được Edusoft")
                 summary.append((sc["code"], r.execute()))

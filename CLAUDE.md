@@ -99,6 +99,11 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   `updater.act` chờ `beforeInstall` (async) trước `quitAndInstall`.
   Bản thảo các mẫu cũ: artifact https://claude.ai/artifact/SdGBW2x1oNZLUGFZPxG6VV.
   Bản thảo các mẫu: artifact https://claude.ai/artifact/SdGBW2x1oNZLUGFZPxG6VV.
+- **Test release – máy kiểm tra menu (29/12)**: trang Phân công Edusoft / Netweb, nút "Máy kiểm tra menu" (`rlMayRun`): menu được chia cho mình → kịch bản tạm `REL-<phân hệ>` (`kind:'release'`, mỗi menu một bước, tối đa 25 menu / kịch bản,
+  `release:{releaseId,version,round,items}`) → kit `KiemMenu`: mở menu, xem lỗi EX / thông báo, chụp ảnh, tắt màn hình; **chỉ mở và xem, không nhập / lưu**, không hỏi người test. Web: `RL_WEB` (tên menu → trang), nghe HTTP ≥ 500 và lỗi JS.
+  Kết quả `importRun` → `rlMayNhan` tick `r<lần>.res`: `x` Không lỗi, `o` Có lỗi (ghi vào trang Lỗi), `k` Xem lại (không thấy menu, hiện thông báo, chưa đăng nhập…); `may` = kết quả máy, `auto:true` = máy tick chưa ai xác nhận. **Người đã tick thì máy không sửa.**
+  `update()` trên app chỉ gộp trường cấp 1 → ghi `r<lần>` luôn qua `rlUpdateItem` / `rlGhiR` (ghép trọn `r<lần>`), gửi thiếu là mất người phân công. Nhập phân công: chọn thẳng file Excel (sheet Menu_NEW), mặc định không lấy kết quả cũ. File phân công thật có tên người → **không** commit.
+  Thử: `python tools/thu_release.py` (trang + server + kit thật, Edusoft / Netweb giả), CI `chay-an-windows` (REL-THU).
 - Trang **Test case ACS** (menu, trước đây "Test sau sửa lỗi"; `page-retest`, khối JS `RT`, collection `retests/c<caseId>-<lần>`): lấy case coder đã xử lý từ ACS theo
   Query của người dùng → giao máy test (máy chạy thử / máy ảo khai báo ở Máy chạy thử) → chạy kịch bản (script: `kitRunReq`, tay: `startRun`,
   lượt chạy gắn phiếu qua `SC.run.retest` / `rtLink`) → duyệt ảnh từng bước → **Đạt**: điền nội dung test vào case; **Không đạt**: mở lại case,
