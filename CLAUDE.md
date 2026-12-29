@@ -115,7 +115,8 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   **Case import / cập nhật theo file Excel**: `kb/Cach-test/Test - Import va cap nhat theo file Excel.md` (Tool Import: Xuất cấu trúc import, giữ 2 dòng đầu, cột vàng bắt buộc, map cột,
   các loại lỗi khi Tiếp tục, ma trận dòng test, 87 menu "theo file" từ catalog); bộ test chưa có lệnh import (đề xuất `xlsx:` / `import:`). Kết nối ACS "cách 2" như app `aq-case-widget`: `desktop/src/acs.js` mở cửa sổ ACS (partition
   `persist:acs`), người dùng tự đăng nhập, app gọi API cùng phiên (`/auth/me`, `/cs/lookups`, `/cs/query`…) qua `aqDesktop.acs.call`
-  (chỉ đường dẫn `/auth/me`, `/cs/…`). Cách ghi kết quả (`settings/acs.write`: method, path `{id}`, tên trường, giá trị) và đường dẫn Query đã lưu
+  (chỉ đường dẫn `/auth/me`, `/cs/…`). **Hai cửa sổ cùng phiên (29/12)**: `acsWin` người dùng thấy (đăng nhập, mở case, khảo sát), `viecWin` ẩn chỉ để gọi API – không gọi API từ `acsWin`
+  (trước dùng chung nên trang `/auth/providers` đè lên trang đăng nhập); thử bằng `desktop/thu-acs.js` (Electron thật + ACS giả, CI `build-app`). Cách ghi kết quả (`settings/acs.write`: method, path `{id}`, tên trường, giá trị) và đường dẫn Query đã lưu
   (`settings/acs.queriesPath`) cấu hình ở tab Thiết lập ACS, có **Khảo sát ACS** ghi lại lời gọi khi người dùng tự thao tác; chỉ ghi thẳng lên ACS
   khi `write.verified` (chưa xác nhận thì chép nội dung + mở case để dán tay). Bản claude.ai/không có app: chỉ xem phiếu.
   **Query của tôi** (`rtNormQ`): nhận người tạo từ các trường `RT_QOWN` (owner, created_by…), cờ `mine/is_owner`, nhóm `mine`/`shared` trong
