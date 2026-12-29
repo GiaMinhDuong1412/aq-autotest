@@ -2019,7 +2019,7 @@ input,select,textarea{font-family:var(--body)}
             <li><b>Khai báo trên console</b>Ở thẻ Edusoft, dán đường dẫn đầy đủ tới <code>Edusoft.NET.exe</code> và nhập tài khoản test, rồi bấm <b>Lưu</b>.<div class="help-note">Lấy đường dẫn nhanh: trong File Explorer giữ <kbd>Shift</kbd>, chuột phải vào file <code>Edusoft.NET.exe</code> → <b>Copy as path</b>, dán vào ô rồi xóa hai dấu ngoặc kép.</div></li>
             <li><b>Tải bộ cài</b>Bấm <b>Tải bộ cài (.zip)</b> rồi giải nén ở đâu cũng được (vd thư mục Tải về). Không chạy thẳng trong file .zip.<div class="help-note">Thư mục cài lấy từ ô <b>Thư mục bộ test trên máy này</b> ở bước 2 (để trống = <code>C:\Users\&lt;tên bạn&gt;\AQ-Autotest</code>). Mỗi máy có thể cài một thư mục khác; <code>cai-dat.bat</code> hỏi lại khi cài, gõ thư mục khác nếu muốn.</div></li>
             <li><b>Chạy cai-dat.bat</b>Bấm đúp <code>cai-dat.bat</code>, chọn <b>Yes</b> khi Windows hỏi quyền admin. Script tự làm:
-              <ul><li>cài Python 3.12 (qua winget) nếu máy chưa có;</li><li>cài thư viện (pywinauto, pillow, keyboard, keyring, openpyxl, obsws-python);</li><li>cài <b>AQ Autotest Agent</b> chạy nền cùng Windows để nhận lệnh chạy từ console;</li><li>chép bộ test vào thư mục cài cố định (thư mục giải nén xoá được);</li><li>đăng ký cầu nối <code>aq-autotest</code> vào Claude app của đúng người đang dùng máy;</li><li>in <b>bảng kiểm tra</b> (Python, thư viện, Edusoft.NET.exe, Agent, cầu nối, Claude app) và lưu ở <code>chan-doan.txt</code>; nếu Claude app cần nạp lại cầu nối thì hỏi và <b>tự khởi động lại Claude app</b> (Enter = đồng ý).</li></ul>
+              <ul><li>cài Python 3.12 (qua winget) nếu máy chưa có;</li><li>cài thư viện (pywinauto, pillow, keyboard, keyring, openpyxl, obsws-python, playwright để test web);</li><li>cài <b>AQ Autotest Agent</b> chạy nền cùng Windows để nhận lệnh chạy từ console;</li><li>chép bộ test vào thư mục cài cố định (thư mục giải nén xoá được);</li><li>đăng ký cầu nối <code>aq-autotest</code> vào Claude app của đúng người đang dùng máy;</li><li>in <b>bảng kiểm tra</b> (Python, thư viện, Edusoft.NET.exe, Agent, cầu nối, Claude app) và lưu ở <code>chan-doan.txt</code>; nếu Claude app cần nạp lại cầu nối thì hỏi và <b>tự khởi động lại Claude app</b> (Enter = đồng ý).</li></ul>
               Thấy dòng <b>Xong.</b> và các dòng <b>[ OK ]</b> là được. Nếu không tự cài được Python: tải từ python.org, khi cài tick <b>Add python.exe to PATH</b>, rồi chạy lại <code>cai-dat.bat</code>.</li>
             <li><b>Kết nối</b>Trong Claude app (vừa được tự mở lại), mở console → <b>Máy chạy thử</b> → <b>Kết nối</b>. Bấm Cho phép khi Claude hỏi. Bước 2 chuyển sang dấu ✓ và hiện thư mục bộ test của máy này.</li>
             <li><b>Chạy test đăng nhập</b>Bấm <b>Chạy test đăng nhập</b>. Sau vài giây cửa sổ đen mở ra. Lần đầu, nhập mật khẩu Edusoft 2 lần (gõ không hiện chữ). Mật khẩu được lưu trong Windows Credential Manager nên lần sau không hỏi lại. Script mở Edusoft, đăng nhập, thử các luồng sai (sai mật khẩu, bỏ trống tên…) rồi đóng Edusoft.</li>
@@ -2512,7 +2512,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-01"
+KIT_VERSION = "2026.12.29-02"
 from pathlib import Path
 
 
@@ -5174,6 +5174,7 @@ class Web:
                     self.ctx = self.br.new_context(viewport=opt["viewport"], locale="vi-VN")
                 else:
                     self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                self.kenh = {"msedge": "Edge", "chrome": "Chrome"}.get(c.get("channel"), "trình duyệt chỉ định")
                 break
             except Exception as e:
                 loi.append(str(e).splitlines()[0][:120])
@@ -9253,6 +9254,34 @@ def web_mk(host, ma, mk=None):
     return mk
 
 
+WEB_THU = """<!doctype html><meta charset=utf-8><label for=m>Mã sinh viên</label><input id=m><button onclick="kq.textContent='Đã tìm '+m.value">Tìm</button><p id=kq></p>"""
+
+
+def web_kiem():
+    """Kiểm tra phần test web đã cài đủ: mở Edge / Chrome ẩn, gõ – bấm – đọc trên một trang giả nằm sẵn trong bộ test (không vào mạng). → (được không, chi tiết)"""
+    w, cu = Web("http://127.0.0.1/", rieng=True), os.environ.get("AQ_WEB_AN")
+    os.environ["AQ_WEB_AN"] = "1"
+    try:
+        w.start()
+        w.page.set_content(WEB_THU)
+        w.page.get_by_label("Mã sinh viên").fill("TEST_01")
+        w.page.get_by_role("button", name="Tìm").click()
+        kq = w.page.inner_text("#kq")
+        if kq != "Đã tìm TEST_01":
+            return False, "mở được trình duyệt nhưng thao tác thử sai: " + kq[:60]
+        return True, "%s %s – gõ, bấm, đọc trang thử được" % (w.kenh, w.br.version)
+    except Exception as e:
+        return False, (str(e).splitlines() or [type(e).__name__])[0][:200]
+    finally:
+        os.environ.pop("AQ_WEB_AN")
+        if cu is not None:
+            os.environ["AQ_WEB_AN"] = cu
+        try:
+            w.dong()
+        except Exception:
+            pass
+
+
 def web_dang_nhap():
     """aqrun.py --web-dang-nhap: kiểm tra đăng nhập Netweb. Nhận JSON qua stdin {url, tk:[{vai, ma, mk}]} (mật khẩu không nằm trên dòng lệnh),
     in tiến độ "TD <chữ>" và một dòng "KQ <json>" {vai: {ok, loi, ly_do, trang, anh}}. Đăng nhập được thì nhớ mật khẩu để test web tự dùng."""
@@ -9267,7 +9296,8 @@ def web_dang_nhap():
         ten = "sinh viên" if vai == "sv" else "giảng viên"
         w, d = Web(a.get("url"), rieng=True), {}
         try:
-            td("Mở trình duyệt – tài khoản %s" % ten)
+            import importlib.util
+            td("Mở trình duyệt – tài khoản %s" % ten if importlib.util.find_spec("playwright") else "Lần đầu dùng: đang cài thư viện test web (khoảng 1 phút)")
             w.start()
             w.mo("")
             td("Đang đăng nhập %s %s" % (ten, ma))
@@ -9405,6 +9435,8 @@ def diagnose():
     exe = CFG.get("exe") or ""
     add("ok" if exe and Path(exe).exists() else "fail", "Edusoft.NET.exe",
         exe if exe and Path(exe).exists() else (exe or "chưa khai báo") + " – không thấy file; sửa đường dẫn ở bước 1 trên console rồi bấm Lưu")
+    web_ok, web_ct = web_kiem()
+    add("ok" if web_ok else "warn", "Test web (Playwright + Edge / Chrome)", web_ct)
     ff = ffmpeg_exe()
     add("ok" if ff else "warn", "ffmpeg (quay video hướng dẫn)", ff or "chưa có – chỉ cần khi quay video; bộ test tự cài bằng winget lần đầu quay")
     add("ok" if agent_running() else "warn", "AQ Autotest Agent",
@@ -10939,6 +10971,8 @@ if errorlevel 1 (
   if not defined AUTO pause
   exit /b 1
 )
+rem Test web: khong cai duoc thi van dung duoc phan Edusoft, bang kiem tra cuoi se bao
+if defined AUTO ("%PY%" -m pip install --upgrade playwright >>"%K%cai-dat.log" 2>&1) else "%PY%" -m pip install --upgrade playwright
 set "PYW=%PY:python.exe=pythonw.exe%"
 if not exist "%PYW%" set "PYW=%PY%"
 
@@ -15996,7 +16030,7 @@ if(typeof module!=='undefined')module.exports=PLAN;
   function kitRelFor(it){var rel=rlCur();if(!rel||!KIT.rel)return null;
     var ri=RL.items.filter(function(r){return linkedScen(r).some(function(s){return s.id===it.id;});})[0];
     return ri?{releaseId:rel.id,version:rel.version,round:RL.round,itemId:ri.id}:null;}
-  var KITVER='2026.12.29-01';
+  var KITVER='2026.12.29-02';
   function kitCfg(r){return {exe:r.path,account:r.account||'admindh',runnerId:SC.me||null,machine:r.machine||'',env:r.env||'',version:DEFAULT_VERSION,stopOnError:true,
     demo:KIT.video.on?{stepDelay:2.5,typePause:0.12,actionDelay:1}:{stepDelay:1,typePause:0.03,actionDelay:0.3},loginNegatives:true,closeAfter:true,openResults:true,chayNen:r.chayNen===false?false:null,webTk:kitWebTk(r),obs:{enabled:!!KIT.obs,host:'localhost',port:4455},
     video:{enabled:!!KIT.video.on,module:(KIT.video.module||'').trim(),dir:(KIT.video.dir||'').trim(),voice:!!KIT.video.voice,autoInstall:true},

@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-01"
+KIT_VERSION = "2026.12.29-02"
 from pathlib import Path
 
 
@@ -2680,6 +2680,7 @@ class Web:
                     self.ctx = self.br.new_context(viewport=opt["viewport"], locale="vi-VN")
                 else:
                     self.ctx = self.pw.chromium.launch_persistent_context(str(BASE / "web-ho-so"), **opt, **c)
+                self.kenh = {"msedge": "Edge", "chrome": "Chrome"}.get(c.get("channel"), "trình duyệt chỉ định")
                 break
             except Exception as e:
                 loi.append(str(e).splitlines()[0][:120])
@@ -6759,6 +6760,34 @@ def web_mk(host, ma, mk=None):
     return mk
 
 
+WEB_THU = """<!doctype html><meta charset=utf-8><label for=m>Mã sinh viên</label><input id=m><button onclick="kq.textContent='Đã tìm '+m.value">Tìm</button><p id=kq></p>"""
+
+
+def web_kiem():
+    """Kiểm tra phần test web đã cài đủ: mở Edge / Chrome ẩn, gõ – bấm – đọc trên một trang giả nằm sẵn trong bộ test (không vào mạng). → (được không, chi tiết)"""
+    w, cu = Web("http://127.0.0.1/", rieng=True), os.environ.get("AQ_WEB_AN")
+    os.environ["AQ_WEB_AN"] = "1"
+    try:
+        w.start()
+        w.page.set_content(WEB_THU)
+        w.page.get_by_label("Mã sinh viên").fill("TEST_01")
+        w.page.get_by_role("button", name="Tìm").click()
+        kq = w.page.inner_text("#kq")
+        if kq != "Đã tìm TEST_01":
+            return False, "mở được trình duyệt nhưng thao tác thử sai: " + kq[:60]
+        return True, "%s %s – gõ, bấm, đọc trang thử được" % (w.kenh, w.br.version)
+    except Exception as e:
+        return False, (str(e).splitlines() or [type(e).__name__])[0][:200]
+    finally:
+        os.environ.pop("AQ_WEB_AN")
+        if cu is not None:
+            os.environ["AQ_WEB_AN"] = cu
+        try:
+            w.dong()
+        except Exception:
+            pass
+
+
 def web_dang_nhap():
     """aqrun.py --web-dang-nhap: kiểm tra đăng nhập Netweb. Nhận JSON qua stdin {url, tk:[{vai, ma, mk}]} (mật khẩu không nằm trên dòng lệnh),
     in tiến độ "TD <chữ>" và một dòng "KQ <json>" {vai: {ok, loi, ly_do, trang, anh}}. Đăng nhập được thì nhớ mật khẩu để test web tự dùng."""
@@ -6773,7 +6802,8 @@ def web_dang_nhap():
         ten = "sinh viên" if vai == "sv" else "giảng viên"
         w, d = Web(a.get("url"), rieng=True), {}
         try:
-            td("Mở trình duyệt – tài khoản %s" % ten)
+            import importlib.util
+            td("Mở trình duyệt – tài khoản %s" % ten if importlib.util.find_spec("playwright") else "Lần đầu dùng: đang cài thư viện test web (khoảng 1 phút)")
             w.start()
             w.mo("")
             td("Đang đăng nhập %s %s" % (ten, ma))
@@ -6911,6 +6941,8 @@ def diagnose():
     exe = CFG.get("exe") or ""
     add("ok" if exe and Path(exe).exists() else "fail", "Edusoft.NET.exe",
         exe if exe and Path(exe).exists() else (exe or "chưa khai báo") + " – không thấy file; sửa đường dẫn ở bước 1 trên console rồi bấm Lưu")
+    web_ok, web_ct = web_kiem()
+    add("ok" if web_ok else "warn", "Test web (Playwright + Edge / Chrome)", web_ct)
     ff = ffmpeg_exe()
     add("ok" if ff else "warn", "ffmpeg (quay video hướng dẫn)", ff or "chưa có – chỉ cần khi quay video; bộ test tự cài bằng winget lần đầu quay")
     add("ok" if agent_running() else "warn", "AQ Autotest Agent",

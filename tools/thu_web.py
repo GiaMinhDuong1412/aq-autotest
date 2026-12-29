@@ -13,10 +13,11 @@ try:
     import playwright  # noqa: F401
 except ImportError:
     print("Bỏ qua thử test web (máy này chưa có Playwright)")
-    sys.exit(0)
+    sys.exit(1 if "--bat-buoc" in sys.argv else 0)          # CI Windows: thiếu là lỗi, không được bỏ qua
 if not os.environ.get("AQ_BROWSER") and Path("/opt/pw-browsers/chromium").exists():
     os.environ["AQ_BROWSER"] = "/opt/pw-browsers/chromium"
-os.environ["AQ_WEB_AN"] = "1"
+if not os.environ.get("AQ_WEB_HIEN"):                # AQ_WEB_HIEN=1: mở cửa sổ trình duyệt thật để xem
+    os.environ["AQ_WEB_AN"] = "1"
 for m in ("pywinauto", "pywinauto.timings", "PIL"):
     sys.modules.setdefault(m, types.ModuleType(m))
 sys.modules["pywinauto"].Application = sys.modules["pywinauto"].Desktop = object
@@ -119,7 +120,7 @@ def main():
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     goc = "http://127.0.0.1:%d/" % srv.server_address[1]
     loi, hoi = [], []
-    phan = sys.argv[1] if len(sys.argv) > 1 else ""                     # thao-tac | dang-nhap; không ghi thì chạy cả hai cùng lúc
+    phan = next((x for x in sys.argv[1:] if not x.startswith("--")), "")                     # thao-tac | dang-nhap; không ghi thì chạy cả hai cùng lúc
     if not phan:
         import subprocess
         ps = [subprocess.Popen([sys.executable, __file__, x]) for x in ("thao-tac", "dang-nhap")]
@@ -131,6 +132,10 @@ def main():
         return bao(loi, "đăng nhập")
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         aqrun.BASE = Path(tmp)
+        ok, ct = aqrun.web_kiem()                            # bước tự kiểm của bộ cài
+        print("Tự kiểm bộ cài:", ct)
+        if not ok:
+            loi.append("tự kiểm bộ cài: " + ct)
         r = aqrun.Run.__new__(aqrun.Run)
         r.sc, r.dir, r._pending_shots, r.say = {"code": "THU", "webUrl": goc}, Path(tmp), [], print
 
