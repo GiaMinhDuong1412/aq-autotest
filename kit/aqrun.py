@@ -18,7 +18,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.28-04"
+KIT_VERSION = "2026.12.29-01"
 from pathlib import Path
 
 
@@ -75,7 +75,7 @@ try:
     from pywinauto.timings import TimeoutError as PwTimeout
     from PIL import ImageGrab
 except Exception:  # pragma: no cover
-    if not {"--chan-doan", "--cap-nhat", "--web-dang-nhap"} & set(sys.argv):   # kiểm tra / cập nhật vẫn chạy được khi thiếu thư viện
+    if not {"--chan-doan", "--cap-nhat", "--web-dang-nhap", "--csdl-thu"} & set(sys.argv):   # kiểm tra / cập nhật vẫn chạy được khi thiếu thư viện
         print("Thiếu thư viện. Hãy chạy cai-dat.bat trước (cài pywinauto, pillow, keyboard, keyring).")
         con_show(True)
         input("Nhấn Enter để thoát…")
@@ -2646,7 +2646,7 @@ class Web:
         self.rieng = self.sach = rieng           # True = phiên sạch (kiểm tra đăng nhập), không dùng hồ sơ web-ho-so
         self.goc = str(goc or "").strip()
         self.host = self.host_of(self.goc)
-        self.pw = self.ctx = self.page = self.br = None
+        self.pw = self.ctx = self.page = self.br = self.dc = None
 
     @staticmethod
     def host_of(u):
@@ -2687,6 +2687,13 @@ class Web:
             raise RuntimeError("Không mở được Edge / Chrome để test web: " + " · ".join(loi))
         self.page = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
         self.page.set_default_timeout(15000)
+        if not self.rieng:
+            self.dc = DoiChieu(self.goc)
+            if self.dc.bat:
+                self.ctx.on("request", self.dc.gui)
+                self.ctx.on("response", self.dc.nhan)
+                for e in ("requestfinished", "requestfailed"):
+                    self.ctx.on(e, self.dc.xong)
 
     def cho_yen(self, giay=12):
         """Chờ trang tải xong: hết yêu cầu mạng (tối đa 5 giây), hết vòng xoay chờ."""
@@ -2694,6 +2701,11 @@ class Web:
             self.page.wait_for_load_state("networkidle", timeout=5000)
         except Exception:
             pass
+        self._cho_quay(giay)
+        if self.dc:
+            self.dc.doc()
+
+    def _cho_quay(self, giay):
         han = time.time() + giay
         while time.time() < han:
             try:
@@ -2970,6 +2982,368 @@ class Web:
         self.pw = self.ctx = self.page = None
 
 
+# ---------------------------------------------------------------- đối chiếu web với CSDL test
+CSDL_PS = r"""$ErrorActionPreference='Stop'
+[Console]::OutputEncoding=New-Object Text.UTF8Encoding $false
+$j=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::In.ReadToEnd().Trim()))|ConvertFrom-Json
+$b=New-Object Data.SqlClient.SqlConnectionStringBuilder
+$b['Data Source']=$j.server;$b['Initial Catalog']=$j.db;$b['Connect Timeout']=10;$b['ApplicationIntent']='ReadOnly';$b['Application Name']='AQ Autotest'
+if($j.win){$b['Integrated Security']=$true}
+$c=New-Object Data.SqlClient.SqlConnection $b.ConnectionString
+if(-not $j.win){$k=New-Object Security.SecureString;foreach($x in $j.mk.ToCharArray()){$k.AppendChar($x)};$k.MakeReadOnly();$c.Credential=New-Object Data.SqlClient.SqlCredential($j.user,$k)}
+$o=New-Object Text.StringBuilder;$inv=[Globalization.CultureInfo]::InvariantCulture
+function Ghi($t){[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($t)))}
+try{$c.Open()}catch{$e=$_.Exception;$n='';while($true){if($e -is [Data.SqlClient.SqlException]){$n=[string]$e.Number;break};if(-not $e.InnerException){break};$e=$e.InnerException};Ghi([string][char]3+$n+' '+$e.Message);exit}
+$t=$c.BeginTransaction([Data.IsolationLevel]::ReadUncommitted)
+foreach($q in $j.cau){
+ [void]$o.Append([char]29)
+ try{
+  $m=$c.CreateCommand();$m.Transaction=$t;$m.CommandText=$q.sql;$m.CommandTimeout=20
+  foreach($p in $q.ts){[void]$m.Parameters.AddWithValue('@'+$p[0],[string]$p[1])}
+  $r=$m.ExecuteReader()
+  try{
+   $n=$r.FieldCount;$h=@();for($i=0;$i -lt $n;$i++){$h+=$r.GetName($i)};[void]$o.Append($h -join [string][char]31)
+   $a=New-Object object[] $n
+   while($r.Read()){[void]$r.GetValues($a);[void]$o.Append([char]30)
+    for($i=0;$i -lt $n;$i++){if($i){[void]$o.Append([char]31)};$v=$a[$i]
+     if($v -is [DBNull]){[void]$o.Append([char]1)}elseif($v -is [DateTime]){[void]$o.Append($v.ToString('s'))}elseif($v -is [byte[]]){[void]$o.Append([char]1)}else{[void]$o.Append([Convert]::ToString($v,$inv))}}}
+  }finally{$r.Close()}
+ }catch{$e=$_.Exception;while($e.InnerException){$e=$e.InnerException};[void]$o.Append([char]2+$e.Message)}
+}
+$t.Rollback();$c.Close();Ghi($o.ToString())
+"""
+CSDL_CAM = re.compile(r"\b(into|exec|execute|insert|update|delete|merge|drop|alter|create|truncate|grant|revoke|deny|declare|set|openrowset|openquery|opendatasource|waitfor|backup|restore|shutdown|dbcc|use|xp_\w*|sp_\w*)\b|;|--", re.I)
+CSDL_TOP = 3000
+
+
+def csdl_ok(sql):
+    """Chỉ một câu SELECT, không có lệnh nào ghi / chạy thủ tục (chuỗi, tên trong [] và chú thích /* */ được bỏ ra trước khi soát)."""
+    t = re.sub(r"N?'(?:''|[^'])*'|\[[^\]]*\]|/\*.*?\*/", " x ", str(sql or ""), flags=re.S)
+    return bool(re.match(r"\s*select\b", t, re.I)) and not CSDL_CAM.search(t)
+
+
+def csdl_mk(cf, mk=None):
+    """Mật khẩu tài khoản SQL trong Windows Credential Manager; mk != None → lưu."""
+    if not keyring:
+        return None
+    k = "AQ-Autotest:csdl:%s/%s" % (cf.get("server", ""), cf.get("db", ""))
+    try:
+        if mk is None:
+            return keyring.get_password(k, cf.get("user") or "")
+        keyring.set_password(k, cf.get("user") or "", mk)
+    except Exception as e:
+        print("(Không dùng được Windows Credential Manager: %s)" % type(e).__name__)
+    return mk
+
+
+def csdl_chay(cf, mk, cau):
+    """Chạy các câu SELECT qua PowerShell + SqlClient có sẵn của Windows (không cài thêm gì). cau = [(sql, [(tên, giá trị)])]
+    → [{cot, dong, loi}]. Mật khẩu đi qua stdin, không nằm trên dòng lệnh; giao dịch luôn ROLLBACK."""
+    import subprocess
+    exe = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    vao = base64.b64encode(json.dumps({"server": cf["server"], "db": cf["db"], "user": cf.get("user") or "", "win": bool(cf.get("win")), "mk": mk or "",
+                                       "cau": [{"sql": q, "ts": [[a, str(b)] for a, b in t]} for q, t in cau]}, ensure_ascii=False).encode("utf-8"))
+    p = subprocess.run([exe, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", CSDL_PS], input=vao, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                       timeout=30 + 20 * len(cau), creationflags=0x08000000 if os.name == "nt" else 0)
+    try:
+        t = base64.b64decode(p.stdout.strip(), validate=True).decode("utf-8")
+    except ValueError:
+        t = ""
+    if not t:
+        raise RuntimeError("Không chạy được trình đọc CSDL (PowerShell): " + (p.stderr.decode("utf-8", "replace").strip().splitlines() or ["không rõ lý do"])[0][:200])
+    if t[0] == "\x03":
+        so, _, chu = t[1:].partition(" ")
+        if so == "18456":
+            raise RuntimeError("Sai tài khoản hoặc mật khẩu SQL")
+        if so in ("4060", "916"):
+            raise RuntimeError("Tài khoản này không vào được CSDL %s (sai tên hoặc chưa được cấp quyền)" % cf["db"])
+        if so in ("-2", "-1", "2", "26", "53", "121", "258", "1225", "10060", "10061", "11001"):
+            raise RuntimeError("Không tới được máy chủ SQL %s (sai tên, chưa mở cổng, hoặc cần VPN)" % cf["server"])
+        raise RuntimeError(chu.strip()[:240])
+    out = []
+    for x in t.split("\x1d")[1:]:
+        if x.startswith("\x02"):
+            out.append({"cot": [], "dong": [], "loi": x[1:].strip()[:240]})
+            continue
+        d = [[None if v == "\x01" else v for v in y.split("\x1f")] for y in x.split("\x1e")]
+        out.append({"cot": d[0], "dong": d[1:], "loi": ""})
+    return out
+
+
+def csdl_thu():
+    """aqrun.py --csdl-thu: thử nối CSDL test. Nhận JSON qua stdin {server, db, user, win, mk}; in "KQ <json>". Nối được thì nhớ mật khẩu (Credential Manager)."""
+    a = json.loads(sys.stdin.readline() or "{}")
+    mk = a.pop("mk", "") or ("" if a.get("win") else csdl_mk(a) or "")
+    try:
+        if not a.get("win") and not mk:
+            raise RuntimeError("Nhập mật khẩu của tài khoản SQL")
+        d = csdl_chay(a, mk, [("SELECT HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','UPDATE') AS u, HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','INSERT') AS i, HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','DELETE') AS d", []),
+                              ("SELECT COUNT(*) AS n FROM sys.tables WHERE name IN ('SDMSV','KToHoc','MKQDK','KDMMH','NDMNV')", []), ("SELECT TOP 1 IDSV FROM SDMSV", [])])
+        if d[1]["loi"] or int(d[1]["dong"][0][0]) < 5:
+            raise RuntimeError("Nối được, nhưng %s không có đủ bảng của Edusoft – kiểm lại tên CSDL và quyền đọc" % a.get("db"))
+        if d[2]["loi"]:
+            raise RuntimeError("Nối được, nhưng tài khoản chưa có quyền đọc bảng: " + d[2]["loi"])
+        kq = {"ok": True, "loi": "", "ghi": "1" in (d[0]["dong"] or [[]])[0]}
+        if not a.get("win"):
+            csdl_mk(a, mk)
+    except Exception as e:
+        kq = {"ok": False, "loi": (str(e).splitlines() or [type(e).__name__])[0].replace(mk or "\0", "***")[:260]}
+    print("KQ " + json.dumps(kq, ensure_ascii=False), flush=True)
+
+
+def dc_gt(v):
+    """Đưa giá trị web / CSDL về cùng dạng để so: số 7.50 = 7.5, ngày 01/12/2026 = 2026-12-01T00:00:00, trống = null."""
+    if v is None:
+        return ""
+    if isinstance(v, bool):
+        return "1" if v else "0"
+    t = re.sub(r"\s+", " ", str(v)).strip()
+    if t.lower() in ("true", "false"):
+        return "1" if t.lower() == "true" else "0"
+    if re.fullmatch(r"[+-]?\d{1,15}(?:[.]\d+)?", t) and not re.match(r"[+-]?0\d", t):
+        x = t.lstrip("+")
+        return (x.rstrip("0").rstrip(".") if "." in x else x) or "0"
+    m = re.fullmatch(r"(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d)\S*)?", t)
+    if m:
+        return "%s-%s-%s" % m.group(1, 2, 3) + ("" if m.group(4) in (None, "00") and m.group(5) in (None, "00") else " %s:%s" % m.group(4, 5))
+    m = re.fullmatch(r"(\d\d?)/(\d\d?)/(\d{4})(?: (\d\d?):(\d\d)\S*)?", t)
+    if m:
+        return "%s-%02d-%02d" % (m.group(3), int(m.group(2)), int(m.group(1))) + ("" if not m.group(4) or int(m.group(4)) + int(m.group(5)) == 0 else " %02d:%s" % (int(m.group(4)), m.group(5)))
+    return t
+
+
+def dc_bang_nhau(a, b):
+    if a == b:
+        return True
+    return bool(re.match(r"\d{4}-\d\d-\d\d", a) and re.match(r"\d{4}-\d\d-\d\d", b) and a[:10] == b[:10] and (len(a) == 10 or len(b) == 10))      # một bên chỉ có ngày
+
+
+def dc_dong(j):
+    """JSON trang nhận → {đường dẫn danh sách: [dòng phẳng]}; dòng con mang theo ô của dòng cha (vd học kỳ của từng môn)."""
+    out = {}
+
+    def di(x, cha, d, sau):
+        if sau > 7 or not isinstance(x, dict):
+            return
+        o = {**cha, **{k: v for k, v in x.items() if not isinstance(v, (dict, list))}}
+        for k, v in x.items():
+            if isinstance(v, dict):
+                di(v, o, d + "." + k, sau + 1)
+            elif isinstance(v, list) and v and isinstance(v[0], dict):
+                for y in v[:CSDL_TOP]:
+                    if isinstance(y, dict):
+                        out.setdefault(d + "." + k, []).append({**o, **{a: b for a, b in y.items() if not isinstance(b, (dict, list))}})
+                        di(y, o, d + "." + k, sau + 1)
+    di(j if isinstance(j, dict) else {"data": j}, {}, "", 0)
+    return out
+
+
+DC_KHOA = re.compile(r"^(id|ma)(?=[_A-Z])|^(id|ma)[a-z]{2,8}$|nhhk|hoc_ky|nam_hoc|so_bao_danh", re.I)
+
+
+def dc_so(web, kq, doi):
+    """So dòng web (JSON) với kết quả SELECT. → {n, khop, lech:[…], thieu:[khoá], cot, an} hoặc None khi không đủ cột chung.
+    Web được phép ÍT dòng hơn CSDL (web lọc thêm theo chỉnh định); điều không được phép là web hiện giá trị khác CSDL."""
+    co = {}
+    for y in web[:50]:
+        for k in y:
+            co.setdefault(k.lower(), k)
+    cap = []                                                   # (vị trí cột SQL, ô JSON)
+    for i, c in enumerate(kq["cot"]):
+        for t in [c] + list(doi.get(c.lower(), [])):
+            k = co.get(t.lower())
+            if k and k not in [b for _, b in cap] and any(y.get(k) not in (None, "") for y in web):
+                cap.append((i, k))
+                break
+    khoa = [x for x in cap if DC_KHOA.search(x[1])]
+    if len(cap) < 2 or not khoa or len(cap) == len(khoa) and len(cap) < 3:
+        return None
+    theo = {}
+    for d in kq["dong"]:
+        theo.setdefault(tuple(dc_gt(d[i]) for i, _ in khoa), []).append(d)
+    out = {"n": len(web), "khop": 0, "lech": [], "thieu": [], "an": 0, "cot": [k for _, k in cap], "csdl": len(kq["dong"])}
+    for y in web:
+        kh = tuple(dc_gt(y.get(k)) for _, k in khoa)
+        ten = ", ".join("%s=%s" % (k, v) for (_, k), v in zip(khoa, kh) if not k.lower().startswith("id")) or ", ".join("%s=%s" % (k, v) for (_, k), v in zip(khoa, kh))
+        tot = None
+        for d in theo.get(kh, []):
+            sai, an = [], 0
+            for i, k in cap:
+                a, b = dc_gt(y.get(k)), dc_gt(d[i])
+                if dc_bang_nhau(a, b) or (b == "" and a in ("0", "-")):
+                    continue
+                if a == "":                                    # web để trống (chưa công bố / không cho xem) – không tính là sai
+                    an += 1
+                else:
+                    sai.append((k, a, b))
+            if tot is None or len(sai) < len(tot[0]):
+                tot = (sai, an)
+            if not sai:
+                break
+        if tot is None:
+            out["thieu"].append(ten)
+        elif tot[0]:
+            out["lech"] += [{"dong": ten, "cot": k, "web": a, "csdl": b} for k, a, b in tot[0]]
+        else:
+            out["khop"] += 1
+            out["an"] += bool(tot[1])
+    return out
+
+
+class DoiChieu:
+    """So số liệu trang web test nhận được (JSON của API) với câu SELECT tương ứng trên CSDL test. Bản đồ API → SELECT (netweb-api.json) và cấu hình
+    CSDL (csdl.json, không có mật khẩu) do người dùng khai báo ở Máy chạy thử › Netweb. Chỉ SELECT, chỉ khi trang test đúng là trang đã khai báo cùng CSDL."""
+
+    def __init__(self, goc):
+        self.cf, self.bd, self.bat, self.vi_sao = {}, {}, False, ""
+        self.q, self.moi, self.id, self.loi, self.dang = [], {}, {}, "", {}
+        try:
+            self.cf = json.loads((BASE / "csdl.json").read_text("utf-8"))
+            if self.cf.get("bat") is False or not (self.cf.get("thu") or {}).get("ok"):
+                return
+            if not self.cung_trang(goc, self.cf.get("web")):
+                self.vi_sao = "CSDL đang khai báo cho %s, không phải trang đang test" % self.cf.get("web")
+                return
+            self.bd = json.loads((BASE / "netweb-api.json").read_text("utf-8"))["api"]
+            self.bat = True
+        except (OSError, ValueError, KeyError):
+            pass
+
+    @staticmethod
+    def goc_web(u):
+        return re.sub(r"/+$", "", re.split(r"[#?]", str(u or "").strip().lower())[0])
+
+    @classmethod
+    def cung_trang(cls, a, b):
+        a, b = cls.goc_web(a), cls.goc_web(b)
+        return bool(a and b) and (a == b or a.startswith(b + "/"))
+
+    def _api(self, url):
+        """Đường dẫn API có câu SELECT trong bản đồ; "" = không phải."""
+        m = re.match(re.escape(self.goc_web(self.cf["web"])) + r"/(api/[^?#]+)", url, re.I)
+        u = m.group(1).lower().rstrip("/") if m else ""
+        return u if (self.bd.get(u) or {}).get("cau") else ""
+
+    def gui(self, rq):
+        if self._api(rq.url):
+            self.dang[rq] = time.time()
+
+    def xong(self, rq):
+        self.dang.pop(rq, None)
+
+    def nhan(self, r):
+        """Sự kiện "có trả lời" của trình duyệt: chỉ nhớ lời gọi API có trong bản đồ (nội dung đọc sau, ở doc())."""
+        try:
+            u = self._api(r.url)
+            if u and r.status == 200:
+                self.q = self.q[-60:] + [(u, r)]
+        except Exception:
+            pass
+
+    def cho(self, page, giay=10):
+        """Chờ các lời gọi API đang chạy trả lời xong (bấm nút xong trang mới gọi API, trễ một nhịp)."""
+        han = time.time() + giay
+        page.wait_for_timeout(300)
+        while self.dang and time.time() < han:
+            xem_dung()
+            page.wait_for_timeout(200)
+        self.dang.clear()
+
+    def doc(self):
+        ds, self.q = self.q, []
+        for u, r in ds:
+            try:
+                j = r.json()
+                try:
+                    gui = json.loads(r.request.post_data or "{}")
+                except ValueError:
+                    gui = {}
+                url = {k.lower(): v for k, v in re.findall(r"[?&]([^=&]+)=([^&#]*)", r.url)}
+                self.moi.pop(u, None)
+                self.moi[u] = {"j": j, "gui": gui if isinstance(gui, dict) else {}, "url": url}
+            except Exception:
+                pass
+
+    def _ts(self, ng, x):
+        """Giá trị tham số; None = chưa biết."""
+        if ng in ("sv", "nv", "user"):
+            return self.id.get("sv" if ng == "sv" else "nv" if ng == "nv" else self.id.get("vai"))
+        if ng.startswith("url:"):
+            v = x["url"].get(ng[4:].lower())
+        else:
+            v = x["gui"]
+            for k in ng.split(":", 1)[1].split("."):
+                v = next((b for a, b in v.items() if a.lower() == k.lower()), None) if isinstance(v, dict) else None
+        return None if v is None or isinstance(v, (dict, list)) or str(v).strip() in ("", "0") else v
+
+    def cau(self, u, x):
+        """Các câu SELECT chạy được cho lời gọi x: bỏ điều kiện chưa biết giá trị (kết quả chỉ nhiều dòng hơn, vẫn so được)."""
+        a, out = self.bd[u], []
+        for q in a["cau"]:
+            dau, _, dk = q["sql"].partition("\nWHERE ")
+            biet = {}
+            for t in set(re.findall(r"@(\w+)", q["sql"])):
+                v = self._ts(a.get("ng", {}).get(t) or ("sv" if t.lower() == "idsv" else "url:" + t), x)
+                if v is not None:
+                    biet[t] = v
+            if set(re.findall(r"@(\w+)", dau)) - set(biet):
+                continue
+            ds = [y for y in dk.split("\n  AND ") if y and not set(re.findall(r"@(\w+)", y)) - set(biet)]
+            loc = any("@" in y for y in ds) or "@" in dau
+            if not loc and len(q.get("bang") or []) > 2:       # không còn điều kiện nào: chỉ đọc danh mục nhỏ, không quét cả CSDL
+                continue
+            sql = re.sub(r"^SELECT TOP \d+ ", "SELECT TOP %d " % CSDL_TOP, dau) + ("\nWHERE " + "\n  AND ".join(ds) if ds else "")
+            if csdl_ok(sql):
+                out.append((sql, [(t, v) for t, v in biet.items() if re.search(r"@%s\b" % t, sql)]))
+        return out
+
+    def chay(self, tk, chi=""):
+        """tk = (mã, mật khẩu, vai) đang đăng nhập web. chi = chỉ API có chữ này. → [{api, tt, …dc_so}] ; self.loi = lý do không so được."""
+        self.doc()
+        ds, self.loi = {u: x for u, x in self.moi.items() if not chi or chi.lower() in u}, ""
+        for u in ds:
+            self.moi.pop(u, None)
+        ds = {u: (x, dc_dong(x["j"])) for u, x in ds.items()}
+        ds = {u: v for u, v in ds.items() if v[1]}
+        if not ds:
+            return []
+        mk = "" if self.cf.get("win") else csdl_mk(self.cf)
+        if mk is None:
+            self.loi = "chưa có mật khẩu CSDL trên máy này"
+            return []
+        try:
+            if tk and self.id.get("ma") != tk[0]:
+                gv = tk[2] == "gv"
+                d = csdl_chay(self.cf, mk, [("SELECT TOP 2 %s FROM %s WHERE %s = @ma" % (("IDNV", "NDMNV", "MaNV") if gv else ("IDSV", "SDMSV", "MaSV")), [("ma", tk[0])])])[0]
+                if len(d["dong"]) != 1:
+                    self.loi = "tài khoản %s không có trong CSDL %s – có thể nối nhầm CSDL" % (tk[0], self.cf["db"])
+                    return []
+                vai = "nv" if gv else "sv"
+                self.id = {"ma": tk[0], "vai": vai, vai: d["dong"][0][0]}
+            viec = [(u, q) for u, (x, _) in ds.items() for q in self.cau(u, x)][:24]
+            kq = csdl_chay(self.cf, mk, [q for _, q in viec]) if viec else []
+        except Exception as e:
+            self.loi = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
+            return []
+        out = []
+        for u, (x, bang) in ds.items():
+            for ten, dong in bang.items():
+                tot = None
+                for (v, q), k in zip(viec, kq):
+                    s = dc_so(dong, k, self.bd[u].get("doi", {})) if v == u and not k["loi"] and k["dong"] else None
+                    if s:
+                        day = len(k["dong"]) >= CSDL_TOP
+                        diem = (len(s["thieu"]) * 2 <= s["n"], len(s["cot"]), s["khop"])
+                        if tot is None or diem > tot[0]:
+                            tot = (diem, dict(s, api=u, bang=ten.strip("."), sql=q[0], day=day))
+                if tot:
+                    s = tot[1]
+                    # quá nửa số dòng không thấy trong CSDL → câu SELECT không đúng ngữ cảnh, không kết luận
+                    s["tt"] = "lech" if s["lech"] and tot[0][0] else "chua" if not tot[0][0] or s["day"] and s["thieu"] else "lech" if s["thieu"] else "khop"
+                    out.append(s)
+        return out
+
+
 class Run:
     def __init__(self, sc, es):
         self.sc = sc
@@ -3044,6 +3418,52 @@ class Run:
         w.ly_do = d["loi"]
         return ""
 
+    def dc_buoc(self, rec, label, chi="", kiem=False):
+        """Đối chiếu số liệu trang web vừa nhận với CSDL test → chữ ghi vào bước ("" = không có gì để so). Lệch được ghi ⚠ để người test xem, không tự đánh Lỗi
+        (web có thể đổi số liệu theo chỉnh định của trường); lệnh web_db: thì lệch = bước Lỗi."""
+        w = getattr(self, "web", None)
+        dc = getattr(w, "dc", None)
+        if not (w and w.page and dc and dc.bat):
+            if kiem and dc and dc.vi_sao:
+                return "", dc.vi_sao
+            return "", "chưa nối CSDL test (Máy chạy thử › Netweb)" if kiem else ""
+        try:
+            dc.cho(w.page)
+            kq = dc.chay(self.web_tk(), chi)
+        except Exception as e:
+            kq, dc.loi = [], str(e)[:160]
+        if dc.loi:
+            return "", dc.loi
+        lech = [x for x in kq if x["tt"] == "lech"]
+        khop = [x for x in kq if x["tt"] == "khop"]
+        if lech or khop:
+            self._dc_file(label, kq)
+        if lech:
+            vd = [("%s · %s: web \"%s\", CSDL \"%s\"" % (y["dong"], y["cot"], y["web"][:40], y["csdl"][:40])) for x in lech for y in x["lech"][:2]] + \
+                 ["%s có trên web, không thấy trong CSDL" % y for x in lech for y in x["thieu"][:1]]
+            return "⚠ Đối chiếu CSDL: lệch %d chỗ – %s (xem doi-chieu-csdl.csv)" % (sum(len(x["lech"]) + len(x["thieu"]) for x in lech), "; ".join(vd[:2])), ""
+        if khop:
+            an = sum(x["an"] for x in khop)
+            return "Đối chiếu CSDL: %d/%d dòng khớp%s" % (sum(x["khop"] for x in khop), sum(x["n"] for x in khop), " (web để trống ô ở %d dòng)" % an if an else ""), ""
+        return "", "không có số liệu nào của trang so được với CSDL" if kiem else ""
+
+    def _dc_file(self, label, kq):
+        import csv
+        f = self.dir / "doi-chieu-csdl.csv"
+        moi = not f.exists()
+        with open(f, "a", encoding="utf-8-sig" if moi else "utf-8", newline="") as o:
+            w = csv.writer(o)
+            if moi:
+                w.writerow(["Bước", "API", "Bảng trên web", "Kết quả", "Dòng", "Cột", "Web", "CSDL"])
+            for x in kq:
+                dau = [label, "/" + x["api"], x["bang"]]
+                w.writerow(dau + [{"khop": "Khớp", "lech": "LỆCH", "chua": "Không kết luận được"}[x["tt"]], "%d/%d dòng khớp" % (x["khop"], x["n"]), "so: " + ", ".join(x["cot"]), "", "%d dòng" % x["csdl"]])
+                if x["tt"] == "lech":
+                    for y in x["lech"][:300]:
+                        w.writerow(dau + ["LỆCH", y["dong"], y["cot"], y["web"], y["csdl"]])
+                    for y in x["thieu"][:300]:
+                        w.writerow(dau + ["LỆCH", y, "(cả dòng)", "có", "không có"])
+
     def web_verb(self, verb, arg):
         w = getattr(self, "web", None)
         if not w:
@@ -3110,6 +3530,13 @@ class Run:
             if not w.co_chu(arg):
                 raise RuntimeError("Trang không có chữ \"%s\"" % arg)
             notes.append("Thấy \"%s\"" % alts_of(arg)[0])
+        elif verb == "web_db":                                     # so số liệu trang vừa nhận với CSDL test; lệch = bước Lỗi
+            ghi, ly = self.dc_buoc(None, "Lệnh web_db", arg.strip(), True)
+            if ghi.startswith("⚠"):
+                raise RuntimeError(ghi[2:])
+            if ly:
+                raise RuntimeError("Không đối chiếu được với CSDL: " + ly)
+            notes.append(ghi)
         elif verb == "web_absent":
             time.sleep(1)
             if w.co_chu(arg, 0):
@@ -3276,6 +3703,8 @@ class Run:
           web_has: Cột A; Nút B @ Vùng   trang phải có các component này · web_expect: chữ · web_absent: chữ
           web_row: mã => Cột = giá trị   đọc dòng của bảng có mã rồi so
           web_login: sv | gv | mã        đổi sang tài khoản test khác (khai báo ở Máy chạy thử › Netweb), tự đăng nhập
+          web_db: [tên API]              so số liệu trang vừa tải với CSDL test (đã khai báo ở Máy chạy thử › Netweb); lệch → bước Lỗi.
+                                         Không ghi lệnh này thì cuối mỗi bước web bộ test vẫn tự so và chỉ ghi chú ⚠ khi lệch
           web_scan: tên                  đọc mọi component của trang (ô, nút, cột, tab) → web-tên.json · web_shot: tên
           key / wait / ok / note         như cũ"""
         es = self.es
@@ -4637,6 +5066,10 @@ class Run:
                 else:
                     rec["res"], rec["note"] = "skip", "Script không làm được (%s) – người test xác nhận không phải lỗi" % str(e)[:150]
                     self.halt = True
+        if rec["res"] in ("ok", "bad") and actions and getattr(self, "web", None):
+            ghi, ly = self.dc_buoc(rec, label)
+            if ghi or ly:
+                rec["note"] = ((rec["note"] + " · ") if rec["note"] else "") + (ghi or "Chưa đối chiếu được CSDL: " + ly)
         if rec["res"] == "ok" and not rec["shots"]:
             s = self.shot(label.lower().replace(" ", "-"))
             if s:
@@ -5257,7 +5690,8 @@ class Lai:
             s = self.run.shot("%s-ket-qua" % self.nhan(i).lower())
             if s and s not in rec["shots"]:
                 rec["shots"].append(s)
-        self._ghi(i, {"dat": "ok", "loi": "bad", "chua_kiem": "skip"}[kl], thay + ((" · Thấy: " + "; ".join(bc)) if bc else "") + ((" · Máy đã so: " + "; ".join(self.da_so[i])) if self.da_so.get(i) and kl == "dat" else ""), "Antigravity")
+        dc = self.run.dc_buoc(rec, self.nhan(i))[0] if getattr(self.run, "web", None) and kl != "chua_kiem" else ""      # chỉ ghi vào kết quả, không gửi Antigravity
+        self._ghi(i, {"dat": "ok", "loi": "bad", "chua_kiem": "skip"}[kl], thay + (" · " + dc if dc else "") + ((" · Thấy: " + "; ".join(bc)) if bc else "") + ((" · Máy đã so: " + "; ".join(self.da_so[i])) if self.da_so.get(i) and kl == "dat" else ""), "Antigravity")
         self.run.bugs = [b for b in self.run.bugs if not (b["kind"] == "step" and b["stepIndex"] == i and b["type"] == "func")]      # kết luận lại: bỏ lỗi ghi ở lần trước
         if kl == "loi":
             self.run.bugs.append(dict(kind="step", stepIndex=i, stepText=self.text[i], type="func", action="Kiểm tra", expectedData=str(a.get("mong_doi") or self.text[i])[:600], actualData=thay[:600], shots=list(rec["shots"])))
@@ -6404,6 +6838,11 @@ def forget():
                 except Exception:
                     pass
             f.unlink(missing_ok=True)
+        except Exception:
+            pass
+        try:
+            cf = json.loads((BASE / "csdl.json").read_text("utf-8"))
+            keyring.delete_password("AQ-Autotest:csdl:%s/%s" % (cf.get("server", ""), cf.get("db", "")), cf.get("user") or "")
         except Exception:
             pass
     print("Đã xóa mật khẩu đã lưu.")
@@ -7680,6 +8119,9 @@ def stop_run(msg):
 
 def main():
     args = [a for a in sys.argv[1:]]
+    if "--csdl-thu" in args:                     # app gọi: thử nối CSDL test để đối chiếu số liệu web
+        csdl_thu()
+        return
     if "--web-dang-nhap" in args:                # app gọi: kiểm tra đăng nhập Netweb (không cần quyền admin, không mở Edusoft)
         web_dang_nhap()
         return

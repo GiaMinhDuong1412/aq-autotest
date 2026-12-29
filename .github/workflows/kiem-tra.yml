@@ -68,6 +68,16 @@ jobs:
       - run: tools/thu_ilspy.ps1
         shell: pwsh
 
+  csdl-windows:                      # đối chiếu CSDL: PowerShell + SqlClient đọc SQL Server LocalDB thật (tham số, NULL, câu báo lỗi, không ghi được gì)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python tools/thu_csdl.py --windows
+        timeout-minutes: 8
+
   chay-an-windows:                   # bộ test chạy ẩn: thao tác được Edusoft giả mà không đụng chuột / phím / cửa sổ của người dùng
     runs-on: windows-latest
     steps:

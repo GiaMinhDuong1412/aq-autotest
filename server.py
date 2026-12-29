@@ -534,6 +534,62 @@ def k_web_login_state(a):
     return {"dang_chay": chay, "td": WEB_DN["td"], "kq": WEB_DN["kq"], "loi": WEB_DN["loi"]}
 
 
+def k_csdl(a):
+    """Đối chiếu số liệu web với CSDL test. act: xem | ban_do {json} | thu {server, db, user, win, mk, web, laTest} | bat {bat} | xoa.
+    csdl.json / netweb-api.json nằm trong thư mục bộ test; mật khẩu chỉ đi qua stdin tới bộ test rồi vào Windows Credential Manager."""
+    base, act = kit_dir(), a.get("act") or "xem"
+    f, bd = base / "csdl.json", base / "netweb-api.json"
+
+    def doc(p):
+        try:
+            return json.loads(p.read_text("utf-8"))
+        except (OSError, ValueError):
+            return {}
+
+    def ghi(p, o):
+        t = p.with_name(p.name + ".tmp")
+        t.write_text(json.dumps(o, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        os.replace(t, p)
+    if act == "ban_do":
+        o = a.get("json")
+        if not isinstance(o, dict) or o.get("loai") != "netweb-api" or not isinstance(o.get("api"), dict):
+            raise ValueError("Không phải file bản đồ API Netweb (netweb-api.json)")
+        gon = {u: {k: x.get(k) or {} for k in ("ng", "doi")} | {"cau": [{"sql": str(q.get("sql") or ""), "bang": q.get("bang") or []} for q in x["cau"]]}
+               for u, x in o["api"].items() if isinstance(x, dict) and x.get("cau")}
+        if not gon:
+            raise ValueError("File bản đồ không có câu SELECT nào")
+        ghi(bd, {"loai": "netweb-api", "luc": time.time(), "api": gon})
+    elif act == "thu":
+        cf = {k: str(a.get(k) or "").strip() for k in ("server", "db", "user", "web")}
+        cf["win"] = bool(a.get("win"))
+        if not cf["server"] or not cf["db"]:
+            raise ValueError("Nhập máy chủ SQL và tên CSDL")
+        if not cf["win"] and not cf["user"]:
+            raise ValueError("Nhập tài khoản SQL")
+        if not re.match(r"^https?://[^\s/]+", cf["web"], re.I):
+            raise ValueError("Nhập và lưu đường dẫn Netweb trước – CSDL chỉ dùng cho đúng trang đó")
+        if not a.get("laTest"):
+            raise ValueError("Tick xác nhận đây là CSDL test / demo")
+        env = dict(os.environ, AQ_UPDATED="1", PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1", AQ_BASE=str(base))
+        try:
+            p = subprocess.run([kit_python(base), str(ROOT / "kit" / "aqrun.py"), "--csdl-thu"], cwd=str(base), env=env, input=json.dumps(dict(cf, mk=str(a.get("mk") or "")), ensure_ascii=False) + "\n",
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=120, creationflags=0x08000000 if os.name == "nt" else 0)
+            kq = next((json.loads(d[3:]) for d in p.stdout.splitlines() if d.startswith("KQ ")), None)
+        except subprocess.TimeoutExpired:
+            kq = {"ok": False, "loi": "Chờ quá 2 phút – máy chủ SQL không trả lời"}
+        if kq is None:
+            raise RuntimeError("Không chạy được phần thử nối CSDL của bộ test – bấm Cài tự động để cập nhật bộ test rồi thử lại")
+        ghi(f, dict(cf, bat=True, laTest=True, thu=dict(kq, luc=time.time())))
+    elif act == "bat":
+        ghi(f, dict(doc(f), bat=bool(a.get("bat"))))
+    elif act == "xoa":
+        f.unlink(missing_ok=True)
+    elif act != "xem":
+        raise ValueError("Không hiểu lệnh")
+    b = doc(bd)
+    return {"ok": True, "cf": doc(f) or None, "banDo": {"so": len(b["api"]), "luc": b.get("luc")} if b.get("api") else None}
+
+
 SETUP_STEPS = {"uac": 0, "chep": 1, "python": 2, "thu-vien": 3, "agent": 4, "kiem-tra": 5, "xong": 9}
 
 
@@ -1147,7 +1203,7 @@ KIT_TOOLS = {"bao_cao": k_bao_cao, "agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilsp
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,
              "agent_start": k_agent_start, "run_direct": k_run_direct,
-             "web_login": k_web_login, "web_login_state": k_web_login_state}
+             "csdl": k_csdl, "web_login": k_web_login, "web_login_state": k_web_login_state}
 
 
 # ------------------------------------------------------------------ tài khoản (chế độ --public)
