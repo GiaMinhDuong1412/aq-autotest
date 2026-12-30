@@ -23,6 +23,30 @@ import aqrun
 aqrun.ask_password = lambda *a, **k: "Mk@Thu 9"
 aqrun.input = lambda *a: ""                                 # không chờ Enter trên CI
 
+def do_lenh():
+    """Đo từng cách gọi lệnh của nút vẽ (nút không làm gì) mất bao lâu – để biết chậm ở đâu khi chạy ẩn chậm."""
+    (exe.parent / "cach-nut.txt").write_text("khong", "utf-8")
+    es = aqrun.Edusoft()
+    es.launch()
+    es.wait_login()
+    b = es.login_button()
+    for ten, f in (("quét khung", lambda: es.login.descendants()), ("mặc định", lambda: aqrun.Nen.mau_msaa(b).DoDefaultAction()), ("Invoke", lambda: b.iface_invoke.Invoke()),
+                   ("mặc định, luồng riêng", lambda: aqrun.Nen.goi_lenh(b, "Mac dinh", 8)), ("Invoke, luồng riêng", lambda: aqrun.Nen.goi_lenh(b, "Invoke", 8))):
+        t = time.time()
+        try:
+            r = f()
+        except Exception as e:
+            r = "lỗi %s" % str(e)[:150]
+        print("ĐO LỆNH %s: %.2f giây %s" % (ten, time.time() - t, r if isinstance(r, (str, tuple)) else ""))
+    es.kill()
+    (exe.parent / "cach-nut.txt").unlink()
+
+
+try:
+    do_lenh()
+except Exception as e:
+    print("ĐO LỆNH lỗi:", e)
+
 # --- người dùng đang làm việc khác: một cửa sổ có ô chữ đang được chọn
 u = ctypes.windll.user32
 nd = subprocess.Popen([sys.executable, "-c", """

@@ -1585,7 +1585,9 @@ class Edusoft:
                 self.app.kill()
         except Exception:
             pass
-        self.cho_toi(lambda: not self.alive(), 2)
+        end = time.time() + 2
+        while self.alive() and time.time() < end:          # không dùng cho_toi: người test đã bấm Dừng thì vẫn phải đóng cho xong
+            time.sleep(0.1)
         self.app = self.main = self.login = None
 
     def restart_to_login(self):
@@ -1841,7 +1843,7 @@ class Edusoft:
             pkb.send_keys("{ENTER}")
 
         def invoke():
-            loi = Nen.goi_lenh(btn)
+            loi = Nen.goi_lenh(btn, "Mac dinh", 2, lambda: self.khung_dn() != "ranh")[0]
             if loi:
                 raise RuntimeError(loi)
 
@@ -8202,13 +8204,18 @@ class Nen:
                 time.sleep(0.06)
         # nút vẽ trên thanh nút / ribbon DevExpress (không phải cửa sổ riêng): gọi thẳng lệnh của nút, không phụ thuộc chuột nằm đâu
         if truoc and not double and coords[0] is None and cls.NUT_VE.match(loai) and not cls.hwnd(el):
-            t0 = time.time()
-            loi = cls.goi_lenh(el)
+            t0, thay = time.time(), ""
+
+            def an():                                          # màn hình đổi là biết ngay, khỏi đợi lệnh trả về
+                nonlocal thay
+                thay = doi(0, False)
+                return thay
+            loi, xong = cls.goi_lenh(el, "Mac dinh", 6 if ghi else 2, an)
             lau = time.time() - t0
             # gọi lệnh báo lỗi mà nút đổi dữ liệu: màn hình đã đổi nghĩa là lệnh vẫn chạy, bấm nữa là lưu / xóa hai lần
-            thay = "" if loi and not ghi else doi(con_tro=False)
-            if not thay and not loi and lau > (0.25 if ghi else 1):      # nút đổi dữ liệu chạy lâu mà màn hình không đổi: coi như đã chạy, không bấm thêm
-                thay = "chạy %.1f giây" % lau
+            thay = thay or ("" if loi and not ghi else doi(con_tro=False))
+            if not thay and ghi and not xong:                  # lệnh đổi dữ liệu còn đang chạy: không bấm thêm
+                thay = "lệnh chưa trả về"
             print("   (nút vẽ \"%s\": gọi lệnh %.2f giây, %s)" % (ten[:40], lau, loi or thay or "không thấy tác dụng → bấm chuột"))
             if thay:
                 return
@@ -8220,15 +8227,16 @@ class Nen:
         for pat in ("SelectionItem", "Invoke", "ExpandCollapse", "Toggle"):
             if double and pat == "SelectionItem":
                 continue
-            if not cls.goi_lenh(el, pat):
+            if not cls.goi_lenh(el, pat)[0]:
                 cls.ghi.append("%s \"%s\": cửa sổ không nhận cú bấm, dùng UI Automation %s" % (loai, ten[:40], pat))
                 return
 
     NUT_VE = re.compile(r"^(button|menuitem|splitbutton)$", re.I)
 
     @classmethod
-    def goi_lenh(cls, el, pat="Invoke", cho=1.5):
-        """Gọi lệnh UI Automation của phần tử ở luồng riêng (lệnh mở hộp thoại chỉ trả về khi hộp đóng) → "" nếu gọi được, không thì lý do."""
+    def goi_lenh(cls, el, pat="Invoke", cho=1.5, an=None):
+        """Gọi lệnh UI Automation của phần tử ở luồng riêng (lệnh mở hộp thoại chỉ trả về khi hộp đóng) → (lý do lỗi hoặc "", lệnh đã trả về chưa).
+        pat="Mac dinh": hành động mặc định của nút (thanh nút DevExpress), không có thì Invoke. `an()` đúng = thấy tác dụng rồi, khỏi chờ lệnh trả về."""
         loi, xong = [], []
 
         def chay():
@@ -8238,30 +8246,33 @@ class Nen:
             except Exception:
                 pass
             try:
-                if pat == "Invoke":
+                if pat == "Mac dinh":
                     try:
-                        el.iface_invoke.Invoke()
-                    except Exception as e:
-                        if type(e).__name__ != "NoPatternInterfaceError":
-                            raise
-                        cls.lenh_msaa(el)
+                        m = cls.mau_msaa(el)
+                    except Exception:
+                        m = None
+                    m.DoDefaultAction() if m else el.iface_invoke.Invoke()      # gọi đúng một lệnh: lỗi khi đang chạy thì không gọi lệnh kia
                 else:
-                    {"SelectionItem": lambda: el.iface_selection_item.Select(), "ExpandCollapse": lambda: el.iface_expand_collapse.Expand(),
-                     "Toggle": lambda: el.iface_toggle.Toggle()}[pat]()
-                xong.append(1)
+                    {"Invoke": lambda: el.iface_invoke.Invoke(), "SelectionItem": lambda: el.iface_selection_item.Select(),
+                     "ExpandCollapse": lambda: el.iface_expand_collapse.Expand(), "Toggle": lambda: el.iface_toggle.Toggle()}[pat]()
             except Exception as e:
                 loi.append(str(e)[:120] or type(e).__name__)
+            xong.append(1)
         t = threading.Thread(target=chay, daemon=True)
         t.start()
-        t.join(cho)
-        return loi[0] if loi else ""
+        end = time.time() + cho
+        while t.is_alive() and time.time() < end:
+            t.join(0.08)
+            if an and an():
+                break
+        return (loi[0] if loi else ""), bool(xong)
 
     @staticmethod
-    def lenh_msaa(el):
-        """Nút không có Invoke mà có "hành động mặc định" (LegacyIAccessible) – thanh nút DevExpress đời cũ."""
+    def mau_msaa(el):
+        """Hành động mặc định của nút (LegacyIAccessible) – đi thẳng vào nút vẽ trên thanh nút."""
         from pywinauto.uia_defines import IUIA
         m = IUIA().UIA_dll
-        el.element_info.element.GetCurrentPattern(10018).QueryInterface(m.IUIAutomationLegacyIAccessiblePattern).DoDefaultAction()
+        return el.element_info.element.GetCurrentPattern(10018).QueryInterface(m.IUIAutomationLegacyIAccessiblePattern)
 
     @classmethod
     def focus_el(cls, el):
@@ -8986,7 +8997,7 @@ def main():
                     if f and r.steps:
                         r.steps[0]["shots"].append(f)
                 summary.append((sc["code"], r.execute()))
-            except Exception as e:
+            except (Exception, DungTest) as e:
                 traceback.print_exc()
                 summary.append((sc["code"], "error: %s" % e))
         if NEN or (others and (logged or DUNG.is_set()) and CFG.get("closeAfter", True)):

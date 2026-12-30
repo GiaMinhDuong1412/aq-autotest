@@ -319,7 +319,7 @@ def bam_dn(an):
     e.focus, e.mark = lambda el: el is mk, lambda el: None
     nut.click_input = lambda: lam("chuot")
     cu = aqrun.Nen.goi_lenh, aqrun.pkb.send_keys, aqrun.dap_ung, aqrun.Nen.nap
-    aqrun.Nen.goi_lenh = lambda el, *a: lam("invoke") or ""
+    aqrun.Nen.goi_lenh = lambda el, *a: (lam("invoke") or "", True)
     aqrun.pkb.send_keys = lambda k, **x: lam("enter")
     aqrun.dap_ung = lambda h, ms=0: True
     aqrun.Nen.nap = classmethod(lambda c: types.SimpleNamespace(IsWindow=lambda h: tt["k"] != "dong", IsWindowVisible=lambda h: True, IsWindowEnabled=lambda h: True))
