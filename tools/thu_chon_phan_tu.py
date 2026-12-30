@@ -260,5 +260,48 @@ es.uia = lambda h: main
 el, _ = es.field_for("Lý do quyết định")
 kiem(el is wrong and any("không có" in x for x in es.map_notes), "19 không thấy id thì tìm theo nhãn")
 
-print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (19 tình huống)")
+# 20. sau khi bấm Đăng nhập: nhận ra đang vướng gì (Edusoft báo lỗi / OTP / chọn đơn vị / nạp lâu / không trả lời)
+def dang_nhap(ds, chinh_sau=None, khung=True, tra="ok"):
+    """ds = [(tiêu đề, chữ, nút, là form)] cửa sổ hiện sau khi bấm; chinh_sau = giây màn hình chính hiện ra."""
+    e, hoi, t0 = object.__new__(aqrun.Edusoft), [], CLOCK[0]
+    ws = [types.SimpleNamespace(window_text=lambda x=x: x[0], handle=i, x=x) for i, x in enumerate(ds)]
+    e.login, e.main, e.version = types.SimpleNamespace(is_visible=lambda: khung), None, ""
+    e.alive, e.dialogs_other, e.windows = lambda: True, lambda: list(ws), lambda: list(ws)
+    e.dialog_text, e.is_form = lambda d: d.x[1], lambda d: d.x[3]
+    e.dialog_button = lambda d, *g: next((n for x in g for n in x if n in d.x[2]), None)
+    e.close_dialogs = lambda *a, **k: ws.clear()
+    e.find_main = lambda: "chính" if chinh_sau is not None and CLOCK[0] - t0 >= chinh_sau else None
+    e.wait_main, e._say = lambda n: True, lambda *a: None
+
+    def ask(kind, label, viec):
+        hoi.append(viec)
+        ws.clear()
+        return tra
+    aqrun.CAP, cu = types.SimpleNamespace(ask=ask, show=lambda *a: None), aqrun.CAP
+    try:
+        return e.wait_enter(), hoi, CLOCK[0] - t0
+    except Exception as x:
+        return x, hoi, CLOCK[0] - t0
+    finally:
+        aqrun.CAP = cu
+
+
+r = dang_nhap([("EduSoft.NET", "Đăng nhập không thành công", ("đóng",), False)])
+kiem(isinstance(r[0], aqrun.SaiMatKhau) and "Đăng nhập không thành công" in str(r[0]) and r[2] < 5, "20 Edusoft báo không cho vào: %s" % (r,))
+r = dang_nhap([("Xác thực OTP", "Vui lòng nhập mã 6 số từ ứng dụng", (), False)], chinh_sau=30)
+kiem(r[0] is True and len(r[1]) == 1 and "OTP" in r[1][0], "20b OTP nhờ người test rồi chờ tiếp: %s" % (r,))
+r = dang_nhap([("Xác thực OTP", "Vui lòng nhập mã 6 số", (), False)], tra="skip")
+kiem("OTP" in str(r[0]), "20c người test bỏ qua OTP: %s" % (r,))
+r = dang_nhap([("Cập nhật email bảo mật 2 lớp", "Email", ("xác nhận",), False)], chinh_sau=3)
+kiem(r[0] is True and "email" in r[1][0], "20d khai báo email: %s" % (r,))
+r = dang_nhap([("", "Đang kết nối máy chủ", (), False)], chinh_sau=150, khung=False)
+kiem(r[0] is True and not r[1], "20e nạp menu lâu vẫn chờ: %s" % (r,))
+r = dang_nhap([("", "Đang kết nối máy chủ", (), False)])
+kiem("không báo gì" in str(r[0]) and "Đang kết nối máy chủ" in str(r[0]) and not isinstance(r[0], aqrun.SaiMatKhau), "20f máy chủ không trả lời: %s" % (r,))
+r = dang_nhap([("EduSoft.NET", "Sắp hết hạn bảo trì 01/01/2027", ("đóng",), False)], chinh_sau=10, khung=False)
+kiem(r[0] is True and not r[1], "20g thông báo sau khi đã đăng nhập thì đóng rồi vào tiếp: %s" % (r,))
+r = dang_nhap([("Chọn đơn vị", "", ("chọn",), True)], chinh_sau=5)
+kiem(r[0] is True and "đơn vị" in r[1][0], "20h chọn đơn vị: %s" % (r,))
+
+print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (20 tình huống)")
 sys.exit(1 if loi else 0)

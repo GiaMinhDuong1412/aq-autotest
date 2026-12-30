@@ -17,6 +17,12 @@ class DangNhap : Form {
     Controls.Add(new Label { Text = "Tên đăng nhập", Left = 15, Top = 23 }); Controls.Add(new Label { Text = "Mật khẩu", Left = 15, Top = 58 });
     Controls.Add(u); Controls.Add(p); Controls.Add(b);
     b.Click += (s, e) => { P.Ghi("dang-nhap " + u.Text + " " + (p.Text == "Mk@Thu 9" ? "dung" : "sai:" + p.Text.Length));
+      if (u.Text == "thu-sai" && p.Text != "Mk@Thu 9") { MessageBox.Show(this, "Đăng nhập không thành công", "EduSoft.NET"); return; }
+      if (u.Text == "thu-otp") { var f = new Form { Text = "Xác thực OTP", Width = 380, Height = 200, StartPosition = FormStartPosition.CenterParent };
+        var o = new TextBox { Left = 20, Top = 75, Width = 200, BackColor = Color.Magenta, MaxLength = 6 }; var x = new Button { Text = "Xác nhận", Left = 20, Top = 115 };
+        x.Click += (y, z) => { P.Ghi("otp " + o.Text); if (o.Text.Length == 6) f.DialogResult = DialogResult.OK; };
+        f.AcceptButton = x; f.Controls.Add(new Label { Text = "Vui lòng nhập mã 6 số từ ứng dụng Authenticator của bạn:", Left = 20, Top = 20, Width = 330 }); f.Controls.Add(o); f.Controls.Add(x);
+        if (f.ShowDialog(this) != DialogResult.OK) return; }
       Hide(); var c = new Chinh(); c.FormClosed += (x, y) => Close(); c.Show(); };
   }
 }
