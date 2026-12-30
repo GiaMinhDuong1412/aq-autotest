@@ -8153,13 +8153,10 @@ class Nen:
 
     # --- thay hàm của pywinauto
     @classmethod
-    def _dau(cls, goc, so=None):
-        """Dấu vết giao diện để biết cú bấm có tác dụng: danh sách cửa sổ, ô giữ con trỏ, hình cửa sổ gốc.
-        `so`: dấu vết trước đó – cửa sổ / con trỏ đã khác thì khỏi chụp hình (chụp là việc tốn thời gian nhất)."""
+    def _dau(cls, goc):
+        """Dấu vết giao diện để biết cú bấm có tác dụng: danh sách cửa sổ, ô giữ con trỏ, hình cửa sổ gốc."""
         import zlib
         cs, ct = [(h, r) for h, _, _, r in cls.cua_so()], cls.con_tro(goc)
-        if so and (cs, ct) != so[:2]:
-            return cs, ct, None
         try:
             im = pw_image(goc)[0]
             hinh = zlib.crc32(im.tobytes()) if im is not None else 0
@@ -8184,22 +8181,37 @@ class Nen:
         thu = bool(cls.PHU.match(loai)) and button == "left"
         truoc = cls._dau(tren) if thu and tren else None
 
-        def doi(cho=0.7):                                      # giao diện có đổi / đang bận không = cú bấm đã ăn
+        def doi(cho=0.7, con_tro=True):
+            """Giao diện đổi ra sao = cú bấm đã ăn (chuỗi rỗng: không đổi gì). con_tro=False: con trỏ nhảy chỗ khác chưa tính –
+            gọi lệnh qua UI Automation tự chuyển con trỏ kể cả khi nút không làm gì."""
             end = time.time() + cho
             while True:
-                if not u.IsWindow(tren) or not dap_ung(tren, 150) or cls._dau(tren, truoc) != truoc:
-                    return True
+                if not u.IsWindow(tren):
+                    return "cửa sổ đã đóng"
+                if not dap_ung(tren, 600):
+                    return "đang xử lý"
+                nay = cls._dau(tren)
+                if nay[0] != truoc[0]:
+                    return "cửa sổ đổi"
+                if con_tro and nay[1] != truoc[1]:
+                    return "con trỏ đổi"
+                if nay[2] != truoc[2]:
+                    return "hình đổi"
                 if time.time() > end:
-                    return False
+                    return ""
                 time.sleep(0.06)
         # nút vẽ trên thanh nút / ribbon DevExpress (không phải cửa sổ riêng): gọi thẳng lệnh của nút, không phụ thuộc chuột nằm đâu
         if truoc and not double and coords[0] is None and cls.NUT_VE.match(loai) and not cls.hwnd(el):
             t0 = time.time()
             loi = cls.goi_lenh(el)
             lau = time.time() - t0
-            if not loi and (lau > 0.25 or doi()):              # chạy lâu = lệnh đã chạy thật, kể cả khi màn hình không đổi
+            thay = "" if loi else doi(con_tro=False)
+            if not thay and not loi and lau > (0.25 if ghi else 1):      # nút đổi dữ liệu chạy lâu mà màn hình không đổi: coi như đã chạy, không bấm thêm
+                thay = "chạy %.1f giây" % lau
+            print("   (nút vẽ \"%s\": gọi lệnh %.2f giây, %s)" % (ten[:40], lau, loi or thay or "không thấy tác dụng → bấm chuột"))
+            if thay:
                 return
-            cls.ghi.append("%s \"%s\": %s, bấm bằng chuột" % (loai, ten[:40], loi or "gọi lệnh không thấy tác dụng"))
+            truoc = cls._dau(tren)
         h = cls.bam(x, y, double=double, right=button == "right", goc=cls.hwnd(el) or tren)
         nhanh = cls.cho(tren or h)
         if not truoc or ghi or not nhanh or doi():             # nút đổi dữ liệu: không bấm thêm lần nào nữa

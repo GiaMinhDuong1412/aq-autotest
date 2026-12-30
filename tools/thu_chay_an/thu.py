@@ -1,6 +1,6 @@
 """Thử chạy ẩn trên Windows (CI): bộ test chạy một "Edusoft giả" trên desktop ẩn, trong khi đo chuột / cửa sổ của người dùng.
   python tools/thu_chay_an/thu.py <thư mục tạm>"""
-import ctypes, io, json, os, shutil, subprocess, sys, threading, time
+import ctypes, gc, io, json, os, shutil, subprocess, sys, threading, time
 from ctypes import wintypes as W
 from pathlib import Path
 
@@ -12,6 +12,7 @@ exe = d / "app" / "Edusoft.NET.exe"
 exe.parent.mkdir()
 subprocess.check_call([str(csc), "/nologo", "/codepage:65001", "/target:winexe", "/out:" + str(exe), str(goc / "tools/thu_chay_an/EdusoftGia.cs")])
 (d / "kit/config.json").write_text(json.dumps({"exe": str(exe), "account": "thu01", "openResults": False, "demo": {"stepDelay": 0.2, "typePause": 0.01, "actionDelay": 0.1}}), "utf-8")
+gc.disable()                                               # nhiều lượt chung một tiến trình: bộ dọn rác hủy cửa sổ Tk của lượt trước từ luồng khác là Tcl dừng cả bài thử (máy thật mỗi lượt một tiến trình)
 os.environ["AQ_UPDATED"] = "1"
 os.environ["USERPROFILE"] = str(d)                         # file .zip kết quả không rơi vào Tải về của máy
 (d / "Downloads").mkdir()
