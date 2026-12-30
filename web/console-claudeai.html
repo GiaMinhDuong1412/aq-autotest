@@ -4995,17 +4995,28 @@ class Edusoft:
         if not segs:
             return
         self.last_menu = path
+        the = None                                    # thẻ ribbon đang mở sẵn, vừa bỏ qua không chọn lại
         for i, s in enumerate(segs):
             last = i == len(segs) - 1
             t0 = time.time()
-            el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
-                               types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
+            try:
+                el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=3 if the else 12, mdi_pref=-1,
+                                   types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
+            except LookupError:
+                if the is None:
+                    raise
+                the.select()                          # thẻ báo đang mở mà không thấy mục con: chọn lại thẻ rồi tìm đủ giờ
+                el = self.find_any(s, timeout=12, mdi_pref=-1)
+            the = None
             ct = el.element_info.control_type
             t1 = self.t_bam = time.time()         # lúc bấm mục cuối = lúc bắt đầu mở màn hình (không tính thời gian đi tìm menu)
             if ct == "TabItem":
                 self.mark(el)
-                try:
-                    el.select()                   # tab ribbon (Hệ thống, Sinh viên…)
+                try:                              # tab ribbon (Hệ thống, Sinh viên…)
+                    if not last and el.iface_selection_item.CurrentIsSelected:
+                        the = el
+                    elif not (NEN and Nen.goi_nhanh(el, "SelectionItem")):
+                        el.select()
                 except Exception:
                     el.click_input()
             elif ct == "TreeItem" and not last:
@@ -5140,7 +5151,8 @@ class Edusoft:
         if st in (1, 2, 3):
             return
         try:
-            el.iface_expand_collapse.Expand()
+            if not (NEN and Nen.goi_nhanh(el, "ExpandCollapse")):
+                el.iface_expand_collapse.Expand()
             return
         except Exception:
             pass
@@ -11333,6 +11345,23 @@ class Nen:
             if an and an():
                 break
         return (loi[0] if loi else ""), bool(xong)
+
+    @classmethod
+    def goi_nhanh(cls, el, pat):
+        """Chọn thẻ / mở nhóm: thấy cửa sổ đổi là đi tiếp – trên desktop ẩn các lệnh này có tác dụng ngay nhưng 2–4 giây sau mới trả về.
+        False = lệnh báo lỗi (để người gọi làm theo cách thường)."""
+        g = cls.goc(el)
+        tren = (cls.nap().GetAncestor(g, 2) or g) if g else None
+        if not tren:
+            return False
+        cu = cls._dau(tren)
+
+        def an():
+            if not dap_ung(tren, 600):
+                return False
+            nay = cls._dau(tren)
+            return nay[0] != cu[0] or nay[2] != cu[2]
+        return not cls.goi_lenh(el, pat, 6, an)[0]
 
     @staticmethod
     def mau_msaa(el):
