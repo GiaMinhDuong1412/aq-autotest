@@ -104,6 +104,13 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   Kết quả `importRun` → `rlMayNhan` tick `r<lần>.res`: `x` Không lỗi, `o` Có lỗi (ghi vào trang Lỗi), `k` Xem lại (không thấy menu, hiện thông báo, chưa đăng nhập…); `may` = kết quả máy, `auto:true` = máy tick chưa ai xác nhận. **Người đã tick thì máy không sửa.**
   `update()` trên app chỉ gộp trường cấp 1 → ghi `r<lần>` luôn qua `rlUpdateItem` / `rlGhiR` (ghép trọn `r<lần>`), gửi thiếu là mất người phân công. Nhập phân công: chọn thẳng file Excel (sheet Menu_NEW), mặc định không lấy kết quả cũ. File phân công thật có tên người → **không** commit.
   Thử: `python tools/thu_release.py` (trang + server + kit thật, Edusoft / Netweb giả), CI `chay-an-windows` (REL-THU).
+- **Chuẩn kịch bản + trang Phân công (30/12)**: `web/kich-ban.js` (`KBT`, nhúng ở `#kb-js` bằng `tools/embed_kit.py`): `kiemKichBan` K1–K10, `thongKe` theo phân hệ, `ghep` bản soạn lại vào kịch bản đang có
+  (khớp theo **menu** đã chuẩn hóa `khoa()` – không phân biệt hoa thường, dấu, khoảng trắng; bỏ ký tự ngoặc nhưng **giữ chữ trong ngoặc** vì "(HK)" / "(CC)" là menu khác nhau). Giữ id, mã, trạng thái, lượt chạy; mã nhắc trong nội dung đổi theo mã đang dùng;
+  kịch bản có lệnh `auto` thì giữ bước cũ. Dòng lệnh: `node tools/kiem_kich_ban.js <file | thư mục> [--menu …] [--phan-he QLHT] [--chi-tiet] [--ghep <thư mục cũ>]`.
+  Trường mới của kịch bản: `precondition`, `menuCode`, `risk` (an-toan / ghi-du-lieu / dung-chung), `cleanup`, `docRef`, `needConfirm[]`, `banTruoc` (bản trước khi nhập, để hoàn tác). **Câu chưa có căn cứ để ở `needConfirm`, không tự trả lời.**
+  Nhập trong app: Phân công › "Kiểm / nhập kịch bản" (`KBI`): xem trước, nhập từng phân hệ, hoàn tác. `dung-chung` chỉ chạy khi ô Môi trường / đường dẫn của Máy chạy thử có chữ copy / test / demo (`dcChan`) và người test bấm đồng ý.
+  Phân công: bộ đếm `rlStats` tính trên **mọi menu**, `chưa = n − không lỗi − có lỗi` (xem lại `k` nằm trong số chưa), % chia cho `n`; ảnh kết quả `r<lần>.shots`; "Có lỗi" cần mã case **hoặc** mô tả; nút ▶ gửi kèm đúng dòng menu (`data-kitrel`).
+  File kịch bản người dùng gửi (nội dung nghiệp vụ nội bộ) **không** commit, không gắn vào app. Thử: `python tools/thu_kich_ban.py`.
 - Trang **Test case ACS** (menu, trước đây "Test sau sửa lỗi"; `page-retest`, khối JS `RT`, collection `retests/c<caseId>-<lần>`): lấy case coder đã xử lý từ ACS theo
   Query của người dùng → giao máy test (máy chạy thử / máy ảo khai báo ở Máy chạy thử) → chạy kịch bản (script: `kitRunReq`, tay: `startRun`,
   lượt chạy gắn phiếu qua `SC.run.retest` / `rtLink`) → duyệt ảnh từng bước → **Đạt**: điền nội dung test vào case; **Không đạt**: mở lại case,
