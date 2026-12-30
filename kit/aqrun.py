@@ -19,7 +19,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.30-02"
+KIT_VERSION = "2026.12.30-03"
 from pathlib import Path
 
 
@@ -920,6 +920,117 @@ def uia_scan(root):
         return None
 
 
+_NHANH = []
+
+
+def quet_nhanh():
+    """Thay `descendants()` của pywinauto: đọc sẵn tên, loại, id, lớp, toạ độ, ẩn / hiện, bật / mờ của mọi phần tử trong MỘT lần gọi.
+    Bản gốc hỏi Edusoft từng thuộc tính của từng phần tử (màn hình 2.000 phần tử = hàng chục nghìn lượt hỏi chéo tiến trình, vài giây mỗi lần tìm).
+    Giá trị đọc sẵn chỉ dùng trong HAN giây, sau đó hỏi lại Edusoft. Không quét được thì dùng bản gốc."""
+    if _NHANH:
+        return
+    _NHANH.append(1)
+    try:
+        from pywinauto.controls.uiawrapper import UIAWrapper
+        from pywinauto.uia_defines import IUIA
+        from pywinauto.uia_element_info import UIAElementInfo
+        u = IUIA()
+        loai_ten, loai_so = dict(u.known_control_type_ids), dict(u.known_control_types)
+        cr = u.iuia.CreateCacheRequest()
+        for pid in (30005, 30003, 30011, 30012, 30001, 30022, 30010, 30020):
+            cr.AddProperty(pid)
+    except Exception as e:
+        print("   (không bật được quét nhanh: %s)" % e)
+        return
+    HAN, goc = 0.6, UIAWrapper.descendants
+
+    from pywinauto.win32structures import RECT
+
+    class DocSan(UIAElementInfo):
+        def __init__(self, e, t):
+            self._t = t
+            super(DocSan, self).__init__(e)
+
+        def _con(self):
+            return time.time() - self._t < HAN
+
+        def _lay(self, ten, sau):
+            if self._con():
+                try:
+                    return sau(getattr(self._element, "Cached" + ten))
+                except Exception:
+                    pass
+            return None
+
+        def _thay(self, ten, sau, cu):
+            v = self._lay(ten, sau)
+            return cu() if v is None else v
+        name = property(lambda s: s._thay("Name", lambda v: v or "", s._get_current_name))
+        class_name = property(lambda s: s._thay("ClassName", lambda v: v or "", s._get_current_class_name))
+        control_type = property(lambda s: s._thay("ControlType", lambda v: loai_ten[v], s._get_current_control_type))
+        handle = property(lambda s: s._thay("NativeWindowHandle", int, s._get_current_handle))
+        visible = property(lambda s: s._thay("IsOffscreen", lambda v: not v, s._get_current_visible))
+        enabled = property(lambda s: s._thay("IsEnabled", bool, lambda: bool(s._element.CurrentIsEnabled)))
+        automation_id = property(lambda s: s._thay("AutomationId", lambda v: v or "", lambda: UIAElementInfo.automation_id.fget(s)))
+
+        @property
+        def rectangle(self):
+            def doi(b):
+                r = RECT()
+                r.left, r.top, r.right, r.bottom = b.left, b.top, b.right, b.bottom
+                return r
+            return self._thay("BoundingRectangle", doi, lambda: UIAElementInfo.rectangle.fget(self))
+
+        @property
+        def rich_text(self):                              # chỉ ô nhập / văn bản mới có chữ khác tên
+            if self._con() and self.control_type not in ("Edit", "Document"):
+                return self.name
+            return self._get_current_rich_text()
+
+    def con(self, **k):
+        if set(k) - {"control_type"}:
+            return goc(self, **k)
+        try:
+            ct = k.get("control_type")
+            dk = u.iuia.CreatePropertyCondition(30003, loai_so[ct]) if ct else u.true_condition
+            t, arr = time.time(), self.element_info.element.FindAllBuildCache(4, dk, cr)
+            t = time.time() if time.time() - t < 5 else t
+            return [UIAWrapper(DocSan(arr.GetElement(i), t)) for i in range(arr.Length)]
+        except Exception:
+            return goc(self, **k)
+    UIAWrapper.descendants = con
+
+
+def cua_so_pid(pid):
+    """Handle các cửa sổ cấp cao đang hiện của tiến trình: [(handle, rộng, cao)], trên cùng trước. Hỏi thẳng Windows, không qua UI Automation."""
+    u, W, ct, out = Nen.nap(), Nen.W, Nen.ct, []
+
+    def cb(h, _):
+        if u.IsWindowVisible(h):
+            p, r = W.DWORD(), W.RECT()
+            u.GetWindowThreadProcessId(h, ct.byref(p))
+            if p.value == pid:
+                u.GetWindowRect(h, ct.byref(r))
+                out.append((h, r.right - r.left, r.bottom - r.top))
+        return True
+    u.EnumWindows(ct.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)(cb), 0)
+    return out
+
+
+def chu_cua_so(h):
+    b = Nen.nap() and Nen.ct.create_unicode_buffer(300)
+    Nen.u.GetWindowTextW(h, b, 300)
+    return nfc(b.value)
+
+
+def dap_ung(h, ms=250):
+    """Cửa sổ có đang rảnh không (trả lời ngay một thông điệp trống). Không hỏi được → coi là rảnh."""
+    try:
+        return bool(Nen.nap().SendMessageTimeoutW(h, 0, 0, 0, 2, ms, None)) or not Nen.u.IsWindow(h)
+    except Exception:
+        return True
+
+
 CONSOLE_CLS = ("ConsoleWindowClass", "CASCADIA_HOSTING_WINDOW_CLASS")
 
 
@@ -1012,6 +1123,7 @@ class Edusoft:
         self.ui_map = {}            # bảng nhãn → AutomationId theo menu (console tra từ edusoft-catalog.json, gửi kèm kịch bản)
         self.map_notes = []         # nhãn đã đổi sang #Id theo bảng – Run ghi vào ghi chú bước
         self.last_menu = ""
+        quet_nhanh()
 
     def _say(self, msg):
         try:
@@ -1032,6 +1144,10 @@ class Edusoft:
         pid = self.pid()
         if not pid:
             return []
+        try:
+            return [h for h, rong, cao in cua_so_pid(pid) if rong >= 150 and cao >= 60]
+        except Exception:
+            pass
         out = []
         try:
             for w in Desktop(backend="win32").windows(process=pid, visible_only=True):
@@ -1046,11 +1162,50 @@ class Edusoft:
         return out
 
     def uia(self, handle):
-        return Desktop(backend="uia").window(handle=handle).wrapper_object()
+        try:
+            from pywinauto.controls.uiawrapper import UIAWrapper
+            from pywinauto.uia_element_info import UIAElementInfo
+        except ImportError:
+            return Desktop(backend="uia").window(handle=handle).wrapper_object()
+        return UIAWrapper(UIAElementInfo(int(handle)))
+
+    # --- chờ: vừa xong là đi tiếp, không nghỉ cứng
+    def lang(self, toi_da=1.0, it_nhat=0.1):
+        """Chờ Edusoft làm xong việc vừa gửi: cửa sổ rảnh và danh sách cửa sổ không đổi qua ba lần xem liền nhau. Đang bận thì chờ tiếp (tối đa 30 giây)."""
+        t0, cu, lap = time.time(), None, 0
+        while True:
+            xem_dung()
+            try:
+                hs = tuple(sorted(self.all_handles()))
+                ranh = all(dap_ung(h) for h in hs)
+            except Exception:
+                hs, ranh = None, True
+            t = time.time() - t0
+            lap = lap + 1 if ranh and hs == cu else 0
+            cu = hs
+            if (lap >= 2 and t >= it_nhat) or t > 30 or (ranh and t >= toi_da):
+                return
+            time.sleep(0.04)
+
+    def cho_toi(self, dk, toi_da, nhip=0.1):
+        """Chờ tới khi `dk()` đúng (trả giá trị của nó) hoặc hết giờ (None)."""
+        end = time.time() + toi_da
+        while True:
+            xem_dung()
+            v = dk()
+            if v:
+                return v
+            if time.time() > end:
+                return None
+            time.sleep(nhip)
 
     def all_handles(self):
         """Mọi cửa sổ cấp cao đang hiện của Edusoft, kể cả danh sách thả xuống nhỏ (không lọc kích thước)."""
         pid = self.pid()
+        try:
+            return {h for h, _, _ in cua_so_pid(pid)} if pid else set()
+        except Exception:
+            pass
         try:
             return {w.handle for w in Desktop(backend="win32").windows(process=pid, visible_only=True)} if pid else set()
         except Exception:
@@ -1093,7 +1248,7 @@ class Edusoft:
         end = time.time() + timeout
         while True:
             best = None
-            for el in root.descendants():
+            for el in root.descendants():                # một lần quét (quet_nhanh)
                 try:
                     if types and el.element_info.control_type not in types:
                         continue
@@ -1111,7 +1266,7 @@ class Edusoft:
                 return best
             if time.time() > end:
                 raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
-            time.sleep(0.5)
+            time.sleep(0.2)
 
     def field_near(self, label):
         """Ô nhập nằm bên phải (hoặc ngay dưới) nhãn có chữ `label`."""
@@ -1298,9 +1453,13 @@ class Edusoft:
             el.set_focus()
         except Exception:
             return False
-        time.sleep(0.15)
         try:
-            return bool(el.has_keyboard_focus())
+            end = time.time() + 0.3
+            while not el.has_keyboard_focus():
+                if time.time() > end:
+                    return False
+                time.sleep(0.03)
+            return True
         except Exception:
             # Không kiểm được con trỏ đang ở đâu → coi như CHƯA vào (press() sẽ bấm chuột). Trước đây coi là vào rồi
             # và gửi Space: ở hộp "Xác nhận xóa…?" con trỏ mặc định nằm ở Không → Space bấm nhầm Không (lượt 03/11).
@@ -1323,16 +1482,20 @@ class Edusoft:
                     time.sleep(0.2)
                 except Exception:
                     continue
-            pkb.send_keys("{END}" + "{BACKSPACE}" * 60, pause=0.003)
+            cu = None if secret or attempt else self.field_value(el)     # biết chữ đang có thì chỉ xóa đúng chừng đó
+            pkb.send_keys("{END}" + "{BACKSPACE}" * (60 if cu is None else min(60, len(cu) + 3)), pause=0.003)
             if not self.focus(el):
                 continue
             if value:
                 pkb.send_keys(esc_keys(value), with_spaces=True, pause=TYPE_PAUSE)
-            time.sleep(0.3)
             if secret:
+                self.lang(0.3)
                 return True
-            got = self.field_value(el)
-            if got is None or got.strip() == value:
+
+            def dung():
+                got = self.field_value(el)
+                return got is None or got.strip() == value
+            if self.cho_toi(dung, 0.4, 0.05):
                 return True
         return False
 
@@ -1355,11 +1518,11 @@ class Edusoft:
         while time.time() < end:
             ds = self.dialogs_other()
             if ds:
-                time.sleep(0.6)
-                return ds
+                self.lang(0.6, 0.2)                      # hộp vẽ xong rồi mới đọc
+                return self.dialogs_other() or ds
             if self.find_main() is not None:
                 return []
-            time.sleep(0.4)
+            time.sleep(0.15)
         return []
 
     def close_dialogs(self, timeout=8, keep=None, forms=False):
@@ -1387,12 +1550,13 @@ class Edusoft:
         while time.time() < end:
             ds = targets()
             if not ds:
-                if self.login is not None:
-                    try:
-                        self.login.set_focus()
-                    except Exception:
-                        pass
-                time.sleep(0.4)
+                if tries:                                # vừa đóng hộp thoại: trả con trỏ về khung đăng nhập
+                    if self.login is not None and self.main is None:
+                        try:
+                            self.login.set_focus()
+                        except Exception:
+                            pass
+                    self.lang(0.4)
                 return True
             tries += 1
             for d in ds:
@@ -1413,7 +1577,7 @@ class Edusoft:
                         Desktop(backend="win32").window(handle=d.handle).wrapper_object().close()
                     except Exception:
                         pass
-            time.sleep(0.8)
+            self.cho_toi(lambda: not {d.handle for d in ds} & set(self.top_handles()), 0.8)
         return not targets()
 
     def kill(self):
@@ -1422,8 +1586,8 @@ class Edusoft:
                 self.app.kill()
         except Exception:
             pass
+        self.cho_toi(lambda: not self.alive(), 2)
         self.app = self.main = self.login = None
-        time.sleep(2)
 
     def restart_to_login(self):
         self.kill()
@@ -1538,13 +1702,17 @@ class Edusoft:
             for w in self.windows():
                 self.hoi_dong(w)
                 try:
-                    if self.main is None and w.descendants(control_type="Edit") and re.search(r"edusoft", w.window_text(), re.I):
-                        time.sleep(2)
+                    if self.main is None and re.search(r"edusoft", w.window_text(), re.I) and w.descendants(control_type="Edit"):
+                        self.lang(2, 0.5)                # khung vẽ xong, Edusoft rảnh
+                        if not Nen.nap().IsWindowVisible(w.handle):
+                            continue                     # chỉ là màn hình chờ, khung thật hiện sau
                         self.login = w
                         return w
+                except DungTest:
+                    raise
                 except Exception:
                     pass
-            time.sleep(1)
+            time.sleep(0.25)
         raise RuntimeError("Không thấy khung đăng nhập sau %d giây (khung có thể hiện đen – thử chạy lại)" % timeout + self.dang_hien())
 
     def hoi_dong(self, w):
@@ -1608,23 +1776,35 @@ class Edusoft:
         self.pw_el = p
         return u, p
 
-    def login_reacted(self, timeout=5):
-        """Sau khi bấm Đăng nhập: có thông báo / vào màn hình chính / khung đăng nhập đóng hoặc đang xử lý?"""
+    def login_reacted(self, timeout=2, truoc=()):
+        """Sau khi bấm Đăng nhập, Edusoft có phản hồi thật không: màn hình chính / cửa sổ mới hiện ra, khung đăng nhập đóng, bị khóa hoặc đang bận xử lý.
+        Không thấy gì trong `timeout` giây → None. Chỉ tin điều Windows trả lời: trước 30/12 lỗi khi hỏi bị hiểu là "khung đã đóng",
+        nên cú bấm hụt vẫn được coi là xong và bộ test ngồi chờ 90 giây."""
         end = time.time() + timeout
-        while time.time() < end:
-            if self.dialogs_other():
-                return "có thông báo"
+        while True:
+            xem_dung()
+            tt = self.khung_dn()
+            if tt == "dong":
+                return "khung đăng nhập đã đóng"
             if self.find_main() is not None:
                 return "vào màn hình chính"
-            try:
-                if not self.login.exists(timeout=0) or not self.login.is_visible():
-                    return "khung đăng nhập đã đóng"
-                if not self.login.is_enabled():
-                    return "khung đăng nhập đang xử lý"
-            except Exception:
-                return "khung đăng nhập đã đóng"
-            time.sleep(0.3)
-        return None
+            if [d for d in self.dialogs_other() if d.handle not in truoc]:
+                return "có thông báo"
+            if tt == "ban":
+                return "khung đăng nhập đang xử lý"
+            if time.time() > end:
+                return None
+            time.sleep(0.08)
+
+    def khung_dn(self):
+        """Khung đăng nhập: "dong" (đã đóng / ẩn), "ban" (bị khóa hoặc đang xử lý), "ranh" (đang chờ người bấm)."""
+        h = getattr(self.login, "handle", None)
+        if not h:
+            return "dong"
+        u = Nen.nap()
+        if not u.IsWindow(h) or not u.IsWindowVisible(h):
+            return "dong"
+        return "ranh" if u.IsWindowEnabled(h) and dap_ung(h) else "ban"
 
     def login_button(self):
         for el in self.login.descendants(control_type="Button"):
@@ -1638,10 +1818,12 @@ class Edusoft:
         except Exception:
             return None
 
-    def click_login(self):
-        """Bấm nút Đăng nhập và XÁC NHẬN Edusoft có phản hồi. Không phản hồi thì lần lượt thử:
-        phím Space trên nút → phím Enter trong ô Mật khẩu → bấm chuột vào nút → lệnh Invoke (chạy nền, không treo script).
+    def click_login(self, tiep=False):
+        """Bấm Đăng nhập và XÁC NHẬN Edusoft có phản hồi. Nút Đăng nhập là mục trên thanh nút vẽ (DevExpress), không phải cửa sổ riêng, nên thử lần lượt:
+        Enter trong ô Mật khẩu (Edusoft gọi đúng hàm của nút) → lệnh Invoke → bấm chuột → Space trên nút. Mỗi cách chỉ dùng một lần;
+        tiep=True: cách trước tưởng được mà Edusoft vẫn đứng yên → thử cách kế.
         Trả về chuỗi mô tả cách đã bấm; "khóa" nếu nút Đăng nhập đang bị vô hiệu hóa."""
+        self.da_bam = list(self.da_bam) if tiep else []
         self.close_dialogs(3)
         btn = self.login_button()
         try:
@@ -1651,47 +1833,55 @@ class Edusoft:
         except Exception:
             pass
 
+        def enter():
+            pw = getattr(self, "pw_el", None)
+            if pw is None or not self.focus(pw):
+                raise RuntimeError("không đưa được con trỏ vào ô Mật khẩu")
+            if btn is not None:
+                self.mark(btn)
+            pkb.send_keys("{ENTER}")
+
+        def invoke():
+            loi = Nen.goi_lenh(btn)
+            if loi:
+                raise RuntimeError(loi)
+
+        def mouse():
+            self.mark(btn)
+            btn.click_input()
+
         def space():
             self.mark(btn)
             if not self.focus(btn):
                 raise RuntimeError("không đưa được con trỏ vào nút")
             pkb.send_keys("{SPACE}")
 
-        def enter():
-            pw = getattr(self, "pw_el", None)
-            if pw is None or not self.focus(pw):
-                raise RuntimeError("không đưa được con trỏ vào ô Mật khẩu")
-            pkb.send_keys("{ENTER}")
-
-        def mouse():
-            self.mark(btn)
-            btn.click_input()
-
-        def invoke():
-            threading.Thread(target=lambda: btn.invoke(), daemon=True).start()
-
-        tried = []
-        for label, fn in (("phím Space trên nút", space), ("phím Enter trong ô Mật khẩu", enter),
-                          ("bấm chuột vào nút", mouse), ("lệnh Invoke", invoke)):
-            if btn is None and fn is not enter:
+        for label, fn in (("Enter trong ô Mật khẩu", enter), ("lệnh Invoke", invoke), ("bấm chuột vào nút", mouse), ("Space trên nút", space)):
+            if any(x.startswith(label) for x in self.da_bam) or btn is None and fn is not enter:
                 continue
+            truoc = {d.handle for d in self.dialogs_other()}
+            loi = ""
             try:
                 fn()
+            except DungTest:
+                raise
             except Exception as e:
-                res = self.login_reacted(2)          # chạy ẩn: đưa con trỏ vào nút là đã bấm rồi – đừng đăng nhập lần hai
-                if res:
-                    self.last_click = "%s → %s" % (label, res)
-                    return self.last_click
-                tried.append("%s (%s)" % (label, e))
-                continue
-            res = self.login_reacted(5)
+                loi = " (%s)" % e
+            res = self.login_reacted(1 if loi else 2, truoc)      # lỗi giữa chừng vẫn xem phản hồi: có khi cú bấm đã ăn, đừng đăng nhập lần hai
+            self.da_bam.append(label + (" → " + res if res else loi or " (không phản hồi)"))
             if res:
-                self.last_click = "%s → %s" % (label, res)
+                self.last_click = self.da_bam[-1]
                 return self.last_click
-            tried.append(label + " (không phản hồi)")
-        raise RuntimeError("Bấm Đăng nhập không có phản hồi – đã thử: " + "; ".join(tried))
+        raise RuntimeError("Bấm Đăng nhập không có phản hồi – đã thử: " + "; ".join(self.da_bam))
 
     def find_main(self):
+        try:
+            hs = self.top_handles()
+            h = next((h for h in hs if re.search(r"EduSoft\.NET\s*\[", chu_cua_so(h))), None)
+            if hs:
+                return self.uia(h) if h else None
+        except Exception:
+            pass
         for w in self.windows():
             try:
                 t = w.window_text()
@@ -1714,9 +1904,10 @@ class Edusoft:
                     w.set_focus()
                 except Exception:
                     pass
-                time.sleep(3)
+                self.cho_toi(lambda: dap_ung(w.handle) and w.descendants(control_type="TabItem"), 15, 0.2)     # menu nạp xong mới có tab
+                self.wait_idle(timeout=30, quiet=0.8)
                 return True
-            time.sleep(1)
+            time.sleep(0.25)
         return False
 
     # Cửa sổ Edusoft có thể hiện giữa lúc bấm Đăng nhập và màn hình chính mà chỉ người dùng làm được (đọc từ màn đăng nhập của Edusoft)
@@ -1752,7 +1943,7 @@ class Edusoft:
     def wait_enter(self, timeout=90, tai=240):
         """Sau khi bấm Đăng nhập: chờ màn hình chính. Khung đăng nhập đã đóng (đang nạp menu) thì chờ tới `tai` giây.
         Edusoft báo không cho vào → SaiMatKhau kèm đúng câu báo; cần người (OTP, email, đổi mật khẩu, chọn đơn vị) → nhờ người test rồi chờ tiếp."""
-        t0, nho, tat = time.time(), 0, None
+        t0, nho, tat, yen = time.time(), 0, None, None
         while True:
             xem_dung()
             if self.find_main() is not None:
@@ -1764,7 +1955,19 @@ class Edusoft:
                 time.sleep(1)
                 continue
             tat = None
-            for d in self.dialogs_other():
+            ds = self.dialogs_other()
+            if ds or not self.login_open() or self.khung_dn() != "ranh":
+                yen = None
+            else:                                        # khung đăng nhập đứng yên, không bận, không có cửa sổ nào khác: cú bấm chưa ăn
+                yen = yen or time.time()
+                if time.time() - yen > 4:
+                    try:
+                        self._say("Edusoft chưa nhận cú bấm Đăng nhập, thử cách khác: " + self.click_login(tiep=True))
+                    except RuntimeError as e:
+                        raise RuntimeError(str(e) + self.dang_hien())
+                    yen, t0 = None, time.time()
+                    continue
+            for d in ds:
                 loai, chu = self.vuong(d)
                 if loai == "cho":
                     continue
@@ -1783,8 +1986,9 @@ class Edusoft:
             gio, mo = time.time() - t0, self.login_open()
             if gio > (timeout if mo else tai):
                 raise RuntimeError(("Bấm Đăng nhập đã %d giây mà Edusoft không vào, cũng không báo gì (máy chủ không trả lời)" if mo
-                                    else "Đăng nhập được nhưng màn hình chính chưa hiện sau %d giây") % gio + self.dang_hien())
-            time.sleep(1)
+                                    else "Đăng nhập được nhưng màn hình chính chưa hiện sau %d giây") % gio
+                                   + (" – cách bấm: " + "; ".join(self.da_bam) if self.da_bam else "") + self.dang_hien())
+            time.sleep(0.25)
 
     def dang_hien(self):
         """Chữ trên các cửa sổ Edusoft đang hiện, để ghi vào lý do dừng."""
@@ -1799,10 +2003,13 @@ class Edusoft:
         return " – đang hiện: " + " / ".join(ds) if ds else ""
 
     mk = None                    # mật khẩu người test vừa nhập lại trong lượt này
+    da_bam = ()                  # các cách đã dùng để bấm Đăng nhập, kèm phản hồi
 
     def start_and_login(self, account, password):
+        t0 = time.time()
         self.launch()
         self.wait_login()
+        t1 = time.time()
         for lan in (1, 2):
             u, pw = self.login_fields()
             CAP.show("Đăng nhập", "Tài khoản " + account)
@@ -1813,6 +2020,7 @@ class Edusoft:
             self.click_login()
             try:
                 self.wait_enter()
+                self._say("Vào Edusoft sau %.1f giây (mở chương trình %.1f giây) – %s" % (time.time() - t0, t1 - t0, "; ".join(self.da_bam)))
                 return
             except SaiMatKhau as e:
                 moi = hoi_mk_lai(account, str(e)) if lan == 1 else ""
@@ -1845,10 +2053,10 @@ class Edusoft:
                 self.expand_node(el)              # nhóm trên cây chức năng: mở nhóm để thấy mục con
             else:
                 self.click(el, double=(last and ct in ("TreeItem", "DataItem", "ListItem")))
-            if not last or settle:
-                time.sleep(0.8)
+            if not last:
+                self.lang(0.8, 0.2)
         if settle:
-            time.sleep(1.5)                        # chờ màn hình chức năng mở xong
+            self.wait_idle(timeout=60, quiet=0.7)  # chờ màn hình chức năng mở xong
 
     TIME_PAT = re.compile(r"\d+(?:[.,]\d+)?\s*(?:ms|mili|giây|giay|phút|s\b|sec)|thời gian|time", re.I)
 
@@ -1947,6 +2155,7 @@ class Edusoft:
             except Exception:
                 hung = False
             try:
+                hung = hung or not dap_ung(self.main.handle)
                 sig = (tuple(sorted(self.handles())), len(self.main.descendants(control_type="DataItem")) if not hung else -1)
             except Exception:
                 sig = None
@@ -1955,7 +2164,7 @@ class Edusoft:
                 last, since = sig, now
             elif now - since >= quiet:
                 return since
-            time.sleep(0.3)
+            time.sleep(0.12)
         return time.time()
 
     def expand_node(self, el):
@@ -1987,7 +2196,7 @@ class Edusoft:
                     no = self.dialog_button(d, ("không", "no"))
                     if no is not None:
                         self.press(no)
-                        time.sleep(0.8)
+                        self.lang(0.8)
                         print("   Đã bấm Không ở hộp \"Thoát khỏi chương trình?\"")
             except Exception:
                 continue
@@ -2168,7 +2377,7 @@ class Edusoft:
             cs = self.candidates(text, types, roots, exclude, mdi_pref=mdi_pref, first_root=True)
             if cs:
                 if need_enabled and not cs[0][1].en and time.time() < min(end, t0 + 5):
-                    time.sleep(0.5)
+                    time.sleep(0.2)
                     continue
                 el = self._pick(text, cs, loud=need_enabled)
                 if need_enabled and not cs[0][1].en:
@@ -2178,7 +2387,7 @@ class Edusoft:
             if cs is not None:
                 if time.time() > end:
                     raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
-                time.sleep(0.5)
+                time.sleep(0.2)
                 continue
             for root in (roots or self.roots()):     # cách cũ (không quét nhanh được)
                 best = None
@@ -2210,7 +2419,7 @@ class Edusoft:
                     return best
             if time.time() > end:
                 raise LookupError("Không tìm thấy \"%s\" trên màn hình" % text)
-            time.sleep(0.5)
+            time.sleep(0.2)
 
     def map_ids(self, label, kind="o"):
         """AutomationId cho nhãn `label` (nhiều tên cách nhau |, bỏ qua tên #…) theo bảng `ui_map` của kịch bản:
@@ -2328,7 +2537,7 @@ class Edusoft:
                     return el
             if time.time() > end:
                 raise LookupError("Không tìm thấy ô #%s trên màn hình" % "|#".join(ids))
-            time.sleep(0.5)
+            time.sleep(0.2)
 
     # --- ô tra cứu (AQLockUpEdit / LookUpEdit), lưới nhập, nút theo vùng
     def popup_row(self, wins, value):
@@ -2336,6 +2545,15 @@ class Edusoft:
         want = norm(value)
         best = None
         for w in wins:
+            nodes = uia_scan(w)
+            if nodes is not None:
+                for nd in nodes:
+                    if nd.ct in ("DataItem", "ListItem", "Custom", "Text", "TreeItem", "Edit") and nd.visible and "filter row" not in norm(nd.name) \
+                            and want in (norm(nd.name), norm(nd.val)):
+                        if nd.ct in ("DataItem", "ListItem"):
+                            return nd.wrap()
+                        best = best or nd.wrap()
+                continue
             try:
                 els = w.descendants()
             except Exception:
@@ -2384,37 +2602,43 @@ class Edusoft:
         before = self.all_handles()
         if typed:
             self.set_field(inner, value)
-            time.sleep(1.0)
+            self.cho_toi(lambda: self.new_popups(before), 1.0)
+            self.lang(0.5)
         pops = self.new_popups(before)
         if not pops:
             self.open_dropdown(outer, inner)
-            time.sleep(1.2)
+            self.cho_toi(lambda: self.new_popups(before), 1.5)
+            self.lang(0.5)
             pops = self.new_popups(before)
         row = self.popup_row(pops, value) if pops else None
         if row is None and pops and not typed:            # danh sách dài: gõ để lọc rồi tìm lại
             self.focus(inner)
             pkb.send_keys(esc_keys(value), with_spaces=True, pause=TYPE_PAUSE)
-            time.sleep(1.0)
-            pops = self.new_popups(before) or pops
-            row = self.popup_row(pops, value)
+
+            def loc():
+                nonlocal pops
+                pops = self.new_popups(before) or pops
+                return self.popup_row(pops, value)
+            self.lang(0.5, 0.3)
+            row = self.cho_toi(loc, 1.0)
         how = "bấm dòng %s" % value
         if row is not None:
             self.mark(row)
             row.click_input()
-            time.sleep(0.8)
-            if self.new_popups(before):
+            dong = lambda: not self.new_popups(before)
+            if not self.cho_toi(dong, 0.8):
                 try:
                     row.click_input(double=True)
                 except Exception:
                     pass
-                time.sleep(0.8)
+                self.cho_toi(dong, 0.8)
         else:
             if pops and on_unknown:
                 on_unknown()
             how = "Enter (không đọc được danh sách)" if pops else "Enter (không thấy danh sách)"
             self.focus(inner)
             pkb.send_keys("{ENTER}")
-            time.sleep(0.8)
+            self.lang(0.8, 0.2)
         if self.new_popups(before):
             how += " · danh sách vẫn mở"
         return self.field_value(inner), how
@@ -2473,7 +2697,7 @@ class Edusoft:
             if time.time() > end:
                 raise LookupError("Không thấy nút \"%s\" trong vùng \"%s\"%s" % (
                     text, area, "" if bases else " (không thấy vùng \"%s\")" % area))
-            time.sleep(0.5)
+            time.sleep(0.2)
 
     def grid_cell(self, col, area="", timeout=6):
         """Ô của lưới ở dòng dưới cùng (dòng vừa thêm) thuộc cột `col` (DataItem "<cột> row N"; bỏ dòng lọc)."""
@@ -2501,7 +2725,7 @@ class Edusoft:
                     return max(cands, key=lambda x: x[0])[1]
             if time.time() > end:
                 raise LookupError("Không thấy ô cột \"%s\" ở dòng đang nhập của lưới %s" % (col, area))
-            time.sleep(0.5)
+            time.sleep(0.2)
 
     STATUS_PAT = re.compile(r"thành công|thất bại|không thành|lỗi|không (được|thể)|đã (lưu|xóa|xoá|thêm|cập nhật)", re.I)
 
@@ -2532,7 +2756,7 @@ class Edusoft:
             m = self.status_msg()
             if m and m != before:
                 return m
-            time.sleep(0.5)
+            time.sleep(0.15)
         return ""
 
     def close_screen(self, name, timeout=8):
@@ -2564,9 +2788,9 @@ class Edusoft:
         cr = cell.rectangle()
         self.mark(cell)
         cell.click_input()
-        time.sleep(0.5)
+        self.lang(0.5, 0.15)
         cell.click_input()
-        time.sleep(0.6)
+        self.lang(0.6, 0.2)
         roots = [self.area_el(area, timeout=2)] if area else [self.main]
         for root in roots:
             try:
@@ -3918,7 +4142,8 @@ class Run:
                 lab, area = split_col(arg)
                 es.snap = es.handles()
                 how = es.field_button(lab, area)
-                time.sleep(1.5)
+                es.cho_toi(lambda: es.new_windows(es.snap), 3)
+                es.lang(1, 0.2)
                 if not es.new_windows(es.snap):
                     raise RuntimeError("Bấm nút … của ô \"%s\" (%s) nhưng không mở danh sách chọn" % (lab, how))
                 notes.append("Mở danh sách chọn của " + alts_of(lab)[0].lstrip("#"))
@@ -3940,7 +4165,7 @@ class Run:
                 es.click(el, double=(verb == "dclick"))
                 if warn:
                     notes.append("⚠ " + warn)
-                time.sleep(1)
+                es.lang(1, 0.3)
             elif verb == "choose" or verb == "select" and (arg.lstrip().startswith("#") or es.map_ids(arg.partition("=")[0])):
                 # ô tra cứu theo #Tên, hoặc theo nhãn mà bảng nhãn → AutomationId có id: mở/gõ rồi CHỌN dòng khớp
                 lab, _, val = arg.partition("=")
@@ -3970,7 +4195,8 @@ class Run:
                 el = es.grid_cell(col, area)
                 es.snap = es.handles()
                 how = es.cell_button(el, area)
-                time.sleep(1.5)
+                es.cho_toi(lambda: es.new_windows(es.snap), 3)
+                es.lang(1, 0.2)
                 if not es.new_windows(es.snap):
                     raise RuntimeError("Bấm nút … của ô \"%s\" (%s) nhưng không mở cửa sổ chọn" % (col, how))
                 notes.append("Mở danh sách chọn của " + col.split("|")[0])
@@ -3982,13 +4208,13 @@ class Run:
                 before = es.all_handles()
                 es.mark(el)
                 el.click_input()
-                time.sleep(0.4)
+                es.lang(0.4, 0.15)
                 el.click_input()                        # lần 2: mở trình soạn của ô (DevExpress)
-                time.sleep(0.4)
+                es.lang(0.4, 0.15)
                 pkb.send_keys("{END}" + "{BACKSPACE}" * 40, pause=0.003)
                 if val:
                     pkb.send_keys(esc_keys(val), with_spaces=True, pause=TYPE_PAUSE)
-                time.sleep(0.8)
+                es.lang(0.8, 0.4)
                 pops = es.new_popups(before)
                 if pops:                                # ô có danh sách (Phái, Mã lớp…): chọn dòng khớp
                     row = es.popup_row(pops, val)
@@ -3997,7 +4223,7 @@ class Run:
                     else:
                         self.dump("danh-sach-o-" + re.sub(r"[^a-z0-9]+", "-", norm(col)).strip("-"))
                         pkb.send_keys("{ENTER}")
-                    time.sleep(0.8)
+                    es.lang(0.8, 0.2)
                 notes.append("%s = %s" % (col.split("|")[0], val))
             elif verb in ("type", "select", "date"):
                 lab, _, val = arg.partition("=")
@@ -4022,7 +4248,8 @@ class Run:
                                      need_enabled=True))
                 if es.last_pick:
                     notes.append("⚠ " + es.last_pick)
-                time.sleep(2.5)
+                es.cho_toi(lambda: es.new_windows(es.snap) or es.status_msg() not in ("", st0), 2.5)     # có hộp thoại / thanh trạng thái báo là đi tiếp
+                es.lang(1, 0.3)
                 ds = es.new_windows(es.snap)
                 for d in ds:
                     txt = es.dialog_text(d).replace("\n", " ")
@@ -4054,10 +4281,11 @@ class Run:
                 while time.time() < end:
                     ds = es.new_windows(before)
                     if ds:
-                        time.sleep(0.6)
+                        es.lang(0.6, 0.2)
+                        ds = es.new_windows(before) or ds
                         txt = " / ".join(es.dialog_text(d).replace("\n", " ") for d in ds)
                         break
-                    time.sleep(0.4)
+                    time.sleep(0.15)
                 if not ds:
                     raise RuntimeError("Không có thông báo nào (mong đợi: %s)" % arg)
                 if EX_PAT.search(txt) or any(es.is_error_dialog(d, "") for d in ds):
@@ -4213,16 +4441,24 @@ class Run:
         es = self.es
         es.snap = es.handles()
         es.close_screen(name)
-        time.sleep(1.2)
+        es.lang(1.2, 0.4)
         for d in es.new_windows(es.snap):
             no = es.dialog_button(d, ("không", "no"))
             if no is not None:
                 es.press(no)
+                es.lang(0.8)
 
     def win_rows(self, root):
         """Các dòng dữ liệu của lưới trong một cửa sổ: {số dòng: [(tên cột, giá trị, phần tử)]} – lấy cả ô check
         ("#" = Checked/Unchecked); bỏ dòng lọc và dòng nhóm (số âm)."""
         rows = {}
+        nodes = uia_scan(root)
+        if nodes is not None:
+            for nd in nodes:
+                m = re.match(r"^(.*?)\s+row\s*(-?\d+)$", norm(nd.name)) if nd.ct == "DataItem" else None
+                if m and int(m.group(2)) >= 0 and not re.search(r"filter|lọc", m.group(1), re.I):
+                    rows.setdefault(int(m.group(2)), []).append((m.group(1).strip(), nd.val.strip(), nd.wrap()))
+            return rows
         try:
             cells = root.descendants(control_type="DataItem")
         except Exception:
@@ -4614,7 +4850,7 @@ class Run:
         var = var.strip().strip("{}")
         flt, _, col = rest.partition("@")
         alts = [fold(x) for x in flt.split("|") if x.strip()]
-        rows = self.grid_rows()
+        rows = self.es.cho_toi(self.grid_rows, 5, 0.3) or []       # lưới có thể còn đang nạp
         hits = [r for r in rows if not alts or any(a in fold(" ".join(v for _, v in r)) for a in alts)]
         if not hits:
             raise RuntimeError("Không có dòng nào khớp \"%s\" trong danh sách (%d dòng đang hiện)" % (flt.strip(), len(rows)))
@@ -4818,13 +5054,13 @@ class Run:
         y = int(r.bottom + max(9, r.height() / 2))
         self.es.mark(hdr)
         mouse.click(coords=(x, y))                      # bấm dưới tiêu đề – không bấm vào tiêu đề (sẽ sắp xếp cột)
-        time.sleep(0.5)
+        self.es.lang(0.5, 0.15)
         pkb.send_keys("{END}" + "{BACKSPACE}" * 40, pause=0.003)
         if value:
             pkb.send_keys(esc_keys(value), with_spaces=True, pause=TYPE_PAUSE)
-        time.sleep(0.4)
+        self.es.lang(0.4)
         pkb.send_keys("{ENTER}")
-        time.sleep(0.9)                                 # locate_row tự chờ tiếp tới khi lưới lọc xong
+        self.es.lang(0.9, 0.3)                          # locate_row tự chờ tiếp tới khi lưới lọc xong
         self._filter = (hdr, x, y, r.top)
         return y
 
@@ -4839,9 +5075,9 @@ class Run:
                 return
             from pywinauto import mouse
             mouse.click(coords=(x, y))
-            time.sleep(0.4)
+            self.es.lang(0.4, 0.15)
             pkb.send_keys("{END}" + "{BACKSPACE}" * 40 + "{ENTER}", pause=0.003)
-            time.sleep(0.7)
+            self.es.lang(0.7, 0.3)
         except Exception:
             pass
 
@@ -4880,7 +5116,7 @@ class Run:
                     if self.sc.get("code") == "KIEM-AN" and not self.grid_empty(y):      # bài kiểm tra chạy ẩn: gõ mã không có mà lưới vẫn đủ dòng = chữ chưa vào ô lọc
                         raise RuntimeError("Gõ vào ô lọc cột %s không có tác dụng khi chạy ẩn" % col)
                     raise LookupError("Không thấy dòng \"%s\" (cột %s) trong danh sách" % (value, col))
-                time.sleep(0.4)
+                time.sleep(0.15)
         el = es.element_with_text(value)              # không ghi cột: chỉ tìm trong các dòng đang hiện
         if el is None:
             raise LookupError("Không thấy dòng \"%s\" trong các dòng đang hiện (ghi \"@ Tên cột\" để tìm bằng ô tìm kiếm)" % value)
@@ -4908,7 +5144,7 @@ class Run:
             y = None
         try:
             el.click_input()                            # chọn dòng → khung chi tiết bên phải nạp hồ sơ này
-            time.sleep(0.6)
+            self.es.lang(0.6, 0.3)
         except Exception:
             pass
         cells, names = self._row_read(m, y)
@@ -5948,7 +6184,7 @@ class KiemMenu:
         for d in es.new_windows(truoc_cs):
             try:
                 Desktop(backend="win32").window(handle=d.handle).wrapper_object().close()
-                time.sleep(0.8)
+                es.lang(0.8, 0.2)
             except Exception:
                 pass
         for d in es.new_windows(truoc_cs):
@@ -5965,7 +6201,7 @@ class KiemMenu:
             try:
                 es.snap = es.handles()
                 es.close_screen(t, timeout=2)
-                time.sleep(1)
+                es.lang(1, 0.3)
                 for d in es.new_windows(es.snap):           # "Dữ liệu đã thay đổi, lưu không?" → Không
                     no = es.dialog_button(d, ("không", "no"))
                     if no is not None:
@@ -5986,7 +6222,7 @@ class KiemMenu:
     def cho(self, cs0, t0):
         """Chờ màn hình mở xong (tối đa 90 giây), kể cả khi Edusoft đang hiện khung "Đang tải / Vui lòng chờ". → số giây"""
         while True:
-            t = self.es.wait_idle(timeout=90)
+            t = self.es.wait_idle(timeout=90, quiet=1.0)
             if time.time() - t0 > 90 or not self.es.alive() or not any(MENU_CHO.search(self.es.dialog_text(d)) for d in self.es.new_windows(cs0)):
                 return t - t0
             xem_dung()
@@ -6026,6 +6262,7 @@ class KiemMenu:
                     if r.check_ex(rec, "Menu %d" % (i + 1), "step", i, path):
                         rec["note"] += ": " + re.sub(r"\s+", " ", chu)[:260]
                         return
+            es.cho_toi(lambda: es.new_windows(cs0) or self.moi(tab0, self.the()[0]), 4, 0.3)      # màn hình hiện chậm: chờ thêm rồi mới kết luận
             tab1, nodes = self.the()
             cs = es.new_windows(cs0)
             r.shot_into([], "menu-%d" % (i + 1))
@@ -7415,6 +7652,9 @@ def pack_results(since):
             for f in d.rglob("*"):
                 if f.is_file() and not (f.suffix.lower() in (".mp4", ".mkv") and f.stat().st_size > 20 * 1024 * 1024):
                     z.write(f, d.name + "/" + f.relative_to(d).as_posix())
+        log = BASE / "nen-log.txt"                 # nhật ký chạy ẩn: có chỗ nào không bấm được thì xem được ngay (không có mật khẩu)
+        if log.is_file() and log.stat().st_mtime >= since - 1:
+            z.write(log, "nhat-ky-chay-an.txt")
     return out
 
 
@@ -7779,7 +8019,9 @@ class Nen:
         u, ok = cls.nap(), True
         for _ in range(3):
             ok = bool(u.SendMessageTimeoutW(h, 0, 0, 0, 2, ms, None))
-            time.sleep(0.03)
+            if not ok:
+                break
+            time.sleep(0.01)
         return ok
 
     @classmethod
@@ -7810,10 +8052,10 @@ class Nen:
         u.ScreenToClient(h, ct.byref(p))
         lp = ((p.y & 0xFFFF) << 16) | (p.x & 0xFFFF)
         dn, up, db, mk = (0x204, 0x205, 0x206, 2) if right else (0x201, 0x202, 0x203, 1)
-        u.PostMessageW(h, 0x200, 0, lp)
-        for m, w in [(dn, mk), (up, 0)] + ([(db, mk), (up, 0)] if double else []):
+        # gửi liền một mạch: con trỏ thật không nằm ở đây nên Windows báo "chuột rời cửa sổ" ngay sau WM_MOUSEMOVE; nghỉ giữa chừng thì
+        # thông báo đó chen vào giữa nhấn và nhả, thanh nút DevExpress coi là đã bỏ nút ra
+        for m, w in [(0x200, 0), (dn, mk), (up, 0)] + ([(db, mk), (up, 0)] if double else []):
             u.PostMessageW(h, m, w, lp)
-            time.sleep(0.03)
         return h
 
     @classmethod
@@ -7834,8 +8076,7 @@ class Nen:
                 b = ch.encode("utf-16-le")
                 for k in range(0, len(b), 2):                  # WM_CHAR: không qua bộ gõ Unikey; gửi đồng bộ để đúng thứ tự
                     u.SendMessageTimeoutW(t, 0x102, int.from_bytes(b[k:k + 2], "little"), 1, 2, 5000, None)
-                time.sleep(pause)
-                continue
+                continue                                       # đã gửi đồng bộ: không cần nghỉ giữa hai chữ
             if vk is None:
                 s = u.VkKeyScanW(ch)
                 vk = s & 0xFF
@@ -7848,7 +8089,6 @@ class Nen:
                 if vk == 8:
                     u.SendMessageTimeoutW(t, 0x102, 8, lp, 2, 5000, None)
                 u.SendMessageTimeoutW(t, 0x101, vk, lp | (3 << 30), 2, 5000, None)
-                time.sleep(pause)
                 continue
             alt = "alt" in mod and "ctrl" not in mod
             if alt:
@@ -7869,7 +8109,7 @@ class Nen:
                 u.PostMessageW(t, 0x105 if alt else 0x101, vk, lp | (3 << 30))
                 cls.cho(t)
                 if mod:
-                    time.sleep(0.12)
+                    time.sleep(0.08)
             finally:
                 if mod:
                     u.SetKeyboardState(goc)
@@ -7914,15 +8154,19 @@ class Nen:
 
     # --- thay hàm của pywinauto
     @classmethod
-    def _dau(cls, goc):
-        """Dấu vết giao diện để biết cú bấm có tác dụng: danh sách cửa sổ, ô giữ con trỏ, hình cửa sổ gốc."""
+    def _dau(cls, goc, so=None):
+        """Dấu vết giao diện để biết cú bấm có tác dụng: danh sách cửa sổ, ô giữ con trỏ, hình cửa sổ gốc.
+        `so`: dấu vết trước đó – cửa sổ / con trỏ đã khác thì khỏi chụp hình (chụp là việc tốn thời gian nhất)."""
         import zlib
+        cs, ct = [(h, r) for h, _, _, r in cls.cua_so()], cls.con_tro(goc)
+        if so and (cs, ct) != so[:2]:
+            return cs, ct, None
         try:
             im = pw_image(goc)[0]
             hinh = zlib.crc32(im.tobytes()) if im is not None else 0
         except Exception:
             hinh = 0
-        return [(h, r) for h, _, _, r in cls.cua_so()], cls.con_tro(goc), hinh
+        return cs, ct, hinh
 
     @classmethod
     def bam_el(cls, el, coords=(None, None), double=False, button="left", absolute=False, **_):
@@ -7937,38 +8181,75 @@ class Nen:
             loai, ten = el.element_info.control_type or "", nfc(el.window_text())
         except Exception:
             loai, ten = "", ""
-        thu = bool(cls.PHU.match(loai)) and not cls.GHI.search(ten) and button == "left"
+        ghi = bool(cls.GHI.search(ten))
+        thu = bool(cls.PHU.match(loai)) and button == "left"
         truoc = cls._dau(tren) if thu and tren else None
+
+        def doi(cho=0.7):                                      # giao diện có đổi / đang bận không = cú bấm đã ăn
+            end = time.time() + cho
+            while True:
+                if not u.IsWindow(tren) or not dap_ung(tren, 150) or cls._dau(tren, truoc) != truoc:
+                    return True
+                if time.time() > end:
+                    return False
+                time.sleep(0.06)
+        # nút vẽ trên thanh nút / ribbon DevExpress (không phải cửa sổ riêng): gọi thẳng lệnh của nút, không phụ thuộc chuột nằm đâu
+        if truoc and not double and coords[0] is None and cls.NUT_VE.match(loai) and not cls.hwnd(el):
+            t0 = time.time()
+            loi = cls.goi_lenh(el)
+            lau = time.time() - t0
+            if not loi and (lau > 0.25 or doi()):              # chạy lâu = lệnh đã chạy thật, kể cả khi màn hình không đổi
+                return
+            cls.ghi.append("%s \"%s\": %s, bấm bằng chuột" % (loai, ten[:40], loi or "gọi lệnh không thấy tác dụng"))
         h = cls.bam(x, y, double=double, right=button == "right", goc=cls.hwnd(el) or tren)
         nhanh = cls.cho(tren or h)
-        if not truoc or not nhanh:
+        if not truoc or ghi or not nhanh or doi():             # nút đổi dữ liệu: không bấm thêm lần nào nữa
             return
-        for _i in range(6):
-            time.sleep(0.12)
-            if not u.IsWindow(tren) or cls._dau(tren) != truoc:
-                return
-        for pat, goi in (("SelectionItem", lambda: el.iface_selection_item.Select()), ("Invoke", lambda: el.iface_invoke.Invoke()),
-                         ("ExpandCollapse", lambda: el.iface_expand_collapse.Expand()), ("Toggle", lambda: el.iface_toggle.Toggle())):
+        for pat in ("SelectionItem", "Invoke", "ExpandCollapse", "Toggle"):
             if double and pat == "SelectionItem":
                 continue
-            loi = []
-
-            def chay():
-                try:
-                    import comtypes
-                    comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
-                except Exception:
-                    pass
-                try:
-                    goi()
-                except Exception as e:
-                    loi.append(e)
-            t = threading.Thread(target=chay, daemon=True)             # Invoke của nút mở hộp thoại chỉ trả về khi hộp đóng
-            t.start()
-            t.join(1.5)
-            if not loi:
+            if not cls.goi_lenh(el, pat):
                 cls.ghi.append("%s \"%s\": cửa sổ không nhận cú bấm, dùng UI Automation %s" % (loai, ten[:40], pat))
                 return
+
+    NUT_VE = re.compile(r"^(button|menuitem|splitbutton)$", re.I)
+
+    @classmethod
+    def goi_lenh(cls, el, pat="Invoke", cho=1.5):
+        """Gọi lệnh UI Automation của phần tử ở luồng riêng (lệnh mở hộp thoại chỉ trả về khi hộp đóng) → "" nếu gọi được, không thì lý do."""
+        loi, xong = [], []
+
+        def chay():
+            try:
+                import comtypes
+                comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
+            except Exception:
+                pass
+            try:
+                if pat == "Invoke":
+                    try:
+                        el.iface_invoke.Invoke()
+                    except Exception as e:
+                        if type(e).__name__ != "NoPatternInterfaceError":
+                            raise
+                        cls.lenh_msaa(el)
+                else:
+                    {"SelectionItem": lambda: el.iface_selection_item.Select(), "ExpandCollapse": lambda: el.iface_expand_collapse.Expand(),
+                     "Toggle": lambda: el.iface_toggle.Toggle()}[pat]()
+                xong.append(1)
+            except Exception as e:
+                loi.append(str(e)[:120] or type(e).__name__)
+        t = threading.Thread(target=chay, daemon=True)
+        t.start()
+        t.join(cho)
+        return loi[0] if loi else ""
+
+    @staticmethod
+    def lenh_msaa(el):
+        """Nút không có Invoke mà có "hành động mặc định" (LegacyIAccessible) – thanh nút DevExpress đời cũ."""
+        from pywinauto.uia_defines import IUIA
+        m = IUIA().UIA_dll
+        el.element_info.element.GetCurrentPattern(10018).QueryInterface(m.IUIAutomationLegacyIAccessiblePattern).DoDefaultAction()
 
     @classmethod
     def focus_el(cls, el):
@@ -8012,8 +8293,13 @@ class Nen:
     @classmethod
     def gan(cls):
         """Thay các hàm nhập liệu của pywinauto trong tiến trình này."""
-        global NEN, ImageGrab
+        global NEN, ImageGrab, ACTION_DELAY, TYPE_PAUSE, STEP_DELAY
+        ACTION_DELAY, TYPE_PAUSE, STEP_DELAY = min(ACTION_DELAY, 0.05), 0, min(STEP_DELAY, 0.2)      # chạy ẩn: không cần chậm lại cho người xem
         cls.nap()
+        try:
+            cls.ct.WinDLL("winmm").timeBeginPeriod(1)          # mặc định mỗi lần nghỉ ngắn bị Windows làm tròn lên 15 ms
+        except Exception:
+            pass
         from pywinauto import mouse
         from pywinauto.base_wrapper import BaseWrapper
         from pywinauto.controls.uiawrapper import UIAWrapper
@@ -8121,7 +8407,7 @@ def nen_trong():
     CAP = CaptionXa(goi)
 
     def gui():
-        import io
+        import io, zlib
         from PIL import ImageDraw
         cu = None
         while True:
@@ -8132,16 +8418,16 @@ def nen_trong():
                     k = Nen.khung
                     if k and t - k[1] < 1.5:
                         ImageDraw.Draw(im).rectangle([k[0][0] - xy[0], k[0][1] - xy[1], k[0][2] - xy[0], k[0][3] - xy[1]], outline=(214, 40, 40), width=3)
-                    b = io.BytesIO()
-                    im.save(b, "JPEG", quality=78)
-                    if b.getvalue() != cu:
-                        cu = b.getvalue()
-                        hinh.send_bytes(json.dumps(xy).encode() + b"\n" + cu)
+                    dau = zlib.crc32(im.tobytes())
+                    if dau != cu:                              # hình không đổi thì khỏi nén, khỏi gửi
+                        cu, b = dau, io.BytesIO()
+                        im.save(b, "JPEG", quality=78)
+                        hinh.send_bytes(json.dumps(xy).encode() + b"\n" + b.getvalue())
             except (OSError, EOFError):
                 return
             except Exception:
                 pass
-            time.sleep(max(0.35, 2 * (time.time() - t)))         # máy chậm thì giãn ra, không giành CPU của Edusoft
+            time.sleep(max(0.2, 4 * (time.time() - t)))          # Edusoft phải tự vẽ từng hình: không lấy quá 1/5 thời gian của nó
 
     def nhan():
         while True:

@@ -5,7 +5,35 @@ class Luoi : DataGridView {   // như lưới DevExpress: End trong ô lọc là
   protected override bool ProcessDataGridViewKey(KeyEventArgs e) { return e.KeyCode != Keys.End && base.ProcessDataGridViewKey(e); }
   protected override bool ProcessDialogKey(Keys k) { if ((k & Keys.KeyCode) == Keys.Enter) { EndEdit(); OnCellEndEdit(new DataGridViewCellEventArgs(CurrentCell.ColumnIndex, CurrentCell.RowIndex)); return true; } return (k & Keys.KeyCode) != Keys.End && base.ProcessDialogKey(k); }
 }
+// Thanh nút như DevExpress: các nút chỉ là hình vẽ trên một thanh, không phải cửa sổ riêng; chuột rời thanh giữa lúc nhấn và nhả thì coi như bỏ.
+class ThanhNut : Control {
+  class Nut : AccessibleObject {
+    ThanhNut t; int i; public Nut(ThanhNut t, int i) { this.t = t; this.i = i; }
+    public override string Name { get { return t.ten[i]; } set { } }
+    public override AccessibleRole Role { get { return AccessibleRole.PushButton; } }
+    public override AccessibleObject Parent { get { return t.AccessibilityObject; } }
+    public override Rectangle Bounds { get { return t.RectangleToScreen(t.O(i)); } }
+    public override string DefaultAction { get { return "Press"; } }
+    public override void DoDefaultAction() { if (P.Cach("invoke") && !t.ten[i].StartsWith("In ")) t.lam[i](); }
+  }
+  class Goc : ControlAccessibleObject {
+    ThanhNut t; public Goc(ThanhNut t) : base(t) { this.t = t; }
+    public override int GetChildCount() { return t.ten.Length; }
+    public override AccessibleObject GetChild(int i) { return i >= 0 && i < t.ten.Length ? t.nut[i] : null; }
+  }
+  string[] ten; Action[] lam; Nut[] nut; int nhan = -1;
+  public ThanhNut(string[] ten, Action[] lam) { this.ten = ten; this.lam = lam; nut = new Nut[ten.Length]; for (int i = 0; i < ten.Length; i++) nut[i] = new Nut(this, i); Dock = DockStyle.Bottom; Height = 30; Text = "Dock Bottom"; }
+  Rectangle O(int i) { return new Rectangle(10 + i * 110, 3, 100, 24); }
+  int Tai(Point p) { for (int i = 0; i < ten.Length; i++) if (O(i).Contains(p)) return i; return -1; }
+  protected override AccessibleObject CreateAccessibilityInstance() { return new Goc(this); }
+  protected override void OnPaint(PaintEventArgs e) { for (int i = 0; i < ten.Length; i++) { ControlPaint.DrawBorder3D(e.Graphics, O(i)); TextRenderer.DrawText(e.Graphics, ten[i], Font, O(i), Color.Black); } }
+  protected override void OnMouseDown(MouseEventArgs e) { base.OnMouseDown(e); nhan = Tai(e.Location); }
+  protected override void OnMouseLeave(EventArgs e) { base.OnMouseLeave(e); nhan = -1; }
+  protected override void OnMouseUp(MouseEventArgs e) { base.OnMouseUp(e); int n = nhan; nhan = -1; if (n >= 0 && n == Tai(e.Location) && (P.Cach("chuot") || ten[n] != "Đăng nhập")) lam[n](); }
+}
 static class P {
+  // cach-nut.txt cạnh file .exe: những cách bấm Đăng nhập có tác dụng (enter, enter-hut, invoke, chuot)
+  public static bool Cach(string c) { var f = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "cach-nut.txt"); return Array.IndexOf((File.Exists(f) ? File.ReadAllText(f).Trim() : "enter,invoke").Split(','), c) >= 0; }
   public static void Ghi(string s) { File.AppendAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "nhat-ky.txt"), s + "\n", new UTF8Encoding(false)); }
   [STAThread] static void Main() { Application.EnableVisualStyles(); Application.Run(new DangNhap()); }
 }
@@ -13,10 +41,10 @@ class DangNhap : Form {
   TextBox u = new TextBox { Left = 130, Top = 20, Width = 180 }, p = new TextBox { Left = 130, Top = 55, Width = 180, UseSystemPasswordChar = true };
   public DangNhap() {
     Text = "Edusoft.NET - Đăng nhập"; Width = 380; Height = 190; StartPosition = FormStartPosition.CenterScreen;
-    var b = new Button { Text = "Đăng nhập", Left = 130, Top = 95, Width = 100 };
+    KeyPreview = true;
     Controls.Add(new Label { Text = "Tên đăng nhập", Left = 15, Top = 23 }); Controls.Add(new Label { Text = "Mật khẩu", Left = 15, Top = 58 });
-    Controls.Add(u); Controls.Add(p); Controls.Add(b);
-    b.Click += (s, e) => { P.Ghi("dang-nhap " + u.Text + " " + (p.Text == "Mk@Thu 9" ? "dung" : "sai:" + p.Text.Length));
+    Controls.Add(u); Controls.Add(p);
+    Action vao = () => { P.Ghi("dang-nhap " + u.Text + " " + (p.Text == "Mk@Thu 9" ? "dung" : "sai:" + p.Text.Length));
       if (u.Text == "thu-sai" && p.Text != "Mk@Thu 9") { MessageBox.Show(this, "Đăng nhập không thành công", "EduSoft.NET"); return; }
       if (u.Text == "thu-otp") { var f = new Form { Text = "Xác thực OTP", Width = 380, Height = 200, StartPosition = FormStartPosition.CenterParent };
         var o = new TextBox { Left = 20, Top = 75, Width = 200, BackColor = Color.Magenta, MaxLength = 6 }; var x = new Button { Text = "Xác nhận", Left = 20, Top = 115 };
@@ -24,6 +52,8 @@ class DangNhap : Form {
         f.AcceptButton = x; f.Controls.Add(new Label { Text = "Vui lòng nhập mã 6 số từ ứng dụng Authenticator của bạn:", Left = 20, Top = 20, Width = 330 }); f.Controls.Add(o); f.Controls.Add(x);
         if (f.ShowDialog(this) != DialogResult.OK) return; }
       Hide(); var c = new Chinh(); c.FormClosed += (x, y) => Close(); c.Show(); };
+    Controls.Add(new ThanhNut(new[] { "Đăng nhập", "Đóng" }, new Action[] { vao, Application.Exit }));
+    KeyDown += (s, e) => { if (e.KeyData == Keys.Enter) { if (P.Cach("enter")) vao(); else if (P.Cach("enter-hut")) { P.Ghi("enter-hut"); System.Threading.Thread.Sleep(900); } } };
   }
 }
 class Chinh : Form {
@@ -60,6 +90,8 @@ class Chinh : Form {
     g.CellEndEdit += (s, e) => { if (e.RowIndex == 0 && e.ColumnIndex == 0) { var v = Convert.ToString(g[0, 0].Value); BeginInvoke(new Action(() => loc(v))); } };
     var xem = new Button { Text = "Xem thông báo", Left = 5, Top = 8, Width = 120 };
     xem.Click += (s, e) => { P.Ghi("bam Xem thông báo"); MessageBox.Show(this, "Đã xem xong 3 dòng", "Thông báo"); P.Ghi("dong thong bao"); };
+    var dem = new Label { Left = 480, Top = 12, Width = 200 }; int nl = 0, ni = 0;
+    tp.Controls.Add(new ThanhNut(new[] { "Lưu", "In thử" }, new Action[] { () => { P.Ghi("luu"); dem.Text = "Đã lưu lần " + (++nl); }, () => { P.Ghi("in thu"); dem.Text = "Đã in lần " + (++ni); } })); tren.Controls.Add(dem);
     var gc = new TextBox { Left = 260, Top = 9, Width = 200, BackColor = Color.Magenta, Name = "txtGhiChu" };
     gc.TextChanged += (s, e) => P.Ghi("ghi chu [" + gc.Text + "]");
     tren.Controls.Add(xem); tren.Controls.Add(gc); tp.Controls.Add(g); tp.Controls.Add(tren);
