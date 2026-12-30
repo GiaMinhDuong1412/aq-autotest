@@ -62,6 +62,7 @@ except Exception as e:
 THU = (("thu_chon_phan_tu.py", "Bộ chọn phần tử"),       # của kit, trên cây giao diện giả
        ("thu_web.py", "Test web"), ("thu_release.py", "Máy kiểm tra menu release"),                      # lệnh web_… trên trang giả; máy không có Playwright thì tự bỏ qua
        ("thu_server.py", "Dữ liệu theo user / ACS MCP"), ("thu_doc_nguoc.py", "Đọc ngược DLL"),
+       ("thu_kich_ban.py", "Chuẩn kịch bản + trang Phân công"),
        ("thu_csdl.py", "Đối chiếu web với CSDL (SQLite giả)"), ("thu_plan_rules.py", "Quy tắc phân tích case"), ("thu_agy.py", "Antigravity (agy giả)"), ("thu_agy_lai.py", "Antigravity tự test (agy giả + Edusoft giả)"))
 _p = [(t, n, subprocess.Popen([sys.executable, str(ROOT / "tools" / t)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)) for t, n in THU]   # chạy cùng lúc
 for _t, _n, _c in _p:
@@ -72,6 +73,8 @@ if re.search(r"^(<{7}|>{7}) ", (ROOT / "web" / "console-claudeai.html").read_tex
     loi.append("web/console-claudeai.html còn dấu xung đột khi gộp")
 import plan_rules  # noqa: E402  – trang phải nhúng đúng plan_rules.py + web/plan-rules.js
 _pj = (ROOT / "web" / "plan-rules.js").read_text("utf-8")
+if '<script id="kb-js">\n' + (ROOT / "web" / "kich-ban.js").read_text("utf-8") + "</script>" not in _h:
+    loi.append("web/index.html chưa nhúng bản mới của web/kich-ban.js – chạy python tools/embed_kit.py")
 if plan_rules.nhung(_h) != _h or '<script id="plan-js">\n' + _pj + "</script>" not in _h:
     loi.append("web/index.html chưa nhúng bản mới của plan_rules – chạy python tools/embed_kit.py")
 if not (ROOT / "web" / "web-catalog.json").exists():

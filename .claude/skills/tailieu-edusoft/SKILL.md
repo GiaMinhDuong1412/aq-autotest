@@ -76,6 +76,15 @@ Kịch bản **bắt buộc** thuộc một phân hệ (trường `module`). Ch�
 - **Mã kịch bản**: `<PHÂN HỆ>-<STT 3 số>`, vd `KLGD-001`, `DKMH-005` (không tiền tố sản phẩm; sản phẩm nằm ở trường `product`). Đánh số riêng trong từng phân hệ theo trình tự quy trình của tài liệu (trang chạy thử theo thứ tự mã).
 - Kịch bản cơ bản mở app + đăng nhập Edusoft là **CHUNG-001**, đồng thời là bước kiểm tra khởi động của máy chạy thử. Kịch bản còn giữ (30/10/2026): **CHUNG-001** (`es-tc-001`) và **QLSV-001** (`es-qlsv-001`, Quyết định vào mới: thêm – sửa – xóa, mẫu cho kịch bản ghi dữ liệu). Các kịch bản KLGD/DKMH cũ đã bị xoá; dựng lại từ danh mục theo sheet.
 
+## Chuẩn kịch bản K1–K10 (30/12) – áp dụng khi viết mới hay soạn lại
+Kiểm bằng `node tools/kiem_kich_ban.js <file.json | thư mục scenarios> --chi-tiet` (quy tắc ở `web/kich-ban.js`).
+- `precondition` mở đầu "Đã mở Edusoft và đăng nhập theo CHUNG-001; đang chọn <năm học – học kỳ test>." – không lặp lại bước đăng nhập, đường dẫn exe trong `steps`.
+- Mỗi bước: *ở đâu + làm gì + giá trị* `→` *thấy gì* (một kết quả một bước, nhìn là biết đạt hay không). Không viết "hiển thị đúng", "bình thường", "như mong đợi".
+- Tên ô, nút, cột lấy từ danh mục màn hình trước, rồi tới HDSD (mục III). Danh mục có phần `tat` (nút bị tắt trên lưới): lưới tắt "Nạp lại" thì không viết 'bấm "Refresh"', dùng "đóng rồi mở lại màn hình".
+- `expected` kết bằng "(Theo <tài liệu>, mục <số>)"; chưa có tài liệu thì `docRef` = "Menu release <phiên bản> (cần bổ sung tài liệu)" và ghi câu hỏi vào `needConfirm`. **Không tự trả lời `needConfirm`.**
+- `risk`: `an-toan` (xem / in), `ghi-du-lieu` (dữ liệu `TEST_`), `dung-chung` (khởi tạo học kỳ, khóa sổ, chỉnh định, bảng khai báo áp dụng cho mọi SV) – `dung-chung` phải có `cleanup`.
+- `dataFlow.next` chỉ ghi mã có thật. **Không đánh số lại** kịch bản đang có; giữ `status`, `process`, `actual`, `lastRun`.
+
 ## Danh mục kịch bản test (theo sheet release + đối chiếu tài liệu)
 - **Nguồn chính là sheet release `Menu_NEW`** (file `Release(TestMenu).xlsx`, xem mục Release): người dùng ghi sẵn quy trình từng phân hệ theo thứ tự từ bước đầu đến bước cuối, **mỗi dòng menu = một hạng mục**, giữ đúng thứ tự sheet. Tài liệu SharePoint chỉ dùng để **đối chiếu** và viết các bước thao tác. Không lập danh mục từ mục lục tài liệu nữa (cách cũ sinh ~1.250 hạng mục trùng lặp, đã xoá ngày 30/10/2026).
 - Mỗi phân hệ một document `testPlans/<product>-<MÃ>` (vd `edusoft-KLGD`): `{product, module, status: "draft"|"requested"|"approved", basis: "sheet", objective, docs: [{name, url}], items: [...], createdAt, createdBy, updatedAt, updatedBy}`. Mỗi hạng mục:
