@@ -650,7 +650,7 @@ def k_auto_setup(a):
 
 
 CFG_KEYS = ("exe", "account", "runnerId", "machine", "env", "version", "stopOnError", "demo", "loginNegatives", "closeAfter",
-            "openResults", "obs", "console")
+            "openResults", "obs", "console", "chayNen", "giuEdusoft")
 
 
 def write_kit_config(base, cfg):
@@ -701,9 +701,22 @@ def k_status(a):
         an = json.loads((base / "kiem-an.json").read_text("utf-8"))
     except Exception:
         an = None
-    return {"kitDir": str(base), "kitVersion": kit_version(base), "config": cfg, "kiemAn": an, "agent": {"running": agent_running(), "log": log},
+    try:
+        san = json.loads((base / "edusoft-san.json").read_text("utf-8"))
+        san = {"den": san["den"] * 1000} if san["den"] > time.time() else None
+    except Exception:
+        san = None
+    return {"kitDir": str(base), "kitVersion": kit_version(base), "config": cfg, "kiemAn": an, "san": san, "agent": {"running": agent_running(), "log": log},
             "computer": os.environ.get("COMPUTERNAME", ""), "local": True, "setup": setup_state(base),
             "scenarios": sorted(p.stem for p in (base / "scenarios").glob("*.json")) if (base / "scenarios").is_dir() else []}
+
+
+def k_dong_san(a):
+    """Nút "Đóng ngay": báo tiến trình canh (quyền admin) đóng Edusoft bộ test đang để mở sẵn."""
+    base = kit_dir()
+    if (base / "edusoft-san.json").exists():
+        (base / "dong-edusoft.txt").write_text("dong", "utf-8")
+    return {"ok": True}
 
 
 def k_send(a):
@@ -1198,7 +1211,7 @@ def k_bao_cao(a):
     return {"ok": True, "ket_luan": bao_cao.ket_luan((a.get("doc") or {}).get("muc") or [])[0], "data": base64.b64encode(b).decode("ascii")}
 
 
-KIT_TOOLS = {"bao_cao": k_bao_cao, "agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
+KIT_TOOLS = {"bao_cao": k_bao_cao, "agy": k_agy, "doc_nguoc": k_doc_nguoc, "ilspy": k_ilspy, "tfs_moi": k_tfs_moi, "case_code": k_case_code, "status": k_status, "send": k_send, "dong_san": k_dong_san, "list_results": k_list, "read_result": k_read_result, "read_file": k_read_file,
              "set_kit_dir": k_set_kit_dir, "install": k_install, "auto_setup": k_auto_setup, "find_edusoft": k_find_edusoft,
              "save_config": k_save_config, "mcp_status": k_mcp_status, "mcp_register": k_mcp_register, "set_kb_dir": k_set_kb_dir,
              "kb_hoc_case": k_kb_hoc_case, "open_kb": k_open_kb,

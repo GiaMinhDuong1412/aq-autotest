@@ -72,6 +72,7 @@ class EduGia:
     is_form = lambda self, d: False
     dialog_button = lambda self, d, *g: None
     wait_idle = lambda self, timeout=0, quiet=0: time.time()
+    cac_tab = lambda self: list(self.tab)
     lang, cho_toi = (lambda self, *a: None), aqrun.Edusoft.cho_toi
     keep_open = dump_ui = lambda self, *a: 0
 
@@ -194,9 +195,12 @@ def trang(br, goc, tmp, kit):
     it = items()
     can(len(it) == 11 and all(x["r1"].get("assignee") and not x["r1"].get("res") for x in it.values()), "nhập từ Excel: 11 menu, có người phân công, bỏ kết quả cũ (%d)" % len(it))
     # --- người test tự tick một menu: không được mất phân công (trước 29/12 bị mất)
-    for d in pg.query_selector_all("details.mgroup"):
-        d.evaluate("d=>{d.open=true}")
     khoa = "Sinh viên / Hồ sơ / Danh sách lớp"
+    for _ in range(10):                                         # máy bận: trang còn vẽ lại sau khi mở nhóm → mở lại
+        pg.evaluate("document.querySelectorAll('details.mgroup').forEach(function(d){d.open=true;})")
+        pg.wait_for_timeout(400)
+        if pg.is_visible('[data-rlres="%s:x"]' % ma(tmp, khoa)):
+            break
     pg.click('[data-rlres="%s:x"]' % ma(tmp, khoa))
     pg.wait_for_timeout(1000)
     x = items()[khoa]["r1"]

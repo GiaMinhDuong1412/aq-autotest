@@ -11,7 +11,7 @@ csc = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe
 exe = d / "app" / "Edusoft.NET.exe"
 exe.parent.mkdir()
 subprocess.check_call([str(csc), "/nologo", "/codepage:65001", "/target:winexe", "/out:" + str(exe), str(goc / "tools/thu_chay_an/EdusoftGia.cs")])
-(d / "kit/config.json").write_text(json.dumps({"exe": str(exe), "account": "thu01", "openResults": False, "demo": {"stepDelay": 0.2, "typePause": 0.01, "actionDelay": 0.1}}), "utf-8")
+(d / "kit/config.json").write_text(json.dumps({"exe": str(exe), "account": "thu01", "openResults": False, "giuEdusoft": False, "demo": {"stepDelay": 0.2, "typePause": 0.01, "actionDelay": 0.1}}), "utf-8")
 gc.disable()                                               # nhiều lượt chung một tiến trình: bộ dọn rác hủy cửa sổ Tk của lượt trước từ luồng khác là Tcl dừng cả bài thử (máy thật mỗi lượt một tiến trình)
 os.environ["AQ_UPDATED"] = "1"
 os.environ["USERPROFILE"] = str(d)                         # file .zip kết quả không rơi vào Tải về của máy
@@ -278,6 +278,55 @@ threading.Thread(target=bam_dung, daemon=True).start()
 kq3 = aqrun.nen_ngoai(["THU-DUNG", "THU-DUNG2"], "Mk@Thu 9")
 do["giay_dung"] = time.time() - do.get("luc_dung", 0)
 aqrun.DUNG.clear()
+# --- giữ Edusoft mở sẵn: lượt sau dùng lại, không đăng nhập lại; không hợp thì đóng và mở mới; hết giờ / bấm Đóng ngay thì tự đóng
+(d / "kit/scenarios/THU-GIU.json").write_text(json.dumps({"id": "thu-giu", "code": "THU-GIU", "title": "Thử giữ Edusoft", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở, để nguyên màn hình"],
+                                                         "auto": [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "find_row: SV002 @ Mã SV"]]}, ensure_ascii=False), "utf-8")
+(d / "kit/scenarios/THU-HOP.json").write_text(json.dumps({"id": "thu-hop", "code": "THU-HOP", "title": "Để lại hộp báo hẹn giờ", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở"],
+                                                         "auto": [["menu: Sinh viên/ Kiểm tra menu/ Mất phiên sau 9 giây"]]}, ensure_ascii=False), "utf-8")
+giu = {}
+
+
+def cau_hinh(**k):
+    c = dict(cf_goc, **k)
+    (d / "kit/config.json").write_text(json.dumps(c), "utf-8")
+    aqrun.CFG.update(c)
+
+
+def luot(ten, ma="THU-GIU"):
+    n0, t = doc_nk().count("dang-nhap " + aqrun.CFG["account"] + " dung"), time.time()
+    kq = aqrun.nen_ngoai([ma], "Mk@Thu 9")
+    log = (d / "kit/nen-log.txt").read_text("utf-8", "replace")
+    giu[ten] = dict(kq=kq, giay=round(time.time() - t, 1), dn=doc_nk().count("dang-nhap " + aqrun.CFG["account"] + " dung") - n0, pid=aqrun.cung_ban(str(exe)), log=log)
+    print("GIỮ", ten, {k: v for k, v in giu[ten].items() if k != "log"}, "\n" + log[-1500:], flush=True)
+
+
+def doc_nk():
+    f = exe.parent / "nhat-ky.txt"
+    return f.read_text("utf-8").splitlines() if f.exists() else []
+
+
+def cho_dong(gio):
+    t = time.time()
+    while aqrun.cung_ban(str(exe)) and time.time() - t < gio:
+        time.sleep(0.5)
+    return round(time.time() - t, 1), aqrun.cung_ban(str(exe))
+
+
+cau_hinh(giuEdusoft=True)
+luot("mo-moi")
+luot("dung-lai")
+cau_hinh(giuEdusoft=True, account="thu02")
+luot("doi-tk")
+luot("mat-phien-1", "THU-HOP")
+time.sleep(9)                                              # hộp "mất kết nối" tự hiện trên Edusoft đang để mở
+luot("mat-phien-2")
+(d / "kit/dong-edusoft.txt").write_text("dong", "utf-8")
+giu["dong-ngay"] = cho_dong(15)
+cau_hinh(giuEdusoft=True, giuPhut=0.2)
+luot("het-gio")
+giu["het-gio-dong"] = cho_dong(30)
+cau_hinh(giuEdusoft=False)
+aqrun.CFG.pop("giuPhut", None)
 do["dung"] = True
 # --- người dùng đang mở Edusoft để làm việc khác: một cửa sổ ở thư mục khác (bản của trường), một cửa sổ mở từ chính file của bản test
 truong = d / "truong" / "Edusoft.NET.exe"
@@ -344,6 +393,13 @@ for c in ("invoke", "chuot", "enter-hut,invoke"):
 kc = [r for r in (json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")) if r["scenarioCode"] == "THU-DN" and "đã thử" in r["steps"][0]["note"]]
 can(dn["nut:khong"][1] < 45 and len(kc) == 1 and "Invoke" in kc[0]["steps"][0]["note"], "không cách nào bấm được: báo sớm, kể các cách đã thử %s %s" % (dn["nut:khong"], [r["steps"][0]["note"][:300] for r in kc]))
 print((d / "kit/nen-log.txt").read_text("utf-8", "replace")[-1500:])
+g = giu
+can(all(g[k]["kq"][0][1] == "pass" for k in g if isinstance(g[k], dict)), "giữ Edusoft: lượt nào cũng đạt %s" % {k: v["kq"] for k, v in g.items() if isinstance(v, dict)})
+can(g["mo-moi"]["dn"] == 1 and g["dung-lai"]["dn"] == 0 and len(g["mo-moi"]["pid"]) == 1 and g["mo-moi"]["pid"] == g["dung-lai"]["pid"] and "Dùng lại Edusoft" in g["dung-lai"]["log"],
+    "lượt sau dùng lại đúng Edusoft đó, không đăng nhập lại (%s → %s giây)" % (g["mo-moi"]["giay"], g["dung-lai"]["giay"]))
+can(g["doi-tk"]["dn"] == 1 and len(g["doi-tk"]["pid"]) == 1 and g["doi-tk"]["pid"] != g["dung-lai"]["pid"], "đổi tài khoản: đóng bản cũ, đăng nhập mới")
+can(g["mat-phien-2"]["dn"] == 1 and "Mất kết nối" in g["mat-phien-2"]["log"] and len(g["mat-phien-2"]["pid"]) == 1, "mất phiên khi để mở: nhận ra hộp báo, đóng và đăng nhập mới")
+can(not g["dong-ngay"][1] and not g["het-gio-dong"][1] and not (d / "kit/edusoft-san.json").exists(), "Đóng ngay / hết giờ: tự đóng %s %s" % (g["dong-ngay"], g["het-gio-dong"]))
 can(dn["otp"][0] == [("THU-DN", "pass")] and "otp 123456" in nk and "OTP" in dn.get("hoi_otp", ""), "OTP: nhờ người test nhập trong khung xem rồi chạy tiếp %s" % (dn["otp"],))
 can(not any(dn[k][2] for k in dn if k != "hoi_otp"), "lượt nào xong cũng đóng Edusoft chạy ngầm")
 can("phim Esc" not in nk, "không gửi phím Esc")

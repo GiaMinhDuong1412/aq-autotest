@@ -65,7 +65,7 @@ class Chinh : Form {
     var t = new TreeView { Dock = DockStyle.Left, Width = 230, Name = "treeChucNang" };
     t.NodeMouseDoubleClick += (s, e) => { if (e.Node.Nodes.Count == 0) Mo(e.Node.Text); };
     rb.SelectedIndexChanged += (s, e) => { t.Nodes.Clear(); if (rb.SelectedIndex == 1) { P.Ghi("tab Sinh viên"); t.Nodes.Add("Hồ sơ").Nodes.Add("Sinh viên học kỳ");
-      var r = t.Nodes.Add("Kiểm tra menu"); foreach (var x in new[] { "Danh sách khoa", "Báo lỗi hệ thống", "Hỏi học kỳ", "Tự đóng chương trình", "Danh sách ngành" }) r.Nodes.Add(x); } };
+      var r = t.Nodes.Add("Kiểm tra menu"); foreach (var x in new[] { "Danh sách khoa", "Báo lỗi hệ thống", "Hỏi học kỳ", "Tự đóng chương trình", "Danh sách ngành", "Mất phiên sau 9 giây" }) r.Nodes.Add(x); } };
     Controls.Add(mdi); Controls.Add(t); Controls.Add(rb);
   }
   protected override bool ProcessCmdKey(ref Message m, Keys k) {
@@ -79,6 +79,7 @@ class Chinh : Form {
       f.Controls.Add(new Label { Name = "lblThongBao", Text = "Đã xảy ra lỗi khi xử lý nghiệp vụ: Object reference not set to an instance of an object.", Dock = DockStyle.Top, Height = 60 });
       var ok = new Button { Text = "Đóng", Left = 160, Top = 90 }; ok.Click += (s, e) => f.Close(); f.Controls.Add(ok); f.ShowDialog(this); return; }
     if (ten == "Hỏi học kỳ") { MessageBox.Show(this, "Chưa chọn học kỳ làm việc", "Thông báo"); return; }
+    if (ten == "Mất phiên sau 9 giây") { var h = new Timer { Interval = 9000 }; h.Tick += (s, e) => { h.Stop(); MessageBox.Show(this, "Mất kết nối với máy chủ", "Thông báo"); }; h.Start(); return; }
     if (ten == "Tự đóng chương trình") { Environment.Exit(3); }
     var tp = new TabPage(ten); mdi.TabPages.Add(tp); mdi.SelectedTab = tp;
     var tren = new Panel { Dock = DockStyle.Top, Height = 40 };
