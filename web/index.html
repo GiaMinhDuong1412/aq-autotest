@@ -3454,6 +3454,7 @@ def quet_nhanh():
         from pywinauto.controls.uiawrapper import UIAWrapper
         from pywinauto.uia_defines import IUIA
         from pywinauto.uia_element_info import UIAElementInfo
+        from pywinauto.win32structures import RECT
         u = IUIA()
         loai_ten, loai_so = dict(u.known_control_type_ids), dict(u.known_control_types)
         cr = u.iuia.CreateCacheRequest()
@@ -3463,8 +3464,6 @@ def quet_nhanh():
         print("   (không bật được quét nhanh: %s)" % e)
         return
     HAN, goc = 0.6, UIAWrapper.descendants
-
-    from pywinauto.win32structures import RECT
 
     class DocSan(UIAElementInfo):
         def __init__(self, e, t):
@@ -3513,8 +3512,8 @@ def quet_nhanh():
         try:
             ct = k.get("control_type")
             dk = u.iuia.CreatePropertyCondition(30003, loai_so[ct]) if ct else u.true_condition
-            t, arr = time.time(), self.element_info.element.FindAllBuildCache(4, dk, cr)
-            t = time.time() if time.time() - t < 5 else t
+            arr = self.element_info.element.FindAllBuildCache(4, dk, cr)
+            t = time.time()
             return [UIAWrapper(DocSan(arr.GetElement(i), t)) for i in range(arr.Length)]
         except Exception:
             return goc(self, **k)
@@ -11500,7 +11499,7 @@ def main():
         if NEN or (others and (logged or DUNG.is_set()) and CFG.get("closeAfter", True)):
             es.kill()                       # chạy ẩn: không đóng thì Edusoft còn chạy ngầm, người dùng không thấy để tắt
         CAP.show("Xong %d kịch bản" % len(summary), " · ".join("%s %s" % x for x in summary)[:180])
-        time.sleep(4)
+        time.sleep(1.5 if NEN else 4)
 
     CAP.start(worker)
     if trong:
