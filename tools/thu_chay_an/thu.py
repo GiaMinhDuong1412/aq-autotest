@@ -1,6 +1,6 @@
 """Thử chạy ẩn trên Windows (CI): bộ test chạy một "Edusoft giả" trên desktop ẩn, trong khi đo chuột / cửa sổ của người dùng.
   python tools/thu_chay_an/thu.py <thư mục tạm>"""
-import ctypes, io, json, os, shutil, subprocess, sys, threading, time
+import ctypes, gc, io, json, os, shutil, subprocess, sys, threading, time
 from ctypes import wintypes as W
 from pathlib import Path
 
@@ -12,6 +12,7 @@ exe = d / "app" / "Edusoft.NET.exe"
 exe.parent.mkdir()
 subprocess.check_call([str(csc), "/nologo", "/codepage:65001", "/target:winexe", "/out:" + str(exe), str(goc / "tools/thu_chay_an/EdusoftGia.cs")])
 (d / "kit/config.json").write_text(json.dumps({"exe": str(exe), "account": "thu01", "openResults": False, "demo": {"stepDelay": 0.2, "typePause": 0.01, "actionDelay": 0.1}}), "utf-8")
+gc.disable()                                               # nhiều lượt chung một tiến trình: bộ dọn rác hủy cửa sổ Tk của lượt trước từ luồng khác là Tcl dừng cả bài thử (máy thật mỗi lượt một tiến trình)
 os.environ["AQ_UPDATED"] = "1"
 os.environ["USERPROFILE"] = str(d)                         # file .zip kết quả không rơi vào Tải về của máy
 (d / "Downloads").mkdir()
@@ -21,6 +22,30 @@ import aqrun
 
 aqrun.ask_password = lambda *a, **k: "Mk@Thu 9"
 aqrun.input = lambda *a: ""                                 # không chờ Enter trên CI
+
+def do_lenh():
+    """Đo từng cách gọi lệnh của nút vẽ (nút không làm gì) mất bao lâu – để biết chậm ở đâu khi chạy ẩn chậm."""
+    (exe.parent / "cach-nut.txt").write_text("khong", "utf-8")
+    es = aqrun.Edusoft()
+    es.launch()
+    es.wait_login()
+    b = es.login_button()
+    for ten, f in (("quét khung", lambda: es.login.descendants()), ("mặc định", lambda: aqrun.Nen.mau_msaa(b).DoDefaultAction()), ("Invoke", lambda: b.iface_invoke.Invoke()),
+                   ("mặc định, luồng riêng", lambda: aqrun.Nen.goi_lenh(b, "Mac dinh", 8)), ("Invoke, luồng riêng", lambda: aqrun.Nen.goi_lenh(b, "Invoke", 8))):
+        t = time.time()
+        try:
+            r = f()
+        except Exception as e:
+            r = "lỗi %s" % str(e)[:150]
+        print("ĐO LỆNH %s: %.2f giây %s" % (ten, time.time() - t, r if isinstance(r, (str, tuple)) else ""))
+    es.kill()
+    (exe.parent / "cach-nut.txt").unlink()
+
+
+try:
+    do_lenh()
+except Exception as e:
+    print("ĐO LỆNH lỗi:", e)
 
 # --- người dùng đang làm việc khác: một cửa sổ có ô chữ đang được chọn
 u = ctypes.windll.user32
@@ -118,7 +143,7 @@ def ask(kind, label, payload):
 
 aqrun.CAP.ask = ask
 buoc = [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "shot: mo"], ["absent: ZZ99 @ Mã SV", "shot: loc"], ["find_row: SV002 @ Mã SV", "shot: thay"],
-        ["key: ^+t", "click: Xem thông báo", "expect_dialog: Đã xem xong", "shot: hop"], ["tay: Gõ ghi chú"], ["close: Sinh viên học kỳ"]]
+        ["key: ^+t", "click: Xem thông báo", "expect_dialog: Đã xem xong", "shot: hop"], ["tay: Gõ ghi chú"], ["click: Lưu", "expect: Đã lưu lần 1", "click: In thử", "expect: Đã in lần 1"], ["close: Sinh viên học kỳ"]]
 sc = {"id": "thu-an", "code": "THU-AN", "title": "Thử chạy ẩn", "menu": "Sinh viên/ Hồ sơ/ Sinh viên học kỳ", "scriptReady": True, "altFlows": [], "steps": ["Bước %d" % (i + 1) for i in range(len(buoc))], "auto": buoc}
 (d / "kit/scenarios").mkdir(exist_ok=True)
 (d / "kit/scenarios/THU-AN.json").write_text(json.dumps(sc, ensure_ascii=False), "utf-8")
@@ -192,6 +217,13 @@ def dang_nhap(ten, tk, mk, hoi_lai=""):
     print("ĐĂNG NHẬP", ten, dn[ten], flush=True)
 
 
+def dang_nhap_nut(cach):
+    """Nút Đăng nhập chỉ nhận một số cách bấm: bộ test phải tự tìm ra cách được, không được thì báo sớm."""
+    (exe.parent / "cach-nut.txt").write_text(cach, "utf-8")
+    dang_nhap("nut:" + cach, "thu01", "Mk@Thu 9")
+    (exe.parent / "cach-nut.txt").unlink()
+
+
 def ask_otp(kind, label, payload):
     print("HỎI:", kind, label, payload)
     do["hoi"] = True
@@ -210,6 +242,8 @@ def ask_otp(kind, label, payload):
 
 dang_nhap("sai-hoi-lai", "thu-sai", "cu", "Mk@Thu 9")
 dang_nhap("sai-bo-trong", "thu-sai", "cu")
+for c in ("invoke", "chuot", "enter-hut,invoke", "khong"):
+    dang_nhap_nut(c)
 aqrun.CAP.ask = ask_otp
 dang_nhap("otp", "thu-otp", "Mk@Thu 9")
 aqrun.CAP.ask, aqrun.ask_password, aqrun.go_duoc = ask_that, mk_that, go_that
@@ -274,7 +308,7 @@ def can(dk, ten):
 
 can(kq == [("THU-AN", "pass")], "kịch bản đạt trên desktop ẩn")
 can(json.loads((d / "kit/kiem-an.json").read_text("utf-8"))["ok"], "bài kiểm tra chạy ẩn đạt khi người dùng đang mở hai Edusoft khác")
-for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc [SV002]", "phim Ctrl+Shift+T", "bam Xem thông báo", "dong thong bao", "ghi chu [đã xem ổ]", "dong Sinh viên học kỳ"):
+for x in ("dang-nhap thu01 dung", "mo Sinh viên học kỳ", "loc [ZZ99]", "loc [SV002]", "phim Ctrl+Shift+T", "bam Xem thông báo", "dong thong bao", "ghi chu [đã xem ổ]", "dong Sinh viên học kỳ", "luu", "in thu"):
     can(x in nk, "Edusoft giả nhận: " + x)
 k2 = [json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")]
 k2 = next((r for r in k2 if r["scenarioCode"] == "THU-LAI"), {"steps": []})
@@ -302,10 +336,16 @@ can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_d
 can(dn["sai-hoi-lai"][0] == [("THU-DN", "pass")], "mật khẩu đã lưu sai: hỏi lại rồi chạy tiếp %s" % (dn["sai-hoi-lai"],))
 kd = sorted((json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json") if "THU-DN" in f.read_text("utf-8")), key=lambda r: str(r.get("startedAt") or r.get("at") or ""))
 kd = [r for r in kd if r["scenarioCode"] == "THU-DN" and r["status"] == "blocked"]
-can("Đăng nhập không thành công" in str(dn["sai-bo-trong"][0]) and dn["sai-bo-trong"][1] < 60 and len(kd) == 1 and "Đăng nhập không thành công" in kd[0]["steps"][0]["note"] and kd[0]["steps"][0]["shots"],
+can("Đăng nhập không thành công" in str(dn["sai-bo-trong"][0]) and dn["sai-bo-trong"][1] < 60 and len([r for r in kd if "Đăng nhập không thành công" in r["steps"][0]["note"]]) == 1 and "Đăng nhập không thành công" in kd[0]["steps"][0]["note"] and kd[0]["steps"][0]["shots"],
     "không cho vào: nói đúng câu Edusoft báo, có ảnh, không chờ hết giờ %s" % (dn["sai-bo-trong"],))
+can(nk.count("luu") == 1 and nk.count("in thu") == 1, "nút vẽ trên thanh nút: bấm đúng một lần (lưu %d, in %d)" % (nk.count("luu"), nk.count("in thu")))
+for c in ("invoke", "chuot", "enter-hut,invoke"):
+    can(dn["nut:" + c][0] == [("THU-DN", "pass")] and dn["nut:" + c][1] < 45, "đăng nhập khi nút chỉ nhận '%s' %s" % (c, dn["nut:" + c]))
+kc = [r for r in (json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json")) if r["scenarioCode"] == "THU-DN" and "đã thử" in r["steps"][0]["note"]]
+can(dn["nut:khong"][1] < 45 and len(kc) == 1 and "Invoke" in kc[0]["steps"][0]["note"], "không cách nào bấm được: báo sớm, kể các cách đã thử %s %s" % (dn["nut:khong"], [r["steps"][0]["note"][:300] for r in kc]))
+print((d / "kit/nen-log.txt").read_text("utf-8", "replace")[-1500:])
 can(dn["otp"][0] == [("THU-DN", "pass")] and "otp 123456" in nk and "OTP" in dn.get("hoi_otp", ""), "OTP: nhờ người test nhập trong khung xem rồi chạy tiếp %s" % (dn["otp"],))
-can(not any(dn[k][2] for k in ("sai-hoi-lai", "sai-bo-trong", "otp")), "lượt nào xong cũng đóng Edusoft chạy ngầm")
+can(not any(dn[k][2] for k in dn if k != "hoi_otp"), "lượt nào xong cũng đóng Edusoft chạy ngầm")
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
 la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}

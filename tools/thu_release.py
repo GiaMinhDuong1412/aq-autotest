@@ -71,7 +71,8 @@ class EduGia:
     is_error_dialog = lambda self, d, t=None: d.loai == "error"
     is_form = lambda self, d: False
     dialog_button = lambda self, d, *g: None
-    wait_idle = lambda self, timeout=0: time.time()
+    wait_idle = lambda self, timeout=0, quiet=0: time.time()
+    lang, cho_toi = (lambda self, *a: None), aqrun.Edusoft.cho_toi
     keep_open = dump_ui = lambda self, *a: 0
 
     def close_dialogs(self, t=0):

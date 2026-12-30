@@ -303,5 +303,39 @@ kiem(r[0] is True and not r[1], "20g thông báo sau khi đã đăng nhập thì
 r = dang_nhap([("Chọn đơn vị", "", ("chọn",), True)], chinh_sau=5)
 kiem(r[0] is True and "đơn vị" in r[1][0], "20h chọn đơn vị: %s" % (r,))
 
-print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (20 tình huống)")
+
+# 21. bấm Đăng nhập: khung đứng yên = cú bấm chưa ăn → thử cách kế; không được coi là "khung đã đóng" (lỗi tới bản 30/12)
+def bam_dn(an):
+    """an = cách bấm có tác dụng. Trả về (kết quả | lỗi, các cách đã dùng)."""
+    e, da, tt = object.__new__(aqrun.Edusoft), [], {"k": "ranh"}
+    nut, mk = W("Đăng nhập"), W("", "Edit")
+    e.login, e.main, e.pw_el = types.SimpleNamespace(handle=5), None, mk
+
+    def lam(cach):
+        da.append(cach)
+        if cach in an:
+            tt["k"] = "dong"
+    e.login_button, e.dialogs_other, e.find_main, e.close_dialogs = lambda: nut, lambda: [], lambda: None, lambda *a: True
+    e.focus, e.mark = lambda el: el is mk, lambda el: None
+    nut.click_input = lambda: lam("chuot")
+    cu = aqrun.Nen.goi_lenh, aqrun.pkb.send_keys, aqrun.dap_ung, aqrun.Nen.nap
+    aqrun.Nen.goi_lenh = lambda el, *a: (lam("invoke") or "", True)
+    aqrun.pkb.send_keys = lambda k, **x: lam("enter")
+    aqrun.dap_ung = lambda h, ms=0: True
+    aqrun.Nen.nap = classmethod(lambda c: types.SimpleNamespace(IsWindow=lambda h: tt["k"] != "dong", IsWindowVisible=lambda h: True, IsWindowEnabled=lambda h: True))
+    try:
+        return e.click_login(), da
+    except RuntimeError as x:
+        return x, da
+    finally:
+        aqrun.Nen.goi_lenh, aqrun.pkb.send_keys, aqrun.dap_ung, aqrun.Nen.nap = cu
+
+
+kiem(bam_dn(["enter"])[1] == ["enter"], "21 Enter ăn thì không bấm thêm")
+kiem(bam_dn(["invoke"])[1] == ["enter", "invoke"], "21b Enter không ăn thì gọi lệnh của nút")
+kiem(bam_dn(["chuot"])[1] == ["enter", "invoke", "chuot"], "21c rồi tới chuột: %s" % (bam_dn(["chuot"]),))
+r = bam_dn([])
+kiem(isinstance(r[0], RuntimeError) and "không có phản hồi" in str(r[0]) and "Enter" in str(r[0]), "21d không cách nào ăn thì báo rõ: %s" % (r,))
+
+print("\n".join("Bộ chọn phần tử SAI: " + x for x in loi) or "Bộ chọn phần tử: OK (21 tình huống)")
 sys.exit(1 if loi else 0)
