@@ -19,7 +19,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.29-05"
+KIT_VERSION = "2026.12.30-02"
 from pathlib import Path
 
 
@@ -968,6 +968,35 @@ def cung_ban(exe):
 
 
 # ---------------------------------------------------------------- Edusoft
+def bo_nut(chu):
+    """Bỏ tên nút / nút cửa sổ ở hai đầu chữ đọc từ hộp thoại: "OK Đăng nhập không thành công Close" → câu báo."""
+    nut = r"(?:OK|Close|Đóng|Đồng ý|System|Minimize|Maximize|Restore)"
+    return re.sub(r"^(?:%s\s+)+|(?:\s+%s)+$" % (nut, nut), "", chu) or chu
+
+
+class SaiMatKhau(RuntimeError):
+    """Edusoft báo không cho đăng nhập (câu báo giống nhau khi sai mật khẩu và khi máy chủ lỗi)."""
+
+
+def go_duoc():
+    """Có cửa sổ đen để người test gõ hay không."""
+    return bool(sys.stdin and sys.stdin.isatty())
+
+
+def hoi_mk_lai(account, ly_do):
+    """Hỏi lại mật khẩu ở cửa sổ đen. Chạy ẩn thì tiến trình ngoài hỏi. Để trống = không đổi."""
+    CAP.show("Đăng nhập", ly_do + " – nhập lại mật khẩu ở cửa sổ đen")
+    if isinstance(CAP, CaptionXa):
+        return CAP.goi("mk_lai", ly_do) or ""
+    if not go_duoc():
+        return ""
+    print("   " + ly_do)
+    print("   Nhập lại mật khẩu. Nếu chắc mật khẩu đúng thì để trống, nhấn Enter: khi đó là máy chủ Edusoft đang lỗi.")
+    moi = ask_password("edusoft", account, reask=True)
+    con_show(False)
+    return moi
+
+
 class Edusoft:
     def __init__(self):
         self.exe = CFG.get("exe", "")
@@ -1516,7 +1545,7 @@ class Edusoft:
                 except Exception:
                     pass
             time.sleep(1)
-        raise RuntimeError("Không thấy khung đăng nhập sau %d giây (khung có thể hiện đen – thử chạy lại)" % timeout)
+        raise RuntimeError("Không thấy khung đăng nhập sau %d giây (khung có thể hiện đen – thử chạy lại)" % timeout + self.dang_hien())
 
     def hoi_dong(self, w):
         """Bản test cần cập nhật mà người dùng đang mở cùng bản: Edusoft hỏi "EduSoft đang mở, đóng tự động?". Trả lời Có là đóng luôn cửa sổ
@@ -1649,6 +1678,10 @@ class Edusoft:
             try:
                 fn()
             except Exception as e:
+                res = self.login_reacted(2)          # chạy ẩn: đưa con trỏ vào nút là đã bấm rồi – đừng đăng nhập lần hai
+                if res:
+                    self.last_click = "%s → %s" % (label, res)
+                    return self.last_click
                 tried.append("%s (%s)" % (label, e))
                 continue
             res = self.login_reacted(5)
@@ -1686,17 +1719,107 @@ class Edusoft:
             time.sleep(1)
         return False
 
+    # Cửa sổ Edusoft có thể hiện giữa lúc bấm Đăng nhập và màn hình chính mà chỉ người dùng làm được (đọc từ màn đăng nhập của Edusoft)
+    CAN_NGUOI = ((r"xác thực otp|mã 6 số", "Edusoft hỏi mã xác thực 2 lớp (OTP). Nhập mã 6 số của tài khoản test rồi bấm Xác nhận"),
+                 (r"cập nhật email|email bảo mật", "Edusoft bắt khai báo email cho bảo mật 2 lớp. Nhập email của tài khoản test rồi bấm Xác nhận"),
+                 (r"đổi mật khẩu|mật khẩu mới|nhập lại mật khẩu", "Edusoft bắt đổi mật khẩu của tài khoản test. Đổi xong nhớ chạy quen-mat-khau.bat để bộ test hỏi lại mật khẩu mới"))
+
+    def login_open(self):
+        """Khung đăng nhập còn hiện không (còn hiện mà có thông báo = Edusoft không cho vào)."""
+        try:
+            return self.login is not None and self.login.is_visible()
+        except Exception:
+            return False
+
+    def vuong(self, d):
+        """Cửa sổ `d` hiện sau khi bấm Đăng nhập: ("nguoi", việc) | ("bao", chữ) | ("cho", "") khung chờ, chưa rõ."""
+        try:
+            ten = nfc(d.window_text() or "")
+        except Exception:
+            ten = ""
+        chu = " ".join((self.dialog_text(d) or "").split())
+        for mau, viec in self.CAN_NGUOI:
+            if re.search(mau, norm(ten + " " + chu)):
+                return "nguoi", viec
+        if self.dialog_button(d, ("có", "yes")) is not None:
+            return "nguoi", "Edusoft hỏi: \"%s\". Bạn chọn câu trả lời" % chu[:200]
+        if self.is_form(d):
+            return "nguoi", "Edusoft hỏi chọn đơn vị / chương trình làm việc. Chọn một dòng rồi bấm Chọn"
+        if chu and self.dialog_button(d, ("đóng", "ok", "close", "đồng ý")) is not None:
+            return "bao", bo_nut(chu)
+        return "cho", ""
+
+    def wait_enter(self, timeout=90, tai=240):
+        """Sau khi bấm Đăng nhập: chờ màn hình chính. Khung đăng nhập đã đóng (đang nạp menu) thì chờ tới `tai` giây.
+        Edusoft báo không cho vào → SaiMatKhau kèm đúng câu báo; cần người (OTP, email, đổi mật khẩu, chọn đơn vị) → nhờ người test rồi chờ tiếp."""
+        t0, nho, tat = time.time(), 0, None
+        while True:
+            xem_dung()
+            if self.find_main() is not None:
+                return self.wait_main(10)
+            if not self.alive():
+                tat = tat or time.time()
+                if time.time() - tat > 8:
+                    raise RuntimeError("Edusoft tự tắt sau khi bấm Đăng nhập – mở tay bản này xem có báo gì không")
+                time.sleep(1)
+                continue
+            tat = None
+            for d in self.dialogs_other():
+                loai, chu = self.vuong(d)
+                if loai == "cho":
+                    continue
+                if self.find_main() is not None:         # màn hình chính vừa hiện
+                    break
+                if loai == "nguoi":
+                    nho += 1
+                    if nho > 5 or CAP.ask("__step__", "Đăng nhập", chu + ". Làm xong thì bấm Đạt, máy chạy tiếp.") != "ok":
+                        raise RuntimeError("Chưa đăng nhập được: " + chu)
+                    t0 = time.time()
+                    break
+                if self.login_open():
+                    raise SaiMatKhau("Edusoft không cho đăng nhập, báo: \"%s\"" % chu[:200])
+                self._say("Edusoft báo khi vào màn hình chính: " + chu[:200])
+                self.close_dialogs(5)
+            gio, mo = time.time() - t0, self.login_open()
+            if gio > (timeout if mo else tai):
+                raise RuntimeError(("Bấm Đăng nhập đã %d giây mà Edusoft không vào, cũng không báo gì (máy chủ không trả lời)" if mo
+                                    else "Đăng nhập được nhưng màn hình chính chưa hiện sau %d giây") % gio + self.dang_hien())
+            time.sleep(1)
+
+    def dang_hien(self):
+        """Chữ trên các cửa sổ Edusoft đang hiện, để ghi vào lý do dừng."""
+        ds = []
+        for w in self.windows()[:4]:
+            try:
+                chu = " ".join((w.window_text() + " " + self.dialog_text(w)).split())
+                if chu:
+                    ds.append(chu[:120])
+            except Exception:
+                continue
+        return " – đang hiện: " + " / ".join(ds) if ds else ""
+
+    mk = None                    # mật khẩu người test vừa nhập lại trong lượt này
+
     def start_and_login(self, account, password):
         self.launch()
         self.wait_login()
-        u, pw = self.login_fields()
-        CAP.show("Đăng nhập", "Tài khoản " + account)
-        if not self.set_field(u, account):
-            raise RuntimeError("Không nhập được tên đăng nhập đúng")
-        self.set_field(pw, password, secret=True)
-        self.click_login()
-        if not self.wait_main():
-            raise RuntimeError("Đăng nhập không vào được màn hình chính (sai tài khoản/mật khẩu hoặc lỗi máy chủ)")
+        for lan in (1, 2):
+            u, pw = self.login_fields()
+            CAP.show("Đăng nhập", "Tài khoản " + account)
+            if not self.set_field(u, account):
+                raise RuntimeError("Không nhập được tên đăng nhập đúng")
+            if not self.set_field(pw, self.mk or password, secret=True):
+                raise RuntimeError("Không đưa được con trỏ vào ô Mật khẩu")
+            self.click_login()
+            try:
+                self.wait_enter()
+                return
+            except SaiMatKhau as e:
+                moi = hoi_mk_lai(account, str(e)) if lan == 1 else ""
+                if not moi:
+                    raise
+                self.mk = moi
+                self.close_dialogs(8)
 
     # --- menu
     def open_menu(self, path, settle=True):
@@ -3598,7 +3721,7 @@ class Run:
                 slug = re.sub(r"[^a-z0-9-]+", "-", fold(name)).strip("-") or "anh"
                 w.page.screenshot(path=str(self.dir / (slug + ".png")))
                 return slug + ".png"
-            target = self.es.main if self.es.main is not None else self.es.login
+            target = self.es.main if self.es.main is not None else self.es.login if self.es.login_open() else next(iter(self.es.windows()), None)
             if target is not None:
                 r = target.rectangle()
                 pad = 0 if target is self.es.main else 220   # khung đăng nhập: chụp rộng ra để thấy cả thông báo
@@ -6277,25 +6400,29 @@ def run_login_test(sc, es, account, password):
                 raise RuntimeError("Tên đăng nhập bị thay đổi trước khi bấm Đăng nhập (đang là \"%s\")" % es.field_value(u))
         how = es.click_login()
         r.say("Bấm Đăng nhập: " + how)
-        entered = es.wait_main(90)
-        if not entered:
-            ds = es.dialogs_other()
-            msg0 = " ".join(es.dialog_text(d) for d in ds)
-            if re.search(r"không thành công|sai|incorrect|invalid", msg0, re.I) and sys.stdin and sys.stdin.isatty():
-                f0 = r.shot("buoc-6-sai-mat-khau")
-                if f0:
-                    steps[5]["shots"].append(f0)
+        entered, ly_do = False, ""
+        try:
+            entered = es.wait_enter()
+        except SaiMatKhau as e:
+            ly_do = str(e)
+            f0 = r.shot("buoc-6-sai-mat-khau")
+            if f0:
+                steps[5]["shots"].append(f0)
+            r.say(ly_do)
+            new_pw = hoi_mk_lai(account, ly_do)
+            if new_pw:
                 es.close_dialogs(8)
-                r.say("Đăng nhập không thành công với mật khẩu đã lưu (%d ký tự) – hỏi lại mật khẩu" % len(password))
-                CAP.show("%s · Bước 6" % sc["code"], "Mật khẩu đã lưu không đúng – nhập lại mật khẩu ở cửa sổ đen")
-                new_pw = ask_password("edusoft", account, reask=True)
-                if new_pw:
-                    password = new_pw
-                    u, p = es.login_fields()
-                    es.set_field(u, account)
-                    es.set_field(p, password, secret=True)
-                    es.click_login()
-                    entered = es.wait_main(90)
+                password = es.mk = new_pw
+                u, p = es.login_fields()
+                es.set_field(u, account)
+                es.set_field(p, password, secret=True)
+                es.click_login()
+                try:
+                    entered = es.wait_enter()
+                except RuntimeError as e2:
+                    ly_do = str(e2)
+        except RuntimeError as e:
+            ly_do = str(e)
         if entered:
             if not r.check_ex(steps[5], "Bước 6", "step", 5, st_text[5] if len(st_text) > 5 else ""):
                 ok(steps[5], "Vào màn hình chính " + (es.version or ""), "buoc-6")
@@ -6304,9 +6431,9 @@ def run_login_test(sc, es, account, password):
             ds = es.dialogs_other()
             msg = " / ".join(es.dialog_text(d).replace("\n", " ")[:200] for d in ds)
             if not r.check_ex(steps[5], "Bước 6", "step", 5, st_text[5] if len(st_text) > 5 else ""):
-                bad(steps[5], "step", 5, st_text[5] if len(st_text) > 5 else "", "Không vào được màn hình chính sau 90 giây" + (": " + msg if msg else ""), "buoc-6-loi",
+                bad(steps[5], "step", 5, st_text[5] if len(st_text) > 5 else "", ly_do or "Không vào được màn hình chính" + (": " + msg if msg else ""), "buoc-6-loi",
                     expected=sc.get("expected", ""))
-                r.say("Bước 6: LỖI — không vào được màn hình chính" + (" (" + msg[:120] + ")" if msg else ""))
+                r.say("Bước 6: LỖI — " + (ly_do or "không vào được màn hình chính" + (" (" + msg[:120] + ")" if msg else "")))
             es.close_dialogs(6)
     except DungTest:
         r.say("Người test dừng test ở bước %d" % (cur + 1))
@@ -8308,6 +8435,8 @@ def nen_ngoai(codes, pw):
                     CAP.st[k] = v
                 if f == "mk":
                     tl = pw
+                elif f == "mk_lai":
+                    tl = hoi_mk_lai(CFG["account"], a[0])
                 elif f == "xong":
                     kq.extend((x[0], x[1]) for x in a[0])
                     for g in a[1]:
@@ -8555,12 +8684,15 @@ def main():
                 r.dang_nhap_lai = lambda: es.start_and_login(CFG["account"], pw)
                 if not logged and not sc.get("noEdusoft") and not DUNG.is_set():      # vẫn ghi kết quả để console hiện lý do
                     r.abort, r.vi_sao = True, "Chưa chạy: " + (hong or "chưa đăng nhập được Edusoft")
+                    f = r.shot("khong-dang-nhap-duoc")
+                    if f and r.steps:
+                        r.steps[0]["shots"].append(f)
                 summary.append((sc["code"], r.execute()))
             except Exception as e:
                 traceback.print_exc()
                 summary.append((sc["code"], "error: %s" % e))
-        if others and (logged or DUNG.is_set()) and CFG.get("closeAfter", True):
-            es.kill()
+        if NEN or (others and (logged or DUNG.is_set()) and CFG.get("closeAfter", True)):
+            es.kill()                       # chạy ẩn: không đóng thì Edusoft còn chạy ngầm, người dùng không thấy để tắt
         CAP.show("Xong %d kịch bản" % len(summary), " · ".join("%s %s" % x for x in summary)[:180])
         time.sleep(4)
 

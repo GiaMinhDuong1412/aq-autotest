@@ -177,6 +177,44 @@ MN = ["Danh sách khoa", "Báo lỗi hệ thống", "Hỏi học kỳ", "Menu kh
 t_rel = time.time()
 kq_rel = aqrun.nen_ngoai(["REL-THU"], "Mk@Thu 9")
 t_rel = time.time() - t_rel
+# --- đăng nhập vướng: sai mật khẩu đã lưu → hỏi lại rồi chạy tiếp; OTP → người test gõ trong khung xem; không ai trả lời được thì nói đúng lý do và đóng Edusoft
+(d / "kit/scenarios/THU-DN.json").write_text(json.dumps({"id": "thu-dn", "code": "THU-DN", "title": "Thử đăng nhập vướng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở"],
+                                                         "auto": [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ"]]}, ensure_ascii=False), "utf-8")
+cf_goc, dn, mk_that, ask_that, go_that = json.loads((d / "kit/config.json").read_text("utf-8")), {}, aqrun.ask_password, aqrun.CAP.ask, aqrun.go_duoc
+
+
+def dang_nhap(ten, tk, mk, hoi_lai=""):
+    (d / "kit/config.json").write_text(json.dumps(dict(cf_goc, account=tk)), "utf-8")
+    aqrun.CFG["account"] = tk
+    aqrun.ask_password, aqrun.go_duoc = (lambda *a, **k: hoi_lai), (lambda: True)      # CI không có cửa sổ gõ phím
+    t = time.time()
+    dn[ten] = (aqrun.nen_ngoai(["THU-DN"], mk), round(time.time() - t), aqrun.cung_ban(str(exe)))
+    print("ĐĂNG NHẬP", ten, dn[ten], flush=True)
+
+
+def ask_otp(kind, label, payload):
+    print("HỎI:", kind, label, payload)
+    do["hoi"] = True
+    time.sleep(1.5)
+    k = xem["k"]
+    for ch in "123456":
+        e = type("E", (), dict(keysym="x", char=ch, state=0))()
+        k.go(e)
+    time.sleep(0.5)
+    k.go(type("E", (), dict(keysym="Return", char="", state=0))())
+    time.sleep(1)
+    threading.Timer(4, lambda: do.pop("hoi", None)).start()
+    dn["hoi_otp"] = payload
+    return "ok"
+
+
+dang_nhap("sai-hoi-lai", "thu-sai", "cu", "Mk@Thu 9")
+dang_nhap("sai-bo-trong", "thu-sai", "cu")
+aqrun.CAP.ask = ask_otp
+dang_nhap("otp", "thu-otp", "Mk@Thu 9")
+aqrun.CAP.ask, aqrun.ask_password, aqrun.go_duoc = ask_that, mk_that, go_that
+(d / "kit/config.json").write_text(json.dumps(cf_goc), "utf-8")
+aqrun.CFG["account"] = cf_goc["account"]
 # --- bấm Dừng ngay trên khung xem khi bước 2 đang chờ 90 giây: dừng ngay, bước 3 và kịch bản sau không chạy
 for ma in ("THU-DUNG", "THU-DUNG2"):
     (d / ("kit/scenarios/%s.json" % ma)).write_text(json.dumps({"id": ma.lower(), "code": ma, "title": "Thử nút Dừng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở", "Chờ lâu", "Sau khi dừng"],
@@ -261,6 +299,13 @@ can(all(x["shots"] for i, x in enumerate(kr["steps"]) if i != 4) and "dong Danh 
 kh = do.get("khung") or (0, 0, 9, 9, "")
 can(abs(kh[0] - kh[2]) <= 3 and abs(kh[1] - kh[3]) <= 3 and (d / "kit/khung-xem.json").exists(), "kéo khung xem: hình đầy khung, nhớ cỡ cho lần sau %s" % (kh,))
 can(dict(kq3).get("THU-DUNG2", "").startswith("chưa chạy") and do.get("chua_dung") and do["giay_dung"] < 45, "nút Dừng: phải bấm hai lần, dừng sau %.0f giây, kịch bản sau không chạy" % do["giay_dung"])
+can(dn["sai-hoi-lai"][0] == [("THU-DN", "pass")], "mật khẩu đã lưu sai: hỏi lại rồi chạy tiếp %s" % (dn["sai-hoi-lai"],))
+kd = sorted((json.loads(f.read_text("utf-8")) for f in (d / "kit/results").rglob("result.json") if "THU-DN" in f.read_text("utf-8")), key=lambda r: str(r.get("startedAt") or r.get("at") or ""))
+kd = [r for r in kd if r["scenarioCode"] == "THU-DN" and r["status"] == "blocked"]
+can("Đăng nhập không thành công" in str(dn["sai-bo-trong"][0]) and dn["sai-bo-trong"][1] < 60 and len(kd) == 1 and "Đăng nhập không thành công" in kd[0]["steps"][0]["note"] and kd[0]["steps"][0]["shots"],
+    "không cho vào: nói đúng câu Edusoft báo, có ảnh, không chờ hết giờ %s" % (dn["sai-bo-trong"],))
+can(dn["otp"][0] == [("THU-DN", "pass")] and "otp 123456" in nk and "OTP" in dn.get("hoi_otp", ""), "OTP: nhờ người test nhập trong khung xem rồi chạy tiếp %s" % (dn["otp"],))
+can(not any(dn[k][2] for k in ("sai-hoi-lai", "sai-bo-trong", "otp")), "lượt nào xong cũng đóng Edusoft chạy ngầm")
 can("phim Esc" not in nk, "không gửi phím Esc")
 can(do["chuot"] == {(333, 222)}, "chuột của người dùng không nhúc nhích")
 la = {k: v for k, v in do["cua_so"].items() if k != "NGUOI DUNG"}
