@@ -2091,10 +2091,11 @@ class Edusoft:
         self.last_menu = path
         for i, s in enumerate(segs):
             last = i == len(segs) - 1
+            t0 = time.time()
             el = self.find_any(s, roots=[self.main] if i == 0 else None, timeout=12, mdi_pref=-1,
                                types=("TabItem", "MenuItem", "Button", "SplitButton", "TreeItem", "DataItem", "ListItem", "Hyperlink", "Text", "Custom") if i == 0 else None)
             ct = el.element_info.control_type
-            self.t_bam = time.time()              # lúc bấm mục cuối = lúc bắt đầu mở màn hình (không tính thời gian đi tìm menu)
+            t1 = self.t_bam = time.time()         # lúc bấm mục cuối = lúc bắt đầu mở màn hình (không tính thời gian đi tìm menu)
             if ct == "TabItem":
                 self.mark(el)
                 try:
@@ -2105,8 +2106,11 @@ class Edusoft:
                 self.expand_node(el)              # nhóm trên cây chức năng: mở nhóm để thấy mục con
             else:
                 self.click(el, double=(last and ct in ("TreeItem", "DataItem", "ListItem")))
+            t2 = time.time()
             if not last:
                 self.lang(0.8, 0.2)
+            if NEN:
+                print("      menu \"%s\" (%s): tìm %.1f, bấm %.1f, chờ %.1f giây" % (s, ct, t1 - t0, t2 - t1, time.time() - t2))
         if settle:
             self.wait_idle(timeout=60, quiet=0.7)  # chờ màn hình chức năng mở xong
 
@@ -8639,14 +8643,17 @@ def canh_san():
 class GhiGio:
     """Nhật ký chạy ẩn: đầu mỗi dòng là số giây kể từ lúc bắt đầu, để thấy chậm ở đâu."""
     def __init__(self, f):
-        self.f, self.t0, self.dau = f, time.time(), True
+        self.f, self.t0, self.dau, self.thut = f, time.time(), True, ""
 
     def write(self, x):
         for d in x.splitlines(True):
-            if self.dau and d.strip():
-                self.f.write("%6.1f  " % (time.time() - self.t0))
+            if self.dau and not d.strip():                     # phần thụt đầu dòng: để sau số giây
+                self.thut = "" if d.endswith("\n") else self.thut + d
+                continue
+            if self.dau:
+                self.f.write("%6.1f  %s" % (time.time() - self.t0, self.thut))
             self.f.write(d)
-            self.dau = d.endswith("\n")
+            self.dau, self.thut = d.endswith("\n"), ""
         return len(x)
 
     def __getattr__(self, ten):
@@ -8693,6 +8700,7 @@ def nen_trong():
                 m = json.loads(hinh.recv_bytes().decode("utf-8"))
             except (OSError, EOFError):                        # tiến trình ngoài đã đóng → dừng luôn, không để Edusoft chạy ngầm mà không ai canh
                 if Nen.es is not None:
+                    threading.Timer(5, os._exit, [3]).start()      # đóng không được cũng phải thoát
                     Nen.es.kill()
                 os._exit(3)
             try:
