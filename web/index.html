@@ -10725,7 +10725,8 @@ class Nen:
             t0 = time.time()
             loi = cls.goi_lenh(el)
             lau = time.time() - t0
-            thay = "" if loi else doi(con_tro=False)
+            # gọi lệnh báo lỗi mà nút đổi dữ liệu: màn hình đã đổi nghĩa là lệnh vẫn chạy, bấm nữa là lưu / xóa hai lần
+            thay = "" if loi and not ghi else doi(con_tro=False)
             if not thay and not loi and lau > (0.25 if ghi else 1):      # nút đổi dữ liệu chạy lâu mà màn hình không đổi: coi như đã chạy, không bấm thêm
                 thay = "chạy %.1f giây" % lau
             print("   (nút vẽ \"%s\": gọi lệnh %.2f giây, %s)" % (ten[:40], lau, loi or thay or "không thấy tác dụng → bấm chuột"))
