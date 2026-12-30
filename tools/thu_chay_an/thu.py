@@ -180,13 +180,13 @@ t_rel = time.time() - t_rel
 # --- đăng nhập vướng: sai mật khẩu đã lưu → hỏi lại rồi chạy tiếp; OTP → người test gõ trong khung xem; không ai trả lời được thì nói đúng lý do và đóng Edusoft
 (d / "kit/scenarios/THU-DN.json").write_text(json.dumps({"id": "thu-dn", "code": "THU-DN", "title": "Thử đăng nhập vướng", "menu": "", "scriptReady": True, "altFlows": [], "steps": ["Mở"],
                                                          "auto": [["menu: Sinh viên/ Hồ sơ/ Sinh viên học kỳ"]]}, ensure_ascii=False), "utf-8")
-cf_goc, dn, mk_that, ask_that = json.loads((d / "kit/config.json").read_text("utf-8")), {}, aqrun.ask_password, aqrun.CAP.ask
+cf_goc, dn, mk_that, ask_that, go_that = json.loads((d / "kit/config.json").read_text("utf-8")), {}, aqrun.ask_password, aqrun.CAP.ask, aqrun.go_duoc
 
 
 def dang_nhap(ten, tk, mk, hoi_lai=""):
     (d / "kit/config.json").write_text(json.dumps(dict(cf_goc, account=tk)), "utf-8")
     aqrun.CFG["account"] = tk
-    aqrun.ask_password = lambda *a, **k: hoi_lai
+    aqrun.ask_password, aqrun.go_duoc = (lambda *a, **k: hoi_lai), (lambda: True)      # CI không có cửa sổ gõ phím
     t = time.time()
     dn[ten] = (aqrun.nen_ngoai(["THU-DN"], mk), round(time.time() - t), aqrun.cung_ban(str(exe)))
     print("ĐĂNG NHẬP", ten, dn[ten], flush=True)
@@ -212,7 +212,7 @@ dang_nhap("sai-hoi-lai", "thu-sai", "cu", "Mk@Thu 9")
 dang_nhap("sai-bo-trong", "thu-sai", "cu")
 aqrun.CAP.ask = ask_otp
 dang_nhap("otp", "thu-otp", "Mk@Thu 9")
-aqrun.CAP.ask, aqrun.ask_password = ask_that, mk_that
+aqrun.CAP.ask, aqrun.ask_password, aqrun.go_duoc = ask_that, mk_that, go_that
 (d / "kit/config.json").write_text(json.dumps(cf_goc), "utf-8")
 aqrun.CFG["account"] = cf_goc["account"]
 # --- bấm Dừng ngay trên khung xem khi bước 2 đang chờ 90 giây: dừng ngay, bước 3 và kịch bản sau không chạy

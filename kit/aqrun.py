@@ -19,7 +19,7 @@ bằng edge-tts, tạo sẵn trước khi quay) và số giây tối thiểu (se
 """
 import json, os, sys, time, datetime, threading, queue, re, traceback, getpass, shutil, base64, unicodedata
 
-KIT_VERSION = "2026.12.30-01"
+KIT_VERSION = "2026.12.30-02"
 from pathlib import Path
 
 
@@ -968,8 +968,19 @@ def cung_ban(exe):
 
 
 # ---------------------------------------------------------------- Edusoft
+def bo_nut(chu):
+    """Bỏ tên nút / nút cửa sổ ở hai đầu chữ đọc từ hộp thoại: "OK Đăng nhập không thành công Close" → câu báo."""
+    nut = r"(?:OK|Close|Đóng|Đồng ý|System|Minimize|Maximize|Restore)"
+    return re.sub(r"^(?:%s\s+)+|(?:\s+%s)+$" % (nut, nut), "", chu) or chu
+
+
 class SaiMatKhau(RuntimeError):
     """Edusoft báo không cho đăng nhập (câu báo giống nhau khi sai mật khẩu và khi máy chủ lỗi)."""
+
+
+def go_duoc():
+    """Có cửa sổ đen để người test gõ hay không."""
+    return bool(sys.stdin and sys.stdin.isatty())
 
 
 def hoi_mk_lai(account, ly_do):
@@ -977,7 +988,7 @@ def hoi_mk_lai(account, ly_do):
     CAP.show("Đăng nhập", ly_do + " – nhập lại mật khẩu ở cửa sổ đen")
     if isinstance(CAP, CaptionXa):
         return CAP.goi("mk_lai", ly_do) or ""
-    if not (sys.stdin and sys.stdin.isatty()):
+    if not go_duoc():
         return ""
     print("   " + ly_do)
     print("   Nhập lại mật khẩu. Nếu chắc mật khẩu đúng thì để trống, nhấn Enter: khi đó là máy chủ Edusoft đang lỗi.")
@@ -1735,7 +1746,7 @@ class Edusoft:
         if self.is_form(d):
             return "nguoi", "Edusoft hỏi chọn đơn vị / chương trình làm việc. Chọn một dòng rồi bấm Chọn"
         if chu and self.dialog_button(d, ("đóng", "ok", "close", "đồng ý")) is not None:
-            return "bao", chu
+            return "bao", bo_nut(chu)
         return "cho", ""
 
     def wait_enter(self, timeout=90, tai=240):
