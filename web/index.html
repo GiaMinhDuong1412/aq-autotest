@@ -4632,8 +4632,11 @@ class Edusoft:
                 try:                              # tab ribbon (Hệ thống, Sinh viên…)
                     if not last and el.iface_selection_item.CurrentIsSelected:
                         the = el
-                    elif not (NEN and Nen.goi_nhanh(el, "SelectionItem")):
-                        el.select()
+                    else:
+                        if NEN:                   # lệnh Select trên desktop ẩn làm Edusoft đứng vài giây: gửi cú bấm, kiểm lại, không được mới gọi lệnh
+                            self.click(el)
+                        if not (NEN and self.cho_toi(lambda: el.iface_selection_item.CurrentIsSelected, 0.5)):
+                            el.select()
                 except Exception:
                     el.click_input()
             elif ct == "TreeItem" and not last:
@@ -4768,8 +4771,11 @@ class Edusoft:
         if st in (1, 2, 3):
             return
         try:
-            if not (NEN and Nen.goi_nhanh(el, "ExpandCollapse")):
-                el.iface_expand_collapse.Expand()
+            if NEN and st == 0:                      # như chọn thẻ: bấm đúp nhanh hơn lệnh Expand, kiểm lại đã mở chưa
+                self.click(el, double=True)
+                if self.cho_toi(lambda: el.iface_expand_collapse.CurrentExpandCollapseState != 0, 0.5):
+                    return
+            el.iface_expand_collapse.Expand()
             return
         except Exception:
             pass
@@ -10866,23 +10872,6 @@ class Nen:
             if an and an():
                 break
         return (loi[0] if loi else ""), bool(xong)
-
-    @classmethod
-    def goi_nhanh(cls, el, pat):
-        """Chọn thẻ / mở nhóm: thấy cửa sổ đổi là đi tiếp – trên desktop ẩn các lệnh này có tác dụng ngay nhưng 2–4 giây sau mới trả về.
-        False = lệnh báo lỗi (để người gọi làm theo cách thường)."""
-        g = cls.goc(el)
-        tren = (cls.nap().GetAncestor(g, 2) or g) if g else None
-        if not tren:
-            return False
-        cu = cls._dau(tren)
-
-        def an():
-            if not dap_ung(tren, 600):
-                return False
-            nay = cls._dau(tren)
-            return nay[0] != cu[0] or nay[2] != cu[2]
-        return not cls.goi_lenh(el, pat, 6, an)[0]
 
     @staticmethod
     def mau_msaa(el):
