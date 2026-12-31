@@ -319,6 +319,10 @@ chạy kịch bản thật trên Edusoft ở máy Windows. Người dùng nói t
   **Bấm Đăng nhập (30/12, kit -03)**: nút Đăng nhập / Lưu / Thêm… là mục vẽ trên thanh nút DevExpress (không có cửa sổ riêng). `click_login` thử lần lượt Enter trong ô Mật khẩu → Invoke → chuột → Space, mỗi cách một lần;
   `login_reacted` chỉ tin Windows (`khung_dn`: dong / ban / ranh) – **không** gọi `exists()` trên wrapper (không có hàm này, lỗi bị nuốt thành "đã phản hồi"). Khung đứng yên 4 giây thì `wait_enter` tự thử cách kế.
   Chạy ẩn: `Nen.bam_el` gọi thẳng lệnh của nút vẽ (`goi_lenh`), không có tác dụng mới gửi chuột; chuột gửi liền một mạch, không nghỉ giữa nhấn và nhả. File .zip kết quả có `nhat-ky-chay-an.txt`.
+- **Giữ Edusoft mở sẵn (30/12, kit -04)**: chạy ẩn xong, không lỗi script, không bấm Dừng → `don_sach` tắt mọi màn hình kịch bản để lại; sạch thì `giu_san` ghi `edusoft-san.json` (pid + lúc tạo tiến trình, exe, tài khoản, desktop) và để mở 30 phút
+  (`giuEdusoft` / `giuPhut`, tắt ở Máy chạy thử › bước 1); còn sót gì thì đóng như cũ. Lượt sau `lay_san` (khớp exe, tài khoản, bản exe, dưới 3 giờ; `CHUNG-001`, `KIEM-AN` luôn mở mới) → `dung_lai`: treo hoặc đang hiện hộp thoại (mất phiên) thì đóng, đăng nhập mới.
+  `aqrun.py --canh-san` ngồi canh trên desktop đó: hết giờ / `dong-edusoft.txt` (nút Đóng ngay, `api/kit/dong_san`) / tắt chế độ → đóng. Quyền sở hữu = ai đổi được tên `edusoft-san.json`. Chỉ đóng đúng pid + lúc tạo đã ghi, không đụng Edusoft người dùng.
+  Nhật ký chạy ẩn có số giây đầu dòng, thời gian từng đoạn đăng nhập và từng menu.
 - **Tốc độ**: `quet_nhanh` thay `descendants()` (đọc sẵn mọi thuộc tính một lần, dùng trong 0,6 giây); chờ bằng `Edusoft.lang` / `cho_toi` (xong là đi tiếp), **không** thêm `time.sleep` cứng; chạy ẩn tự bỏ các khoảng nghỉ trình diễn.
 - **Không gửi phím Esc** trên màn hình Edusoft: Esc đóng màn hình chức năng, ở cửa sổ chính hỏi "Thoát khỏi chương trình?"
   (kit tự bấm Không). Tìm dòng bằng ô tìm kiếm của cột, không dùng Ctrl+F.
